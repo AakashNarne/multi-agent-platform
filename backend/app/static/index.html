@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Multi-Agent Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.13.5/dist/cdn.min.js"></script>
+  <style>
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    [x-cloak] { display: none !important; }
+    .bg-canvas { background: #0a0a0a; }
+    .bg-panel  { background: #111111; }
+    .bg-hover  { background: #1a1a1a; }
+    .text-muted { color: #9ca3af; }
+    .border-faint { border-color: #1f1f1f; }
+    .accent { color: #ffd43b; }
+    .accent-bg { background: #ffd43b; color: #0a0a0a; }
+  </style>
+</head>
+<body class="bg-canvas text-white min-h-screen" x-data="app()" x-init="boot()" x-cloak>
+
+<!-- Header -->
+<header class="border-b border-faint sticky top-0 bg-canvas z-10">
+  <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="text-2xl font-bold tracking-tight">Multi-Agent Platform</div>
+      <span class="mono text-xs text-muted">v0.3 · phase 3</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-xs text-muted">API</span>
+      <span class="mono text-xs" :class="health === 'ok' ? 'accent' : 'text-red-400'"
+            x-text="health === 'ok' ? '● healthy' : '● ' + (health || 'unknown')"></span>
+      <button @click="refreshAll()" class="ml-3 px-3 py-1 text-xs border border-faint hover:bg-hover">
+        refresh
+      </button>
+    </div>
+  </div>
+  <nav class="max-w-6xl mx-auto px-6 flex gap-1">
+    <template x-for="tab in ['dashboard','tools','agents','runs']" :key="tab">
+      <button @click="active = tab"
+              :class="active === tab ? 'border-b-2 border-white text-white' : 'text-muted hover:text-white'"
+              class="px-4 py-3 text-sm capitalize transition" x-text="tab"></button>
+    </template>
+  </nav>
+</header>
+
+<main class="max-w-6xl mx-auto px-6 py-8">
+
+  <!-- DASHBOARD -->
+  <section x-show="active === 'dashboard'">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      <div class="bg-panel border border-faint p-6">
+        <div class="text-xs text-muted uppercase tracking-wider">Agents</div>
+        <div class="text-4xl font-bold mt-2" x-text="agents.length"></div>
+      </div>
+      <div class="bg-panel border border-faint p-6">
+        <div class="text-xs text-muted uppercase tracking-wider">Tools</div>
+        <div class="text-4xl font-bold mt-2" x-text="tools.length"></div>
+      </div>
+      <div class="bg-panel border border-faint p-6">
+        <div class="text-xs text-muted uppercase tracking-wider">Runs</div>
+        <div class="text-4xl font-bold mt-2" x-text="runs.length"></div>
+      </div>
+    </div>
+    <div class="bg-panel border border-faint p-6">
+      <div class="text-xs text-muted uppercase tracking-wider mb-3">Latest runs</div>
+      <template x-if="runs.length === 0">
+        <div class="text-muted text-sm">No runs yet. Go to <button @click="active='agents'" class="underline">Agents</button> and run one.</div>
+      </template>
+      <ul class="divide-y divide-faint">
+        <template x-for="r in runs.slice(0, 5)" :key="r.id">
+          <li class="py-3 flex items-center justify-between text-sm">
+            <span class="mono text-xs text-muted" x-text="r.id.slice(0, 8)"></span>
+            <span class="capitalize" x-text="r.type"></span>
+            <span :class="r.status === 'completed' ? 'accent' : (r.status === 'failed' ? 'text-red-400' : 'text-muted')"
+                  class="mono text-xs" x-text="r.status"></span>
+            <span class="text-xs text-muted" x-text="fmtDate(r.created_at)"></span>
+            <button @click="showRun(r.id); active='runs'" class="text-xs underline">open</button>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </section>
+
+  <!-- TOOLS -->
+  <section x-show="active === 'tools'">
+    <h2 class="text-xl font-bold mb-4">Registered tools</h2>
+    <p class="text-muted text-sm mb-6">These are the built-ins exposed to agents. Pass their <span class="mono">name</span> in an agent's <span class="mono">tools</span> field to grant access.</p>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <template x-for="t in tools" :key="t.name">
+        <div class="bg-panel border border-faint p-5">
+          <div class="flex items-center justify-between mb-2">
+            <div class="mono text-sm accent" x-text="t.name"></div>
+            <button @click="t._expanded = !t._expanded" class="text-xs text-muted hover:text-white"
+                    x-text="t._expanded ? 'hide schema' : 'show schema'"></button>
+          </div>
+          <p class="text-sm text-muted leading-relaxed" x-text="t.description"></p>
+          <pre x-show="t._expanded" class="mono text-xs bg-canvas border border-faint p-3 mt-3 overflow-x-auto"
+               x-text="JSON.stringify(t.parameters, null, 2)"></pre>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <!-- AGENTS -->
+  <section x-show="active === 'agents'">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold">Agents</h2>
+      <button @click="showCreate = !showCreate"
+              class="px-3 py-1 text-sm accent-bg font-medium"
+              x-text="showCreate ? 'cancel' : '+ new agent'"></button>
+    </div>
+
+    <!-- Create form -->
+    <div x-show="showCreate" class="bg-panel border border-faint p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Name</span>
+          <input x-model="form.name" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm" placeholder="ResearchAgent" />
+        </label>
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Role</span>
+          <input x-model="form.role" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm" placeholder="research and summarise" />
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-muted uppercase tracking-wider">Goals</span>
+          <textarea x-model="form.goals" rows="2" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm"></textarea>
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-muted uppercase tracking-wider">Instructions</span>
+          <textarea x-model="form.instructions" rows="2" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm"></textarea>
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-muted uppercase tracking-wider">Tools (multi-select)</span>
+          <div class="mt-1 grid grid-cols-3 gap-2">
+            <template x-for="t in tools" :key="t.name">
+              <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" :value="t.name" x-model="form.tools" />
+                <span class="mono" x-text="t.name"></span>
+              </label>
+            </template>
+          </div>
+        </label>
+      </div>
+      <button @click="createAgent()" class="mt-4 px-4 py-2 text-sm accent-bg font-medium">create</button>
+      <span x-show="formError" class="ml-3 text-xs text-red-400" x-text="formError"></span>
+    </div>
+
+    <!-- List -->
+    <div class="space-y-3">
+      <template x-if="agents.length === 0">
+        <p class="text-muted text-sm">No agents yet. Click <strong>+ new agent</strong> above.</p>
+      </template>
+      <template x-for="a in agents" :key="a.id">
+        <div class="bg-panel border border-faint p-5">
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="font-bold" x-text="a.name"></div>
+              <div class="text-xs text-muted" x-text="a.role"></div>
+              <div class="mono text-xs text-muted mt-1" x-text="a.id"></div>
+              <div class="mt-2 flex gap-1 flex-wrap">
+                <template x-for="t in a.tools" :key="t">
+                  <span class="mono text-xs accent border border-faint px-2 py-0.5" x-text="t"></span>
+                </template>
+                <template x-if="a.tools.length === 0">
+                  <span class="text-xs text-muted">no tools</span>
+                </template>
+              </div>
+            </div>
+            <button @click="a._running = !a._running" class="text-xs border border-faint px-3 py-1 hover:bg-hover"
+                    x-text="a._running ? 'cancel' : 'run'"></button>
+          </div>
+          <div x-show="a._running" class="mt-4 flex gap-2">
+            <input x-model="a._input" type="text" placeholder='try: USE_TOOL:http_fetch:{"url":"https://example.com"}'
+                   class="flex-1 bg-canvas border border-faint p-2 text-sm mono" />
+            <button @click="runAgent(a)" class="px-4 py-2 text-sm accent-bg font-medium"
+                    :disabled="a._busy" x-text="a._busy ? 'running...' : 'go'"></button>
+          </div>
+          <div x-show="a._lastRun" class="mt-3 text-xs bg-canvas border border-faint p-3 mono whitespace-pre-wrap" x-text="a._lastRun"></div>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <!-- RUNS -->
+  <section x-show="active === 'runs'">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold">Runs</h2>
+      <button @click="loadRuns()" class="text-xs border border-faint px-3 py-1 hover:bg-hover">refresh</button>
+    </div>
+    <template x-if="runs.length === 0">
+      <p class="text-muted text-sm">No runs yet.</p>
+    </template>
+    <div class="space-y-2">
+      <template x-for="r in runs" :key="r.id">
+        <div class="bg-panel border border-faint">
+          <button @click="toggleRun(r)" class="w-full px-5 py-4 flex items-center justify-between text-sm hover:bg-hover">
+            <span class="mono text-xs text-muted" x-text="r.id.slice(0, 8)"></span>
+            <span class="capitalize" x-text="r.type"></span>
+            <span :class="r.status === 'completed' ? 'accent' : (r.status === 'failed' ? 'text-red-400' : 'text-muted')"
+                  class="mono text-xs" x-text="r.status"></span>
+            <span class="text-xs text-muted" x-text="fmtDate(r.created_at)"></span>
+            <span class="text-xs text-muted" x-text="r._expanded ? '▼' : '▶'"></span>
+          </button>
+          <div x-show="r._expanded && r._messages" class="border-t border-faint">
+            <template x-for="m in r._messages" :key="m.id">
+              <div class="px-5 py-3 border-b border-faint last:border-b-0 text-sm">
+                <div class="flex items-center gap-3 mb-1">
+                  <span class="mono text-xs uppercase tracking-wider"
+                        :class="{
+                          'accent': m.role === 'assistant',
+                          'text-blue-300': m.role === 'user',
+                          'text-purple-300': m.role === 'tool',
+                          'text-muted': m.role === 'system',
+                        }" x-text="m.role"></span>
+                  <span class="text-xs text-muted" x-show="m.tokens_out > 0" x-text="m.tokens_in + '→' + m.tokens_out + ' tok'"></span>
+                  <span class="text-xs text-muted" x-show="m.latency_ms > 0" x-text="m.latency_ms + 'ms'"></span>
+                </div>
+                <pre class="mono text-xs whitespace-pre-wrap text-muted" x-text="m.content"></pre>
+                <template x-if="m.tool_calls">
+                  <pre class="mono text-xs bg-canvas border border-faint p-2 mt-2" x-text="JSON.stringify(m.tool_calls, null, 2)"></pre>
+                </template>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+    </div>
+  </section>
+
+</main>
+
+<footer class="border-t border-faint mt-12">
+  <div class="max-w-6xl mx-auto px-6 py-6 text-xs text-muted flex items-center justify-between">
+    <span>multi-agent-platform · dev dashboard</span>
+    <a href="/docs" class="hover:text-white">openapi /docs →</a>
+  </div>
+</footer>
+
+<script>
+function app() {
+  return {
+    active: 'dashboard',
+    health: null,
+    tools: [],
+    agents: [],
+    runs: [],
+    showCreate: false,
+    form: { name: '', role: '', goals: '', instructions: '', tools: [] },
+    formError: '',
+
+    async boot() {
+      await this.refreshAll();
+    },
+
+    async refreshAll() {
+      await Promise.all([this.loadHealth(), this.loadTools(), this.loadAgents(), this.loadRuns()]);
+    },
+
+    async loadHealth() {
+      try { const r = await fetch('/api/v1/health'); const j = await r.json(); this.health = j.status; }
+      catch { this.health = 'unreachable'; }
+    },
+
+    async loadTools() {
+      const r = await fetch('/api/v1/tools');
+      const data = await r.json();
+      this.tools = data.map(t => ({ ...t, _expanded: false }));
+    },
+
+    async loadAgents() {
+      const r = await fetch('/api/v1/agents');
+      const data = await r.json();
+      this.agents = data.map(a => ({ ...a, _running: false, _input: '', _lastRun: '', _busy: false }));
+    },
+
+    async loadRuns() {
+      // Aggregate from per-agent (no list endpoint yet). For now, parse from agents and walk recent.
+      // Simpler: rely on the messages table indirectly by listing distinct run ids via /api/v1/agents/{id}/runs
+      // not implemented yet. As a workaround, the dashboard tracks runs we've seen this session.
+      // To keep things alive across refreshes, also pull from localStorage.
+      const cached = JSON.parse(localStorage.getItem('seen_runs') || '[]');
+      // dedupe + sort
+      const map = new Map();
+      [...this.runs, ...cached].forEach(r => map.set(r.id, r));
+      this.runs = [...map.values()].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    },
+
+    async createAgent() {
+      this.formError = '';
+      if (!this.form.name || !this.form.role) { this.formError = 'name and role required'; return; }
+      const r = await fetch('/api/v1/agents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(this.form),
+      });
+      if (!r.ok) { this.formError = (await r.json()).detail || 'create failed'; return; }
+      this.form = { name: '', role: '', goals: '', instructions: '', tools: [] };
+      this.showCreate = false;
+      await this.loadAgents();
+    },
+
+    async runAgent(a) {
+      a._busy = true;
+      a._lastRun = '';
+      try {
+        const r = await fetch(`/api/v1/agents/${a.id}/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ input: a._input || 'hello' }),
+        });
+        const j = await r.json();
+        a._lastRun = JSON.stringify(j, null, 2);
+        // Add to runs list
+        const run = {
+          id: j.run_id,
+          type: 'agent',
+          status: j.status,
+          created_at: new Date().toISOString(),
+          target_id: a.id,
+        };
+        this.runs = [run, ...this.runs.filter(x => x.id !== run.id)];
+        const cached = JSON.parse(localStorage.getItem('seen_runs') || '[]');
+        cached.unshift(run);
+        localStorage.setItem('seen_runs', JSON.stringify(cached.slice(0, 50)));
+      } catch (err) {
+        a._lastRun = 'error: ' + err.message;
+      } finally {
+        a._busy = false;
+      }
+    },
+
+    async toggleRun(r) {
+      if (r._expanded) { r._expanded = false; return; }
+      if (!r._messages) {
+        try {
+          const resp = await fetch(`/api/v1/runs/${r.id}`);
+          if (resp.ok) {
+            const data = await resp.json();
+            r._messages = data.messages;
+          } else { r._messages = []; }
+        } catch { r._messages = []; }
+      }
+      r._expanded = true;
+    },
+
+    async showRun(id) {
+      const r = this.runs.find(x => x.id === id);
+      if (r) await this.toggleRun(r);
+    },
+
+    fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      const diff = (Date.now() - d.getTime()) / 1000;
+      if (diff < 60) return Math.floor(diff) + 's ago';
+      if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+      if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+      return d.toLocaleString();
+    },
+  };
+}
+</script>
+</body>
+</html>

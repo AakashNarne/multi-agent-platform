@@ -1,0 +1,89 @@
+name: multi-agent-platform
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: map_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-platform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-platform}
+      POSTGRES_DB: ${POSTGRES_DB:-platform}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-platform} -d ${POSTGRES_DB:-platform}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: map_redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: map_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Backend placeholder. Replaced with a real FastAPI service in Phase 2.
+  # Gated behind the "app" profile so the Phase 1 checkpoint
+  # (`docker compose up -d postgres redis ollama`) is not affected.
+  backend:
+    image: alpine:3.20
+    container_name: map_backend
+    profiles: ["app"]
+    command: ["sh", "-c", "echo 'backend placeholder — Phase 2'; sleep infinity"]
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+
+  # Frontend placeholder. Replaced with a real Next.js service in Phase 6.
+  frontend:
+    image: alpine:3.20
+    container_name: map_frontend
+    profiles: ["app"]
+    command: ["sh", "-c", "echo 'frontend placeholder — Phase 6'; sleep infinity"]
+    env_file:
+      - .env
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  redis_data:
+  ollama_data:
+
+networks:
+  default:
+    name: multi-agent-platform

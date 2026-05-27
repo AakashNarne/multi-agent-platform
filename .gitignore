@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Env / secrets
+.env
+.env.local
+*.local
+
+# OS
+.DS_Store
+
+# Build / data
+infra/workspace/
+infra/postgres/data/
+backend/pytest-cache-files-*/
+
+# Ruflo (added after we install it — keeps swarm state and per-machine artifacts out)
+.claude-flow/
+.swarm/
+*.rvf.lock
