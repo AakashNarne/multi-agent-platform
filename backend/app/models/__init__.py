@@ -9,6 +9,7 @@ from app.models.order import Order
 from app.models.payout import Payout
 from app.models.run import Message, Run
 from app.models.tool import Tool
+from app.models.trigger import Trigger
 from app.models.user import User
 from app.models.workflow import Workflow
 
@@ -24,6 +25,7 @@ __all__ = [
     "Run",
     "TimestampMixin",
     "Tool",
+    "Trigger",
     "User",
     "Workflow",
 ]

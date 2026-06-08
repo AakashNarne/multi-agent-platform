@@ -12,7 +12,7 @@ from app.tools.http_fetch import HttpFetchTool
 from app.tools.python_exec import PythonExecTool
 
 
-def test_registry_has_six_builtins() -> None:
+def test_registry_has_builtins() -> None:
     names = {t.name for t in list_tools()}
     assert names == {
         "web_search",
@@ -21,6 +21,7 @@ def test_registry_has_six_builtins() -> None:
         "file_write",
         "python_exec",
         "sql_query",
+        "mcp_call",
     }
 
 

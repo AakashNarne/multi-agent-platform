@@ -4,6 +4,7 @@ from app.tools.base import ToolBase, ToolResult
 from app.tools.file_read import FileReadTool
 from app.tools.file_write import FileWriteTool
 from app.tools.http_fetch import HttpFetchTool
+from app.tools.mcp_client import McpTool
 from app.tools.python_exec import PythonExecTool
 from app.tools.sql_query import SqlQueryTool
 from app.tools.web_search import WebSearchTool
@@ -31,6 +32,7 @@ for _tool in (
     FileWriteTool(),
     PythonExecTool(),
     SqlQueryTool(),
+    McpTool(),
 ):
     register(_tool)
 
@@ -39,6 +41,7 @@ __all__ = [
     "FileReadTool",
     "FileWriteTool",
     "HttpFetchTool",
+    "McpTool",
     "PythonExecTool",
     "SqlQueryTool",
     "ToolBase",

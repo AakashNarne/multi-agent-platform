@@ -1,0 +1,114 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light mode. Cool off-white surfaces, amber kept as the single signal
+       accent so both themes read as one product. */
+    --background: 0 0% 100%;
+    --foreground: 228 16% 9%;
+    --canvas: 220 24% 99%;
+    --panel: 220 18% 97%;
+    --elevated: 0 0% 100%;
+    --hover: 220 15% 93%;
+    --faint: 220 14% 89%;
+    --muted: 222 11% 42%;
+    --accent: 38 94% 48%;
+    --accent-foreground: 30 45% 8%;
+    --destructive: 0 72% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 14% 89%;
+    --input: 220 14% 89%;
+    --ring: 38 94% 48%;
+
+    /* Backdrop grid line color (consumed as hsl(var(--grid) / a)). */
+    --grid: 228 12% 12%;
+    --radius: 0.375rem;
+
+    --shadow-sm: 0 1px 2px 0 hsl(228 20% 10% / 0.06);
+    --shadow-md: 0 8px 28px -12px hsl(228 20% 10% / 0.18);
+    --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.35), 0 12px 32px -10px hsl(var(--accent) / 0.18);
+  }
+
+  .dark {
+    /* Premium dark-tech. Near-black with a faint cool cast, three layered
+       surfaces (canvas -> panel -> elevated), hairline borders a touch more
+       visible so the engineered grid reads. */
+    --background: 228 12% 5%;
+    --foreground: 210 18% 96%;
+    --canvas: 228 14% 5%;
+    --panel: 228 11% 8%;
+    --elevated: 228 10% 11%;
+    --hover: 228 10% 14%;
+    --faint: 228 9% 17%;
+    --muted: 220 11% 62%;
+    --accent: 42 96% 56%;
+    --accent-foreground: 32 45% 7%;
+    --destructive: 4 72% 60%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 228 9% 17%;
+    --input: 228 9% 17%;
+    --ring: 42 96% 56%;
+
+    --grid: 220 14% 92%;
+
+    --shadow-sm: 0 1px 2px 0 hsl(0 0% 0% / 0.4);
+    --shadow-md: 0 16px 40px -16px hsl(0 0% 0% / 0.6);
+    --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.4), 0 14px 40px -12px hsl(var(--accent) / 0.22);
+  }
+
+  * {
+    @apply border-faint;
+  }
+
+  body {
+    @apply bg-canvas text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1;
+  }
+
+  ::selection {
+    background: hsl(var(--accent) / 0.28);
+    color: hsl(var(--foreground));
+  }
+
+  /* Thin, surface-tinted scrollbars (dark-tech detail). */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--faint)) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: hsl(var(--faint));
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted) / 0.6);
+    background-clip: padding-box;
+  }
+}
+
+@layer utilities {
+  /* Inset top highlight that gives surfaces a refracted top edge. */
+  .edge-highlight {
+    box-shadow: inset 0 1px 0 0 hsl(var(--grid) / 0.06);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

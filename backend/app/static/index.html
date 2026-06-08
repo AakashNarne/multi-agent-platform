@@ -17,6 +17,7 @@
     .border-faint { border-color: #1f1f1f; }
     .accent { color: #ffd43b; }
     .accent-bg { background: #ffd43b; color: #0a0a0a; }
+    .pill { display: inline-block; padding: 0 0.4rem; border: 1px solid #1f1f1f; }
   </style>
 </head>
 <body class="bg-canvas text-white min-h-screen" x-data="app()" x-init="boot()" x-cloak>
@@ -26,7 +27,7 @@
   <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
     <div class="flex items-center gap-3">
       <div class="text-2xl font-bold tracking-tight">Multi-Agent Platform</div>
-      <span class="mono text-xs text-muted">v0.3 · phase 3</span>
+      <span class="mono text-xs text-muted">v0.5 · phase 5</span>
     </div>
     <div class="flex items-center gap-2">
       <span class="text-xs text-muted">API</span>
@@ -38,7 +39,7 @@
     </div>
   </div>
   <nav class="max-w-6xl mx-auto px-6 flex gap-1">
-    <template x-for="tab in ['dashboard','tools','agents','runs']" :key="tab">
+    <template x-for="tab in ['dashboard','tools','agents','workflows','triggers','runs']" :key="tab">
       <button @click="active = tab"
               :class="active === tab ? 'border-b-2 border-white text-white' : 'text-muted hover:text-white'"
               class="px-4 py-3 text-sm capitalize transition" x-text="tab"></button>
@@ -50,10 +51,18 @@
 
   <!-- DASHBOARD -->
   <section x-show="active === 'dashboard'">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
       <div class="bg-panel border border-faint p-6">
         <div class="text-xs text-muted uppercase tracking-wider">Agents</div>
         <div class="text-4xl font-bold mt-2" x-text="agents.length"></div>
+      </div>
+      <div class="bg-panel border border-faint p-6">
+        <div class="text-xs text-muted uppercase tracking-wider">Workflows</div>
+        <div class="text-4xl font-bold mt-2" x-text="workflows.length"></div>
+      </div>
+      <div class="bg-panel border border-faint p-6">
+        <div class="text-xs text-muted uppercase tracking-wider">Triggers</div>
+        <div class="text-4xl font-bold mt-2" x-text="triggers.length"></div>
       </div>
       <div class="bg-panel border border-faint p-6">
         <div class="text-xs text-muted uppercase tracking-wider">Tools</div>
@@ -67,10 +76,10 @@
     <div class="bg-panel border border-faint p-6">
       <div class="text-xs text-muted uppercase tracking-wider mb-3">Latest runs</div>
       <template x-if="runs.length === 0">
-        <div class="text-muted text-sm">No runs yet. Go to <button @click="active='agents'" class="underline">Agents</button> and run one.</div>
+        <div class="text-muted text-sm">No runs yet. Open <button @click="active='agents'" class="underline">Agents</button> or <button @click="active='workflows'" class="underline">Workflows</button> and run one.</div>
       </template>
       <ul class="divide-y divide-faint">
-        <template x-for="r in runs.slice(0, 5)" :key="r.id">
+        <template x-for="r in runs.slice(0, 6)" :key="r.id">
           <li class="py-3 flex items-center justify-between text-sm">
             <span class="mono text-xs text-muted" x-text="r.id.slice(0, 8)"></span>
             <span class="capitalize" x-text="r.type"></span>
@@ -184,6 +193,206 @@
     </div>
   </section>
 
+  <!-- WORKFLOWS -->
+  <section x-show="active === 'workflows'">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold">Workflows</h2>
+      <button @click="showWfCreate = !showWfCreate"
+              class="px-3 py-1 text-sm accent-bg font-medium"
+              x-text="showWfCreate ? 'cancel' : '+ new workflow'"></button>
+    </div>
+
+    <p class="text-muted text-sm mb-4">
+      Multi-agent DAG with optional conditional edges. Power-user JSON editor here;
+      the visual builder lands in phase 8.
+      Inputs are substituted with <span class="mono accent">{{ '{{ inputs.key }}' }}</span> and upstream node outputs
+      with <span class="mono accent">{{ '{{ scratchpad.nodeId }}' }}</span>.
+    </p>
+
+    <!-- Create form -->
+    <div x-show="showWfCreate" class="bg-panel border border-faint p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Name</span>
+          <input x-model="wfForm.name" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm" />
+        </label>
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Description</span>
+          <input x-model="wfForm.description" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm" />
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-muted uppercase tracking-wider">Nodes JSON</span>
+          <textarea x-model="wfForm.nodesJson" rows="6" class="w-full mt-1 bg-canvas border border-faint p-2 text-xs mono"></textarea>
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-muted uppercase tracking-wider">Edges JSON</span>
+          <textarea x-model="wfForm.edgesJson" rows="4" class="w-full mt-1 bg-canvas border border-faint p-2 text-xs mono"></textarea>
+        </label>
+      </div>
+      <button @click="createWorkflow()" class="mt-4 px-4 py-2 text-sm accent-bg font-medium">create</button>
+      <span x-show="wfFormError" class="ml-3 text-xs text-red-400" x-text="wfFormError"></span>
+    </div>
+
+    <!-- List -->
+    <div class="space-y-3">
+      <template x-if="workflows.length === 0">
+        <p class="text-muted text-sm">No workflows yet.</p>
+      </template>
+      <template x-for="w in workflows" :key="w.id">
+        <div class="bg-panel border border-faint p-5">
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="font-bold" x-text="w.name"></div>
+              <div class="text-xs text-muted" x-text="w.description || '—'"></div>
+              <div class="mono text-xs text-muted mt-1" x-text="w.id"></div>
+              <div class="mt-2 text-xs text-muted">
+                <span x-text="(w.definition.nodes || []).length + ' nodes'"></span>
+                · <span x-text="(w.definition.edges || []).length + ' edges'"></span>
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button @click="w._showDef = !w._showDef" class="text-xs border border-faint px-3 py-1 hover:bg-hover"
+                      x-text="w._showDef ? 'hide json' : 'show json'"></button>
+              <button @click="w._running = !w._running" class="text-xs border border-faint px-3 py-1 hover:bg-hover"
+                      x-text="w._running ? 'cancel' : 'run'"></button>
+            </div>
+          </div>
+          <pre x-show="w._showDef" class="mono text-xs bg-canvas border border-faint p-3 mt-3 overflow-x-auto"
+               x-text="JSON.stringify(w.definition, null, 2)"></pre>
+          <div x-show="w._running" class="mt-4">
+            <label class="block">
+              <span class="text-xs text-muted uppercase tracking-wider">Inputs JSON</span>
+              <textarea x-model="w._inputs" rows="3" class="w-full mt-1 bg-canvas border border-faint p-2 text-xs mono"></textarea>
+            </label>
+            <button @click="runWorkflow(w)" class="mt-3 px-4 py-2 text-sm accent-bg font-medium"
+                    :disabled="w._busy" x-text="w._busy ? 'starting...' : 'go'"></button>
+            <span x-show="w._lastError" class="ml-3 text-xs text-red-400" x-text="w._lastError"></span>
+          </div>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <!-- TRIGGERS -->
+  <section x-show="active === 'triggers'">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-xl font-bold">Triggers</h2>
+      <div class="flex gap-2">
+        <button @click="reloadScheduler()" class="text-xs border border-faint px-3 py-1 hover:bg-hover"
+                title="rebuild the scheduler's job set from the DB">reload scheduler</button>
+        <button @click="showTrigCreate = !showTrigCreate"
+                class="px-3 py-1 text-sm accent-bg font-medium"
+                x-text="showTrigCreate ? 'cancel' : '+ new trigger'"></button>
+      </div>
+    </div>
+
+    <p class="text-muted text-sm mb-4">
+      Cron triggers fire on a schedule. Webhook triggers fire when something POSTs to the trigger's URL.
+      Both create a workflow run with <span class="mono">trigger_type</span> set accordingly.
+    </p>
+
+    <div class="text-xs text-muted mb-4">
+      Scheduler: <span class="mono" :class="schedulerRunning ? 'accent' : 'text-red-400'"
+                       x-text="schedulerRunning ? '● running' : '● stopped'"></span>
+      · <span x-text="schedulerJobs.length"></span> active cron job(s)
+    </div>
+
+    <!-- Create form -->
+    <div x-show="showTrigCreate" class="bg-panel border border-faint p-6 mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Workflow</span>
+          <select x-model="trigForm.workflow_id" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm">
+            <option value="">— pick a workflow —</option>
+            <template x-for="w in workflows" :key="w.id">
+              <option :value="w.id" x-text="w.name + ' (' + w.id.slice(0,8) + ')'"></option>
+            </template>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Name</span>
+          <input x-model="trigForm.name" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm" placeholder="weekday-morning" />
+        </label>
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Type</span>
+          <select x-model="trigForm.type" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm">
+            <option value="cron">cron</option>
+            <option value="webhook">webhook</option>
+          </select>
+        </label>
+        <label class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Enabled</span>
+          <div class="mt-2 flex items-center gap-2">
+            <input type="checkbox" x-model="trigForm.enabled" />
+            <span class="text-sm" x-text="trigForm.enabled ? 'on' : 'off'"></span>
+          </div>
+        </label>
+        <label x-show="trigForm.type === 'cron'" class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Cron expression</span>
+          <input x-model="trigForm.expression" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm mono" placeholder="0 9 * * 1-5" />
+          <span class="text-xs text-muted mt-1 block">5-field cron: min hour dom mon dow</span>
+        </label>
+        <label x-show="trigForm.type === 'cron'" class="block">
+          <span class="text-xs text-muted uppercase tracking-wider">Timezone</span>
+          <input x-model="trigForm.timezone" type="text" class="w-full mt-1 bg-canvas border border-faint p-2 text-sm mono" placeholder="Asia/Kolkata" />
+        </label>
+        <label class="block md:col-span-2">
+          <span class="text-xs text-muted uppercase tracking-wider">Inputs JSON</span>
+          <textarea x-model="trigForm.inputsJson" rows="3" class="w-full mt-1 bg-canvas border border-faint p-2 text-xs mono"></textarea>
+        </label>
+      </div>
+      <button @click="createTrigger()" class="mt-4 px-4 py-2 text-sm accent-bg font-medium">create</button>
+      <span x-show="trigFormError" class="ml-3 text-xs text-red-400" x-text="trigFormError"></span>
+    </div>
+
+    <!-- List -->
+    <div class="space-y-3">
+      <template x-if="triggers.length === 0">
+        <p class="text-muted text-sm">No triggers yet.</p>
+      </template>
+      <template x-for="t in triggers" :key="t.id">
+        <div class="bg-panel border border-faint p-5">
+          <div class="flex items-start justify-between gap-4">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="font-bold" x-text="t.name"></span>
+                <span class="mono text-xs pill" x-text="t.type"></span>
+                <span class="mono text-xs" :class="t.enabled ? 'accent' : 'text-muted'"
+                      x-text="t.enabled ? '● enabled' : '○ disabled'"></span>
+              </div>
+              <div class="mono text-xs text-muted mt-1" x-text="t.id"></div>
+              <div class="text-xs text-muted mt-1">
+                workflow: <span class="mono" x-text="(workflows.find(w => w.id === t.workflow_id) || {}).name || t.workflow_id.slice(0,8)"></span>
+              </div>
+              <template x-if="t.type === 'cron'">
+                <div class="text-xs text-muted mt-1">
+                  cron: <span class="mono accent" x-text="(t.config && t.config.expression) || '—'"></span>
+                  · tz: <span class="mono" x-text="(t.config && t.config.timezone) || 'UTC'"></span>
+                </div>
+              </template>
+              <template x-if="t.type === 'webhook'">
+                <div class="text-xs text-muted mt-1 break-all">
+                  url: <span class="mono accent" x-text="webhookUrl(t)"></span>
+                  <button @click="copyWebhook(t)" class="ml-2 text-xs underline">copy</button>
+                </div>
+              </template>
+              <div class="text-xs text-muted mt-1" x-show="t.last_fired_at">
+                last fired: <span x-text="fmtDate(t.last_fired_at)"></span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2 shrink-0">
+              <button @click="toggleTrigger(t)" class="text-xs border border-faint px-3 py-1 hover:bg-hover"
+                      x-text="t.enabled ? 'disable' : 'enable'"></button>
+              <button @click="fireTrigger(t)" class="text-xs accent-bg px-3 py-1 font-medium">fire now</button>
+              <button @click="deleteTrigger(t)" class="text-xs border border-faint px-3 py-1 hover:bg-hover text-red-400">delete</button>
+            </div>
+          </div>
+          <div x-show="t._lastError" class="mt-2 text-xs text-red-400" x-text="t._lastError"></div>
+        </div>
+      </template>
+    </div>
+  </section>
+
   <!-- RUNS -->
   <section x-show="active === 'runs'">
     <div class="flex items-center justify-between mb-4">
@@ -204,8 +413,22 @@
             <span class="text-xs text-muted" x-text="fmtDate(r.created_at)"></span>
             <span class="text-xs text-muted" x-text="r._expanded ? '▼' : '▶'"></span>
           </button>
-          <div x-show="r._expanded && r._messages" class="border-t border-faint">
-            <template x-for="m in r._messages" :key="m.id">
+          <div x-show="r._expanded" class="border-t border-faint">
+            <!-- Live event tail -->
+            <div x-show="(r._events || []).length > 0" class="px-5 py-3 border-b border-faint">
+              <div class="text-xs text-muted uppercase tracking-wider mb-2">Event stream</div>
+              <div class="space-y-1 max-h-72 overflow-y-auto">
+                <template x-for="(ev, i) in r._events" :key="i">
+                  <div class="text-xs mono flex gap-2">
+                    <span class="text-muted" x-text="(ev.ts ? new Date(ev.ts * 1000).toLocaleTimeString() : '')"></span>
+                    <span class="accent" x-text="ev.type"></span>
+                    <span class="text-muted truncate" x-text="ev.payload ? JSON.stringify(ev.payload).slice(0,180) : ''"></span>
+                  </div>
+                </template>
+              </div>
+            </div>
+            <!-- Persisted messages -->
+            <template x-for="m in (r._messages || [])" :key="m.id">
               <div class="px-5 py-3 border-b border-faint last:border-b-0 text-sm">
                 <div class="flex items-center gap-3 mb-1">
                   <span class="mono text-xs uppercase tracking-wider"
@@ -246,17 +469,48 @@ function app() {
     health: null,
     tools: [],
     agents: [],
+    workflows: [],
+    triggers: [],
+    schedulerRunning: false,
+    schedulerJobs: [],
     runs: [],
     showCreate: false,
+    showWfCreate: false,
+    showTrigCreate: false,
+    trigForm: {
+      workflow_id: '',
+      name: '',
+      type: 'cron',
+      enabled: true,
+      expression: '0 9 * * 1-5',
+      timezone: 'Asia/Kolkata',
+      inputsJson: '{}',
+    },
+    trigFormError: '',
     form: { name: '', role: '', goals: '', instructions: '', tools: [] },
     formError: '',
+    wfForm: {
+      name: '',
+      description: '',
+      nodesJson: '[\n  {"id": "n1", "agent_id": "PASTE_AGENT_UUID", "input": "{{ inputs.text }}"}\n]',
+      edgesJson: '[]',
+    },
+    wfFormError: '',
 
     async boot() {
       await this.refreshAll();
     },
 
     async refreshAll() {
-      await Promise.all([this.loadHealth(), this.loadTools(), this.loadAgents(), this.loadRuns()]);
+      await Promise.all([
+        this.loadHealth(),
+        this.loadTools(),
+        this.loadAgents(),
+        this.loadWorkflows(),
+        this.loadTriggers(),
+        this.loadSchedulerStatus(),
+        this.loadRuns(),
+      ]);
     },
 
     async loadHealth() {
@@ -276,16 +530,151 @@ function app() {
       this.agents = data.map(a => ({ ...a, _running: false, _input: '', _lastRun: '', _busy: false }));
     },
 
+    async loadWorkflows() {
+      try {
+        const r = await fetch('/api/v1/workflows');
+        if (!r.ok) { this.workflows = []; return; }
+        const data = await r.json();
+        this.workflows = data.map(w => ({
+          ...w,
+          _showDef: false,
+          _running: false,
+          _busy: false,
+          _inputs: '{\n  "text": "hello"\n}',
+          _lastError: '',
+        }));
+      } catch { this.workflows = []; }
+    },
+
     async loadRuns() {
-      // Aggregate from per-agent (no list endpoint yet). For now, parse from agents and walk recent.
-      // Simpler: rely on the messages table indirectly by listing distinct run ids via /api/v1/agents/{id}/runs
-      // not implemented yet. As a workaround, the dashboard tracks runs we've seen this session.
-      // To keep things alive across refreshes, also pull from localStorage.
       const cached = JSON.parse(localStorage.getItem('seen_runs') || '[]');
-      // dedupe + sort
       const map = new Map();
       [...this.runs, ...cached].forEach(r => map.set(r.id, r));
       this.runs = [...map.values()].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    },
+
+    async loadTriggers() {
+      try {
+        const r = await fetch('/api/v1/triggers');
+        if (!r.ok) { this.triggers = []; return; }
+        const data = await r.json();
+        this.triggers = data.map(t => ({ ...t, _lastError: '' }));
+      } catch { this.triggers = []; }
+    },
+
+    async loadSchedulerStatus() {
+      try {
+        const r = await fetch('/api/v1/scheduler/status');
+        if (!r.ok) { this.schedulerRunning = false; this.schedulerJobs = []; return; }
+        const j = await r.json();
+        this.schedulerRunning = !!j.running;
+        this.schedulerJobs = j.jobs || [];
+      } catch { this.schedulerRunning = false; this.schedulerJobs = []; }
+    },
+
+    async reloadScheduler() {
+      try {
+        const r = await fetch('/api/v1/scheduler/reload', { method: 'POST' });
+        if (r.ok) {
+          const j = await r.json();
+          this.schedulerRunning = !!j.running;
+          this.schedulerJobs = j.jobs || [];
+        }
+      } catch {}
+    },
+
+    async createTrigger() {
+      this.trigFormError = '';
+      if (!this.trigForm.workflow_id) { this.trigFormError = 'pick a workflow'; return; }
+      if (!this.trigForm.name) { this.trigFormError = 'name required'; return; }
+      let inputs;
+      try { inputs = JSON.parse(this.trigForm.inputsJson || '{}'); }
+      catch (e) { this.trigFormError = 'inputs is not valid JSON: ' + e.message; return; }
+      const config = { inputs };
+      if (this.trigForm.type === 'cron') {
+        config.expression = this.trigForm.expression;
+        config.timezone = this.trigForm.timezone || 'UTC';
+      }
+      const r = await fetch('/api/v1/triggers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workflow_id: this.trigForm.workflow_id,
+          name: this.trigForm.name,
+          type: this.trigForm.type,
+          enabled: this.trigForm.enabled,
+          config,
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        this.trigFormError = err.detail || 'create failed';
+        return;
+      }
+      this.showTrigCreate = false;
+      this.trigForm.name = '';
+      await this.loadTriggers();
+      await this.loadSchedulerStatus();
+    },
+
+    async toggleTrigger(t) {
+      const r = await fetch(`/api/v1/triggers/${t.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !t.enabled }),
+      });
+      if (r.ok) {
+        await this.loadTriggers();
+        await this.loadSchedulerStatus();
+      } else {
+        t._lastError = 'toggle failed';
+      }
+    },
+
+    async deleteTrigger(t) {
+      if (!confirm(`Delete trigger "${t.name}"?`)) return;
+      const r = await fetch(`/api/v1/triggers/${t.id}`, { method: 'DELETE' });
+      if (r.ok) {
+        await this.loadTriggers();
+        await this.loadSchedulerStatus();
+      } else {
+        t._lastError = 'delete failed';
+      }
+    },
+
+    async fireTrigger(t) {
+      t._lastError = '';
+      try {
+        const r = await fetch(`/api/v1/triggers/${t.id}/fire`, { method: 'POST' });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          t._lastError = err.detail || 'fire failed';
+          return;
+        }
+        const j = await r.json();
+        const run = {
+          id: j.run_id, type: 'workflow', status: j.status,
+          created_at: new Date().toISOString(), target_id: t.workflow_id,
+          _expanded: true, _events: [], _messages: [],
+        };
+        this.trackRun(run);
+        this.openStream(run);
+        this.active = 'runs';
+      } catch (err) {
+        t._lastError = 'error: ' + err.message;
+      }
+    },
+
+    webhookUrl(t) {
+      if (!t.webhook_token) return '';
+      return `${location.origin}/api/v1/triggers/webhook/${t.webhook_token}`;
+    },
+
+    async copyWebhook(t) {
+      const url = this.webhookUrl(t);
+      if (!url) return;
+      try { await navigator.clipboard.writeText(url); }
+      catch { /* clipboard may be blocked in non-https; ignore */ }
     },
 
     async createAgent() {
@@ -302,6 +691,35 @@ function app() {
       await this.loadAgents();
     },
 
+    async createWorkflow() {
+      this.wfFormError = '';
+      if (!this.wfForm.name) { this.wfFormError = 'name required'; return; }
+      let nodes, edges;
+      try { nodes = JSON.parse(this.wfForm.nodesJson); }
+      catch (e) { this.wfFormError = 'nodes is not valid JSON: ' + e.message; return; }
+      try { edges = JSON.parse(this.wfForm.edgesJson); }
+      catch (e) { this.wfFormError = 'edges is not valid JSON: ' + e.message; return; }
+      const r = await fetch('/api/v1/workflows', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: this.wfForm.name,
+          description: this.wfForm.description,
+          nodes,
+          edges,
+        }),
+      });
+      if (!r.ok) {
+        const err = await r.json().catch(() => ({}));
+        this.wfFormError = err.detail || 'create failed';
+        return;
+      }
+      this.wfForm.name = '';
+      this.wfForm.description = '';
+      this.showWfCreate = false;
+      await this.loadWorkflows();
+    },
+
     async runAgent(a) {
       a._busy = true;
       a._lastRun = '';
@@ -313,23 +731,83 @@ function app() {
         });
         const j = await r.json();
         a._lastRun = JSON.stringify(j, null, 2);
-        // Add to runs list
-        const run = {
-          id: j.run_id,
-          type: 'agent',
-          status: j.status,
-          created_at: new Date().toISOString(),
-          target_id: a.id,
-        };
-        this.runs = [run, ...this.runs.filter(x => x.id !== run.id)];
-        const cached = JSON.parse(localStorage.getItem('seen_runs') || '[]');
-        cached.unshift(run);
-        localStorage.setItem('seen_runs', JSON.stringify(cached.slice(0, 50)));
+        this.trackRun({
+          id: j.run_id, type: 'agent', status: j.status,
+          created_at: new Date().toISOString(), target_id: a.id,
+        });
       } catch (err) {
         a._lastRun = 'error: ' + err.message;
       } finally {
         a._busy = false;
       }
+    },
+
+    async runWorkflow(w) {
+      w._busy = true;
+      w._lastError = '';
+      let inputs;
+      try { inputs = JSON.parse(w._inputs || '{}'); }
+      catch (e) { w._lastError = 'inputs is not valid JSON: ' + e.message; w._busy = false; return; }
+      try {
+        const r = await fetch(`/api/v1/workflows/${w.id}/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputs }),
+        });
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({}));
+          w._lastError = err.detail || 'run failed';
+          return;
+        }
+        const j = await r.json();
+        const run = {
+          id: j.run_id, type: 'workflow', status: j.status,
+          created_at: new Date().toISOString(), target_id: w.id,
+          _expanded: true, _events: [], _messages: [],
+        };
+        this.trackRun(run);
+        this.openStream(run);
+        this.active = 'runs';
+      } catch (err) {
+        w._lastError = 'error: ' + err.message;
+      } finally {
+        w._busy = false;
+      }
+    },
+
+    trackRun(run) {
+      this.runs = [run, ...this.runs.filter(x => x.id !== run.id)];
+      const cached = JSON.parse(localStorage.getItem('seen_runs') || '[]');
+      const idx = cached.findIndex(c => c.id === run.id);
+      if (idx >= 0) cached[idx] = run; else cached.unshift(run);
+      localStorage.setItem('seen_runs', JSON.stringify(cached.slice(0, 50)));
+    },
+
+    openStream(run) {
+      if (run._ws) return;
+      const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+      const url = `${scheme}://${location.host}/api/v1/runs/${run.id}/events`;
+      const ws = new WebSocket(url);
+      run._events = run._events || [];
+      run._messages = run._messages || [];
+      ws.onmessage = (e) => {
+        try {
+          const m = JSON.parse(e.data);
+          if (m.type === 'run.snapshot' && m.payload) {
+            run.status = m.payload.status || run.status;
+          } else if (m.type === 'message.replay' && m.payload) {
+            run._messages.push(m.payload);
+          } else {
+            run._events.push(m);
+            if (m.type === 'run.completed' || m.type === 'run.failed') {
+              run.status = m.type === 'run.completed' ? 'completed' : 'failed';
+            }
+          }
+        } catch {}
+      };
+      ws.onclose = () => { run._ws = null; };
+      ws.onerror = () => { run._ws = null; };
+      run._ws = ws;
     },
 
     async toggleRun(r) {
@@ -339,9 +817,15 @@ function app() {
           const resp = await fetch(`/api/v1/runs/${r.id}`);
           if (resp.ok) {
             const data = await resp.json();
-            r._messages = data.messages;
+            r._messages = data.messages || [];
+            r.status = data.status || r.status;
           } else { r._messages = []; }
         } catch { r._messages = []; }
+      }
+      if (!r._events) r._events = [];
+      // If the run isn't terminal, open the live tail.
+      if (!['completed', 'failed', 'cancelled'].includes(r.status)) {
+        this.openStream(r);
       }
       r._expanded = true;
     },

@@ -4,7 +4,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, TypedDict, cast
+from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +15,7 @@ from app.llm import LLMMessage, get_provider
 from app.llm.base import LLMProvider, ToolCall
 from app.models import Message, Run
 from app.tools import get_tool
+from app.workflows.events import Event, EventPublisher, NullEventPublisher
 
 log = get_logger(__name__)
 
@@ -43,20 +44,40 @@ class RunResult:
 
 
 class AgentRuntime:
-    def __init__(self, session: AsyncSession, provider: LLMProvider | None = None) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        provider: LLMProvider | None = None,
+        publisher: EventPublisher | None = None,
+    ) -> None:
         self.session = session
-        self.provider: LLMProvider = provider or get_provider()
+        # When an explicit provider is injected (tests, child runtimes) we
+        # honour it. Otherwise we resolve per-agent in _build_graph using the
+        # agent's llm_config so each agent in a workflow can hit a different
+        # LLM provider.
+        self.provider: LLMProvider | None = provider
+        self.publisher: EventPublisher = publisher or NullEventPublisher()
 
-    async def run(self, *, spec: AgentSpec, run_id: uuid.UUID, user_input: str) -> RunResult:
+    async def run(
+        self,
+        *,
+        spec: AgentSpec,
+        run_id: uuid.UUID,
+        user_input: str,
+        history: list[LLMMessage] | None = None,
+        manage_run_state: bool = True,
+    ) -> RunResult:
         run = await self.session.get(Run, run_id)
         if run is None:
             return RunResult(
                 run_id=run_id, status="failed", output="", error="run not found"
             )
 
-        run.status = "running"
-        run.started_at = datetime.now(UTC)
-        await self.session.flush()
+        if manage_run_state:
+            run.status = "running"
+            run.started_at = datetime.now(UTC)
+            await self.session.flush()
+            await self._emit("run.started", run_id, agent_id=str(spec.id))
 
         await self._persist_message(
             run_id=run_id, agent_id=spec.id, role="system", content=spec.system_prompt(),
@@ -66,10 +87,13 @@ class AgentRuntime:
         )
 
         graph = self._build_graph(spec)
+        # Seed the LLM context with system prompt, prior conversation (context
+        # only — already persisted under their own runs), then the new message.
         initial: GraphState = {
             "run_id": str(run_id),
             "messages": [
                 LLMMessage(role="system", content=spec.system_prompt()),
+                *(history or []),
                 LLMMessage(role="user", content=user_input),
             ],
             "pending_tool_calls": [],
@@ -84,10 +108,12 @@ class AgentRuntime:
             final_state = await graph.ainvoke(initial)
         except Exception as exc:
             log.exception("agent_run_failed", run_id=str(run_id), error=str(exc))
-            run.status = "failed"
-            run.error = str(exc)
-            run.completed_at = datetime.now(UTC)
-            await self.session.flush()
+            if manage_run_state:
+                run.status = "failed"
+                run.error = str(exc)
+                run.completed_at = datetime.now(UTC)
+                await self.session.flush()
+                await self._emit("run.failed", run_id, error=str(exc))
             return RunResult(
                 run_id=run_id, status="failed", output="", error=str(exc),
             )
@@ -98,10 +124,18 @@ class AgentRuntime:
         )
         output_content = final_msg.content if final_msg else ""
 
-        run.status = "completed"
-        run.output = {"content": output_content}
-        run.completed_at = datetime.now(UTC)
-        await self.session.flush()
+        if manage_run_state:
+            run.status = "completed"
+            run.output = {"content": output_content}
+            run.completed_at = datetime.now(UTC)
+            await self.session.flush()
+            await self._emit(
+                "run.completed",
+                run_id,
+                output=output_content,
+                tokens_in=final_state["tokens_in_total"],
+                tokens_out=final_state["tokens_out_total"],
+            )
 
         return RunResult(
             run_id=run_id,
@@ -117,11 +151,20 @@ class AgentRuntime:
             for tool_name in spec.tools
             if (tool := get_tool(tool_name)) is not None
         ]
+        # Resolve the provider once per graph build — i.e. once per run. The
+        # per-agent override lives in spec.llm_config; an explicit
+        # AgentRuntime(provider=...) injection wins.
+        provider = self.provider or get_provider(spec.llm_config)
+        llm_cfg = spec.llm_config or {}
+        temperature = float(llm_cfg.get("temperature", 0.2))
+        max_tokens = int(llm_cfg.get("max_tokens", 1024))
 
         async def think(state: GraphState) -> GraphState:
-            response = await self.provider.complete(
+            response = await provider.complete(
                 messages=state["messages"],
                 tools=tools_schema or None,
+                temperature=temperature,
+                max_tokens=max_tokens,
             )
             new_msg = LLMMessage(
                 role="assistant",
@@ -155,6 +198,14 @@ class AgentRuntime:
             new_messages = list(state["messages"])
             for tc in state["pending_tool_calls"]:
                 tool = get_tool(tc.name)
+                run_uuid = uuid.UUID(state["run_id"])
+                await self._emit(
+                    "tool.called",
+                    run_uuid,
+                    tool=tc.name,
+                    arguments=tc.arguments,
+                    agent_id=str(spec.id),
+                )
                 if tool is None:
                     output = f"tool '{tc.name}' not registered"
                     ok = False
@@ -166,7 +217,7 @@ class AgentRuntime:
                     output = result.output if result.ok else (result.error or "tool failed")
                     ok = result.ok
                 await self._persist_message(
-                    run_id=uuid.UUID(state["run_id"]),
+                    run_id=run_uuid,
                     agent_id=spec.id,
                     role="tool",
                     content=output,
@@ -179,6 +230,14 @@ class AgentRuntime:
                 log.info(
                     "tool_executed", tool=tc.name, ok=ok, agent_id=str(spec.id),
                 )
+                await self._emit(
+                    "tool.completed",
+                    run_uuid,
+                    tool=tc.name,
+                    ok=ok,
+                    latency_ms=latency,
+                    agent_id=str(spec.id),
+                )
             return {
                 "run_id": state["run_id"],
                 "messages": new_messages,
@@ -189,7 +248,7 @@ class AgentRuntime:
                 "tokens_out_total": state["tokens_out_total"],
             }
 
-        end_node: str = cast(str, END)
+        end_node: str = END
 
         def route(state: GraphState) -> str:
             if state["finished"]:
@@ -200,7 +259,7 @@ class AgentRuntime:
                 return "tools"
             return end_node
 
-        graph_builder: StateGraph = StateGraph(GraphState)
+        graph_builder = StateGraph(GraphState)
         graph_builder.add_node("think", think)
         graph_builder.add_node("tools", call_tools)
         graph_builder.set_entry_point("think")
@@ -234,3 +293,20 @@ class AgentRuntime:
         )
         self.session.add(msg)
         await self.session.flush()
+        await self._emit(
+            "message.created",
+            run_id,
+            role=role,
+            content=content,
+            agent_id=str(agent_id),
+            tool_calls=tool_calls,
+            tool_call_id=tool_call_id,
+            tokens_in=tokens_in,
+            tokens_out=tokens_out,
+            latency_ms=latency_ms,
+        )
+
+    async def _emit(self, event_type: str, run_id: uuid.UUID, **payload: Any) -> None:
+        await self.publisher.publish(
+            Event(type=event_type, run_id=str(run_id), payload=payload)
+        )

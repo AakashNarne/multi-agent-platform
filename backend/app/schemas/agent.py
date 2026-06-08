@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -15,6 +15,16 @@ class AgentCreate(BaseModel):
     tools: list[str] = Field(default_factory=list)
     memory_config: dict[str, Any] = Field(default_factory=dict)
     llm_config: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    role: str | None = Field(default=None, min_length=1, max_length=200)
+    goals: str | None = None
+    instructions: str | None = None
+    tools: list[str] | None = None
+    memory_config: dict[str, Any] | None = None
+    llm_config: dict[str, Any] | None = None
 
 
 class AgentRead(BaseModel):
@@ -32,8 +42,17 @@ class AgentRead(BaseModel):
     updated_at: datetime
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
 class AgentRunRequest(BaseModel):
     input: str = Field(min_length=1)
+    # Prior conversation turns, oldest first, for multi-turn chat. The latest
+    # user message is `input`; `history` is everything before it. Context-only:
+    # not re-persisted to this run's message log.
+    history: list[ChatTurn] = Field(default_factory=list)
 
 
 class AgentRunResponse(BaseModel):

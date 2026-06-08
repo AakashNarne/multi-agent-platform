@@ -1,0 +1,309 @@
+"use client";
+
+import * as React from "react";
+import { Sparkles } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Magnetic } from "@/components/motion/magnetic";
+import {
+  AgentForm,
+  blankFormState,
+  formStateFromAgent,
+  formStateFromDraft,
+  toFormPayload,
+  type AgentFormState,
+} from "@/components/agents/agent-form";
+import {
+  useCreateAgent,
+  useDraftAgent,
+  useTools,
+  useUpdateAgent,
+  useDeleteAgent,
+} from "@/lib/api/hooks";
+import type { AgentRead } from "@/lib/api/types";
+
+interface CreateAgentDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export function CreateAgentDialog({
+  open,
+  onOpenChange,
+}: CreateAgentDialogProps): React.ReactElement {
+  const [state, setState] = React.useState<AgentFormState>(blankFormState);
+  const [error, setError] = React.useState<string | null>(null);
+  const [description, setDescription] = React.useState("");
+  const [draftNote, setDraftNote] = React.useState<string | null>(null);
+  const tools = useTools();
+  const mutation = useCreateAgent();
+  const draft = useDraftAgent();
+
+  // Reset whenever the dialog opens so the form doesn't carry stale data
+  // from a previous create / cancel cycle.
+  React.useEffect(() => {
+    if (open) {
+      setState(blankFormState());
+      setError(null);
+      setDescription("");
+      setDraftNote(null);
+    }
+  }, [open]);
+
+  const runDraft = (): void => {
+    const text = description.trim();
+    if (!text) return;
+    setError(null);
+    draft.mutate(
+      { description: text },
+      {
+        onSuccess: (data) => {
+          setState(formStateFromDraft(data));
+          setDraftNote(
+            data.source === "fallback"
+              ? data.notes || "Heuristic draft. Review and edit, then create."
+              : "Drafted. " + (data.notes || "Review and edit, then create."),
+          );
+        },
+        onError: (err) => setError(err.message),
+      },
+    );
+  };
+
+  const submit = (): void => {
+    const { payload, error: e } = toFormPayload(state);
+    if (e !== undefined || payload === undefined) {
+      setError(e ?? "form invalid");
+      return;
+    }
+    setError(null);
+    mutation.mutate(payload, {
+      onSuccess: () => onOpenChange(false),
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New agent</DialogTitle>
+          <DialogDescription>
+            Describe what you want in plain English and let the assistant draft
+            it, or fill the form yourself. Name and role are required.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="rounded-lg border border-accent/30 bg-accent/[0.06] p-3">
+          <Label
+            htmlFor="agent-describe"
+            className="flex items-center gap-1.5 text-accent"
+          >
+            <Sparkles className="size-3.5" strokeWidth={1.75} />
+            Draft with AI
+          </Label>
+          <Textarea
+            id="agent-describe"
+            rows={2}
+            className="mt-1.5"
+            placeholder="e.g. Watch a Postgres table for new support tickets, summarize each, and save a daily digest to a file."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 truncate text-xs text-muted">
+              {draftNote ?? "The assistant picks a role, tools, and instructions for you."}
+            </p>
+            <Magnetic strength={0.3}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={runDraft}
+                disabled={draft.isPending || description.trim().length === 0}
+              >
+                <Sparkles strokeWidth={1.75} />
+                {draft.isPending ? "Drafting..." : "Draft"}
+              </Button>
+            </Magnetic>
+          </div>
+        </div>
+
+        <AgentForm
+          value={state}
+          onChange={setState}
+          tools={tools.data ?? []}
+          toolsLoading={tools.isPending}
+        />
+        {error !== null ? (
+          <div className="text-xs text-destructive">{error}</div>
+        ) : null}
+        <DialogFooter className="gap-2">
+          <Button
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={mutation.isPending}
+          >
+            Cancel
+          </Button>
+          <Magnetic strength={0.3}>
+            <Button onClick={submit} disabled={mutation.isPending}>
+              {mutation.isPending ? "Creating..." : "Create agent"}
+            </Button>
+          </Magnetic>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface EditAgentDialogProps {
+  agent: AgentRead | null;
+  onClose: () => void;
+}
+
+export function EditAgentDialog({
+  agent,
+  onClose,
+}: EditAgentDialogProps): React.ReactElement {
+  const open = agent !== null;
+  const [state, setState] = React.useState<AgentFormState>(blankFormState);
+  const [error, setError] = React.useState<string | null>(null);
+  const tools = useTools();
+  const mutation = useUpdateAgent();
+
+  React.useEffect(() => {
+    if (agent !== null) {
+      setState(formStateFromAgent(agent));
+      setError(null);
+    }
+  }, [agent]);
+
+  const submit = (): void => {
+    if (agent === null) return;
+    const { payload, error: e } = toFormPayload(state);
+    if (e !== undefined || payload === undefined) {
+      setError(e ?? "form invalid");
+      return;
+    }
+    setError(null);
+    mutation.mutate(
+      { id: agent.id, patch: payload },
+      {
+        onSuccess: () => onClose(),
+        onError: (err) => setError(err.message),
+      },
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit agent</DialogTitle>
+          <DialogDescription>
+            Changes apply on save. Past runs are preserved untouched.
+          </DialogDescription>
+        </DialogHeader>
+        <AgentForm
+          value={state}
+          onChange={setState}
+          tools={tools.data ?? []}
+          toolsLoading={tools.isPending}
+        />
+        {error !== null ? (
+          <div className="text-xs text-destructive">{error}</div>
+        ) : null}
+        <DialogFooter className="gap-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={mutation.isPending}
+          >
+            Cancel
+          </Button>
+          <Magnetic strength={0.3}>
+            <Button onClick={submit} disabled={mutation.isPending}>
+              {mutation.isPending ? "Saving..." : "Save changes"}
+            </Button>
+          </Magnetic>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface DeleteAgentDialogProps {
+  agent: AgentRead | null;
+  onClose: () => void;
+}
+
+export function DeleteAgentDialog({
+  agent,
+  onClose,
+}: DeleteAgentDialogProps): React.ReactElement {
+  const open = agent !== null;
+  const mutation = useDeleteAgent();
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (agent !== null) setError(null);
+  }, [agent]);
+
+  const confirm = (): void => {
+    if (agent === null) return;
+    mutation.mutate(agent.id, {
+      onSuccess: () => onClose(),
+      onError: (err) => setError(err.message),
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete agent?</DialogTitle>
+          <DialogDescription>
+            {agent === null ? null : (
+              <>
+                <span className="font-mono">{agent.name}</span> will be removed.
+                Past runs stay in the database (they only carry the agent&apos;s id
+                as a UUID, not a foreign key) so history is preserved. This
+                action cannot be undone.
+              </>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        {error !== null ? (
+          <div className="text-xs text-destructive">{error}</div>
+        ) : null}
+        <DialogFooter className="gap-2">
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={mutation.isPending}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={confirm}
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? "Deleting..." : "Delete agent"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,412 @@
+"use client";
+
+import * as React from "react";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from "@tanstack/react-query";
+
+import { rawFetch, wsUrl } from "@/lib/api/client";
+import type {
+  AgentCreateInput,
+  AgentRead,
+  AgentRunResult,
+  AgentTemplate,
+  AgentUpdateInput,
+  ChatTurn,
+  DraftAgentInput,
+  DraftAgentResult,
+  HealthResponse,
+  MessageRead,
+  RunCostSummary,
+  RunEvent,
+  RunRead,
+  RunStats,
+  SchedulerStatus,
+  ToolDescriptor,
+  TriggerRead,
+  WorkflowCreateInput,
+  WorkflowRead,
+  WorkflowRunResult,
+  WorkflowUpdateInput,
+} from "@/lib/api/types";
+
+async function getJson<T>(path: string): Promise<T> {
+  const res = await rawFetch(path);
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`GET ${path} -> ${res.status}${text ? `: ${text}` : ""}`);
+  }
+  return (await res.json()) as T;
+}
+
+async function sendJson<T>(
+  method: "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await rawFetch(path, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`${method} ${path} -> ${res.status}${text ? `: ${text}` : ""}`);
+  }
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+export function useHealth(): UseQueryResult<HealthResponse, Error> {
+  return useQuery({
+    queryKey: ["health"],
+    queryFn: () => getJson<HealthResponse>("/api/v1/health"),
+    refetchInterval: 10_000,
+  });
+}
+
+export function useAgents(): UseQueryResult<AgentRead[], Error> {
+  return useQuery({
+    queryKey: ["agents"],
+    queryFn: () => getJson<AgentRead[]>("/api/v1/agents"),
+  });
+}
+
+export function useTools(): UseQueryResult<ToolDescriptor[], Error> {
+  return useQuery({
+    queryKey: ["tools"],
+    queryFn: () => getJson<ToolDescriptor[]>("/api/v1/tools"),
+    staleTime: 60_000,
+  });
+}
+
+export function useWorkflows(): UseQueryResult<WorkflowRead[], Error> {
+  return useQuery({
+    queryKey: ["workflows"],
+    queryFn: () => getJson<WorkflowRead[]>("/api/v1/workflows"),
+  });
+}
+
+export function useWorkflow(
+  workflowId: string | null,
+): UseQueryResult<WorkflowRead, Error> {
+  return useQuery({
+    queryKey: ["workflow", workflowId],
+    queryFn: () => getJson<WorkflowRead>(`/api/v1/workflows/${workflowId}`),
+    enabled: workflowId !== null,
+  });
+}
+
+export function useTriggers(): UseQueryResult<TriggerRead[], Error> {
+  return useQuery({
+    queryKey: ["triggers"],
+    queryFn: () => getJson<TriggerRead[]>("/api/v1/triggers"),
+  });
+}
+
+export function useSchedulerStatus(): UseQueryResult<SchedulerStatus, Error> {
+  return useQuery({
+    queryKey: ["scheduler-status"],
+    queryFn: () => getJson<SchedulerStatus>("/api/v1/scheduler/status"),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useRun(runId: string | null): UseQueryResult<RunRead, Error> {
+  return useQuery({
+    queryKey: ["run", runId],
+    queryFn: () => getJson<RunRead>(`/api/v1/runs/${runId}`),
+    enabled: runId !== null,
+  });
+}
+
+export function useRunsByAgent(
+  agentId: string | null,
+  limit = 20,
+): UseQueryResult<RunRead[], Error> {
+  return useQuery({
+    queryKey: ["runs", { agent_id: agentId, limit }],
+    queryFn: () =>
+      getJson<RunRead[]>(
+        `/api/v1/runs?type=agent&target_id=${agentId}&limit=${limit}`,
+      ),
+    enabled: agentId !== null,
+  });
+}
+
+interface RunsFilter {
+  type?: "agent" | "workflow";
+  status?: "pending" | "running" | "completed" | "failed" | "cancelled";
+  hours?: number;
+  limit?: number;
+}
+
+export function useRuns(filter: RunsFilter = {}): UseQueryResult<RunRead[], Error> {
+  const { type, status, hours = 24, limit = 100 } = filter;
+  const since = React.useMemo(
+    () => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString(),
+    [hours],
+  );
+  return useQuery({
+    queryKey: ["runs", { type, status, hours, limit }],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        since,
+        limit: String(limit),
+      });
+      if (type) params.set("type", type);
+      if (status) params.set("status", status);
+      return getJson<RunRead[]>(`/api/v1/runs?${params.toString()}`);
+    },
+    refetchInterval: 15_000,
+  });
+}
+
+export function useRunStats(
+  hours = 24,
+  bucket: "hour" | "day" = "hour",
+): UseQueryResult<RunStats, Error> {
+  return useQuery({
+    queryKey: ["run-stats", { hours, bucket }],
+    queryFn: () =>
+      getJson<RunStats>(`/api/v1/runs/stats?hours=${hours}&bucket=${bucket}`),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useRunCostSummary(
+  runId: string | null,
+): UseQueryResult<RunCostSummary, Error> {
+  return useQuery({
+    queryKey: ["run-cost", runId],
+    queryFn: () => getJson<RunCostSummary>(`/api/v1/runs/${runId}/cost-summary`),
+    enabled: runId !== null,
+  });
+}
+
+export function useRunMessages(
+  runId: string | null,
+): UseQueryResult<MessageRead[], Error> {
+  return useQuery({
+    queryKey: ["run-messages", runId],
+    queryFn: () => getJson<MessageRead[]>(`/api/v1/runs/${runId}/messages`),
+    enabled: runId !== null,
+  });
+}
+
+// ----- Agent mutations -----
+
+export function useCreateAgent(): UseMutationResult<
+  AgentRead,
+  Error,
+  AgentCreateInput
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) => sendJson<AgentRead>("POST", "/api/v1/agents", payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+    },
+  });
+}
+
+export function useDraftAgent(): UseMutationResult<
+  DraftAgentResult,
+  Error,
+  DraftAgentInput
+> {
+  return useMutation({
+    mutationFn: (body) =>
+      sendJson<DraftAgentResult>("POST", "/api/v1/assistant/draft-agent", body),
+  });
+}
+
+export function useAgentTemplates(): UseQueryResult<AgentTemplate[], Error> {
+  return useQuery({
+    queryKey: ["agent-templates"],
+    queryFn: () => getJson<AgentTemplate[]>("/api/v1/agent-templates"),
+    staleTime: 300_000,
+  });
+}
+
+export function useInstallTemplate(): UseMutationResult<AgentRead, Error, string> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (templateId) =>
+      sendJson<AgentRead>("POST", `/api/v1/agent-templates/${templateId}/install`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+    },
+  });
+}
+
+export function useUpdateAgent(): UseMutationResult<
+  AgentRead,
+  Error,
+  { id: string; patch: AgentUpdateInput }
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }) =>
+      sendJson<AgentRead>("PATCH", `/api/v1/agents/${id}`, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+    },
+  });
+}
+
+export function useDeleteAgent(): UseMutationResult<void, Error, string> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => sendJson<void>("DELETE", `/api/v1/agents/${id}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+    },
+  });
+}
+
+export function useRunAgent(): UseMutationResult<
+  AgentRunResult,
+  Error,
+  { id: string; input: string; history?: ChatTurn[] }
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input, history }) =>
+      sendJson<AgentRunResult>("POST", `/api/v1/agents/${id}/run`, {
+        input,
+        history: history ?? [],
+      }),
+    onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({
+        queryKey: ["runs", { agent_id: vars.id, limit: 20 }],
+      });
+    },
+  });
+}
+
+// ----- Live event stream over WebSocket -----
+
+interface UseRunEventStreamResult {
+  events: RunEvent[];
+  connected: boolean;
+  error: string | null;
+  clear: () => void;
+}
+
+/**
+ * Subscribes to /api/v1/runs/{run_id}/events. Closes on unmount or when the
+ * server emits run.completed / run.failed. Returns the accumulated event log
+ * plus the latest connection status — render straight into a scrolling tail.
+ *
+ * Pass runId=null to no-op (useful when the dialog isn't open yet).
+ */
+export function useRunEventStream(runId: string | null): UseRunEventStreamResult {
+  const [events, setEvents] = React.useState<RunEvent[]>([]);
+  const [connected, setConnected] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (runId === null) {
+      setEvents([]);
+      setConnected(false);
+      setError(null);
+      return;
+    }
+    setEvents([]);
+    setConnected(false);
+    setError(null);
+
+    const url = wsUrl(`/api/v1/runs/${runId}/events`);
+    const ws = new WebSocket(url);
+
+    ws.onopen = () => setConnected(true);
+    ws.onmessage = (e: MessageEvent<string>) => {
+      try {
+        const parsed = JSON.parse(e.data) as RunEvent;
+        setEvents((prev) => [...prev, parsed]);
+        if (parsed.type === "run.completed" || parsed.type === "run.failed") {
+          // Server closes after these; let onclose run too.
+        }
+      } catch {
+        // Ignore malformed frames.
+      }
+    };
+    ws.onerror = () => setError("websocket error");
+    ws.onclose = () => setConnected(false);
+
+    return () => {
+      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+        ws.close();
+      }
+    };
+  }, [runId]);
+
+  const clear = React.useCallback(() => {
+    setEvents([]);
+  }, []);
+
+  return { events, connected, error, clear };
+}
+
+// ----- Workflow mutations -----
+
+export function useCreateWorkflow(): UseMutationResult<
+  WorkflowRead,
+  Error,
+  WorkflowCreateInput
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload) =>
+      sendJson<WorkflowRead>("POST", "/api/v1/workflows", payload),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+    },
+  });
+}
+
+export function useUpdateWorkflow(): UseMutationResult<
+  WorkflowRead,
+  Error,
+  { id: string; patch: WorkflowUpdateInput }
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }) =>
+      sendJson<WorkflowRead>("PATCH", `/api/v1/workflows/${id}`, patch),
+    onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      void qc.invalidateQueries({ queryKey: ["workflow", vars.id] });
+    },
+  });
+}
+
+export function useDeleteWorkflow(): UseMutationResult<void, Error, string> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id) => sendJson<void>("DELETE", `/api/v1/workflows/${id}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+      void qc.invalidateQueries({ queryKey: ["triggers"] });
+      void qc.invalidateQueries({ queryKey: ["scheduler-status"] });
+    },
+  });
+}
+
+export function useRunWorkflow(): UseMutationResult<
+  WorkflowRunResult,
+  Error,
+  { id: string; inputs: Record<string, unknown> }
+> {
+  return useMutation({
+    mutationFn: ({ id, inputs }) =>
+      sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, { inputs }),
+  });
+}

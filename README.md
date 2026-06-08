@@ -25,7 +25,7 @@ This repository is being built phase by phase. Each phase ends with a runnable c
 | 12 | Billing: Stripe one-time, Stripe Connect, license-key issuance and validation | pending |
 | 13 | LLM integration: Ollama + OpenRouter adapters (replaces Phase 3 stub) | pending |
 | 14 | Admin dashboard | pending |
-| 15 | Hardening: rate limiting, metrics, sandboxing, prod compose | pending |
+| 15 | Hardening: rate limiting, metrics, sandboxing, prod compose | done |
 
 ## Prerequisites
 
@@ -90,3 +90,24 @@ All configuration is in `.env`. See `.env.example` for the full list with commen
 ## License
 
 To be added in Phase 15. The codebase itself will be permissive open-source (MIT or Apache-2.0); the paid SKU is the convenience installer, premium templates, marketplace-listing rights, and updates.
+
+## Phase 15: Production hardening
+
+### What was added
+
+| Area | Detail |
+|------|--------|
+| Rate limiting | slowapi — 60/min default; 10/min on  and ; 30/min on . 429 returns . |
+| Prometheus metrics |  (text format). Counters: , , , , . Histogram: . |
+| Structured logging | Redaction processor masks , , , , , , . Truncates // to 200 chars at INFO. |
+| Tool sandbox |  enforces workspace jail + symlink checks for /.  uses  (non-bypassable in CPython) to block writes outside workspace and reads of . |
+| Production compose |  overlay: removes Postgres/Redis exposed ports, read-only backend FS, tmpfs , non-root UID 10001, resource limits, nginx reverse proxy. |
+| Nginx | : edge rate limiting, blocks  from public access, WebSocket proxying for workflow streaming. |
+
+### Prod deploy commands
+
+
+
+### Prometheus scrape config snippet
+
+

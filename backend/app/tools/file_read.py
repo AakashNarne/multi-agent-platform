@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 from typing import Any, ClassVar
 
 from app.core.config import settings
+from app.core.sandbox import SandboxViolation, resolve_path
 from app.tools.base import ToolBase, ToolResult
 
 MAX_READ_BYTES = 1_000_000
@@ -33,8 +33,8 @@ class FileReadTool(ToolBase):
             return ToolResult(ok=False, output="", error="path is required")
 
         try:
-            target = _resolve_safe(raw, agent_id)
-        except ValueError as exc:
+            target = resolve_path(raw, agent_id)
+        except SandboxViolation as exc:
             return ToolResult(ok=False, output="", error=str(exc))
 
         if not target.exists():
@@ -58,16 +58,3 @@ class FileReadTool(ToolBase):
                 "truncated": truncated,
             },
         )
-
-
-def _resolve_safe(raw: str, agent_id: str | None) -> Path:
-    if Path(raw).is_absolute():
-        raise ValueError("absolute paths are not allowed")
-    root = settings.workspace_path
-    if agent_id:
-        root = root / f"agent_{agent_id}"
-        root.mkdir(parents=True, exist_ok=True)
-    candidate = (root / raw).resolve()
-    if not str(candidate).startswith(str(root.resolve())):
-        raise ValueError("path escapes the workspace")
-    return candidate

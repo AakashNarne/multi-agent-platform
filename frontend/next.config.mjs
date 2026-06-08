@@ -1,0 +1,16 @@
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  // The browser hits the FastAPI backend directly on the customer's machine. In
+  // dev we don't proxy through Next — keeping the network path identical to
+  // production simplifies CORS reasoning and matches how the dev dashboard
+  // already works.
+  //
+  // typedRoutes is intentionally OFF for now. Next 14.2.x has a known issue
+  // where <Link> to an absolute URL (e.g. the localhost:8000 reference in the
+  // dashboard) throws during prefetch and unmounts the tree. Reintroduce in
+  // phase 9 once we route everything internally.
+};
+
+export default nextConfig;

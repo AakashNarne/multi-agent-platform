@@ -14,6 +14,14 @@ from app.tools.base import ToolBase, ToolResult
 
 MAX_ROWS = 500
 
+# Upper-cased keywords that must never appear in a query we run — belt-and-
+# suspenders check on top of the sqlglot AST walk.
+_WRITE_KEYWORDS: frozenset[str] = frozenset({
+    "INSERT", "UPDATE", "DELETE", "DROP", "TRUNCATE",
+    "ALTER", "GRANT", "REVOKE", "CREATE", "REPLACE",
+    "ATTACH", "DETACH", "PRAGMA",
+})
+
 
 class SqlQueryTool(ToolBase):
     name: ClassVar[str] = "sql_query"
@@ -45,12 +53,9 @@ class SqlQueryTool(ToolBase):
         limit = int(kwargs.get("limit", 100))
         limit = max(1, min(MAX_ROWS, limit))
 
-        if not _is_readonly(query):
-            return ToolResult(
-                ok=False,
-                output="",
-                error="only SELECT / WITH...SELECT is allowed",
-            )
+        reject_reason = _check_readonly(query)
+        if reject_reason:
+            return ToolResult(ok=False, output="", error=reject_reason)
 
         db_path = _agent_db_path(agent_id)
 
@@ -76,19 +81,25 @@ class SqlQueryTool(ToolBase):
         )
 
 
-def _is_readonly(query: str) -> bool:
+def _check_readonly(query: str) -> str | None:
+    """Return an error string if *query* is not purely read-only, else None."""
+    upper = query.upper()
+    for kw in _WRITE_KEYWORDS:
+        if kw in upper:
+            return f"only SELECT / WITH...SELECT is allowed; found: {kw}"
+
     try:
         parsed = sqlglot.parse(query, read="sqlite")
     except sqlglot.errors.ParseError:
-        return False
+        return "query could not be parsed"
     if not parsed:
-        return False
+        return "empty query"
     for stmt in parsed:
         if stmt is None:
-            return False
+            return "empty statement"
         if not isinstance(stmt, exp.Select | exp.Union | exp.With):
-            return False
-    return True
+            return f"only SELECT / WITH...SELECT is allowed; got: {type(stmt).__name__}"
+    return None
 
 
 def _agent_db_path(agent_id: str) -> Path:

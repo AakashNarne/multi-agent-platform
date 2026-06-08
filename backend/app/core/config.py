@@ -22,6 +22,18 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     api_key: str = Field(default="change-me-to-a-long-random-string")
 
+    # CORS — origins allowed to call the API from a browser. Comma-separated
+    # in .env. The in-product UI ships on :3000; the dev dashboard at
+    # backend's / is same-origin so doesn't need an entry.
+    cors_allow_origins: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000",
+    )
+
+    # Admin emails — comma-separated. Anyone in this list can hit the
+    # /api/v1/admin/* endpoints. Phase 15 hardening swaps this for a real
+    # users.role='admin' check via session.
+    admin_emails: str = Field(default="")
+
     # Database
     database_url: str = Field(
         default="postgresql+asyncpg://platform:platform@postgres:5432/platform"
@@ -33,13 +45,35 @@ class Settings(BaseSettings):
     # Redis
     redis_url: str = Field(default="redis://redis:6379/0")
 
-    # LLM (consumed in Phase 13)
-    llm_provider: Literal["ollama", "openrouter"] = "ollama"
+    # LLM provider selection. `stub` keeps the Phase 3 deterministic echo
+    # provider for tests + the dev dashboard demo path. Per-agent llm_config
+    # can override `provider`, `model`, `temperature`, `max_tokens`, and (rare)
+    # `api_key` so a single install can mix providers across agents.
+    llm_provider: Literal[
+        "stub", "ollama", "openrouter", "anthropic", "openai", "gemini"
+    ] = "stub"
+
+    # Ollama (local, free)
     ollama_host: str = "http://ollama:11434"
     ollama_model: str = "llama3.1:8b"
+
+    # OpenRouter (proxy fronts OpenAI / Anthropic / Llama / etc behind one key)
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_model: str = "meta-llama/llama-3.1-8b-instruct:free"
+
+    # Anthropic (Claude)
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-4-6"
+
+    # OpenAI (GPT)
+    openai_api_key: str = ""
+    openai_base_url: str = ""  # blank = SDK default (api.openai.com)
+    openai_model: str = "gpt-4o-mini"
+
+    # Gemini (Google)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-1.5-flash"
 
     # Embeddings (consumed in Phase 3)
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
@@ -49,6 +83,14 @@ class Settings(BaseSettings):
     workspace_dir: str = "./infra/workspace"
     python_exec_timeout_seconds: int = 10
     python_exec_max_memory_mb: int = 256
+
+    # MCP connectors (Phase 17). JSON map of server name -> base URL of a
+    # Streamable-HTTP MCP endpoint, e.g.
+    #   MCP_SERVERS='{"weather":"http://localhost:9000/mcp"}'
+    # Agents reach configured servers through the `mcp_call` tool. Servers are
+    # untrusted input; the tool never executes anything locally.
+    mcp_servers: str = "{}"
+    mcp_timeout_seconds: int = 30
 
     # Embedding stub for tests / quick boot (skips sentence-transformers model download)
     embedding_stub: bool = False
@@ -64,11 +106,44 @@ class Settings(BaseSettings):
     price_basic_license_usd: int = 10
     price_pro_upgrade_usd: int = 15
 
+    # --- Hardening (Phase 15) ---
+
+    # Rate limiting (slowapi). Values are limits strings, e.g. "60/minute".
+    rate_limit_default: str = "60/minute"
+    rate_limit_billing: str = "10/minute"
+    rate_limit_license_validate: str = "10/minute"
+    rate_limit_admin: str = "30/minute"
+    rate_limit_enabled: bool = True
+
+    # Prometheus metrics
+    metrics_enabled: bool = True
+
+    # Sandbox — max bytes the file_write tool may write in a single call
+    sandbox_max_file_write_bytes: int = 10 * 1024 * 1024
+
     @property
     def workspace_path(self) -> Path:
         p = Path(self.workspace_dir).expanduser().resolve()
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    @property
+    def mcp_server_map(self) -> dict[str, str]:
+        """Parsed MCP_SERVERS map (name -> URL). Returns {} on bad JSON so a
+        malformed env var never crashes the app or the tool registry."""
+        import json
+
+        try:
+            parsed = json.loads(self.mcp_servers or "{}")
+        except json.JSONDecodeError:
+            return {}
+        if not isinstance(parsed, dict):
+            return {}
+        return {
+            str(k): str(v)
+            for k, v in parsed.items()
+            if isinstance(v, str) and v.strip()
+        }
 
 
 @lru_cache(maxsize=1)

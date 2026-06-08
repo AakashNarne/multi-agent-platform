@@ -10,9 +10,17 @@ from app.agents.base import AgentSpec
 from app.agents.runtime import AgentRuntime
 from app.api.deps import SessionDep
 from app.core.errors import AppError
+from app.llm import LLMMessage
 from app.models import Agent as AgentModel
 from app.models import Run
-from app.schemas.agent import AgentCreate, AgentRead, AgentRunRequest, AgentRunResponse
+from app.schemas.agent import (
+    AgentCreate,
+    AgentRead,
+    AgentRunRequest,
+    AgentRunResponse,
+    AgentUpdate,
+)
+from app.workflows.events import RedisEventPublisher
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
@@ -49,6 +57,47 @@ async def get_agent(agent_id: uuid.UUID, session: SessionDep) -> AgentRead:
     return AgentRead.model_validate(agent)
 
 
+@router.patch("/{agent_id}", response_model=AgentRead)
+async def update_agent(
+    agent_id: uuid.UUID,
+    payload: AgentUpdate,
+    session: SessionDep,
+) -> AgentRead:
+    agent = await session.get(AgentModel, agent_id)
+    if agent is None:
+        raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
+    if payload.name is not None:
+        agent.name = payload.name
+    if payload.role is not None:
+        agent.role = payload.role
+    if payload.goals is not None:
+        agent.goals = payload.goals
+    if payload.instructions is not None:
+        agent.instructions = payload.instructions
+    if payload.tools is not None:
+        agent.tools = list(payload.tools)
+    if payload.memory_config is not None:
+        agent.memory_config = dict(payload.memory_config)
+    if payload.llm_config is not None:
+        agent.llm_config = dict(payload.llm_config)
+    await session.commit()
+    await session.refresh(agent)
+    return AgentRead.model_validate(agent)
+
+
+@router.delete("/{agent_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_agent(agent_id: uuid.UUID, session: SessionDep) -> None:
+    """Delete an agent. Past runs / messages remain (they only carry the
+    agent's id as a UUID — no FK to cascade — so history is preserved
+    even though the agent itself is gone)."""
+
+    agent = await session.get(AgentModel, agent_id)
+    if agent is None:
+        raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
+    await session.delete(agent)
+    await session.commit()
+
+
 @router.post("/{agent_id}/run", response_model=AgentRunResponse)
 async def run_agent(
     agent_id: uuid.UUID,
@@ -70,9 +119,17 @@ async def run_agent(
     session.add(run)
     await session.flush()
 
+    # Last 20 turns of context for multi-turn chat (cap keeps the prompt bounded).
+    history = [
+        LLMMessage(role=turn.role, content=turn.content)
+        for turn in payload.history[-20:]
+    ]
+
     spec = AgentSpec.from_model(agent)
-    runtime = AgentRuntime(session=session)
-    result = await runtime.run(spec=spec, run_id=run.id, user_input=payload.input)
+    runtime = AgentRuntime(session=session, publisher=RedisEventPublisher())
+    result = await runtime.run(
+        spec=spec, run_id=run.id, user_input=payload.input, history=history
+    )
 
     await session.commit()
 

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Agent Platform desktop launcher (macOS).
+#
+# Boots the local stack via Docker Compose and opens the in-product UI. This is
+# the executable inside AgentPlatform.app; build-pkg.sh stages the runtime files
+# (docker-compose.yml, .env.example, infra/) into Contents/Resources alongside it.
+#
+# Phase 18 prototype. Requires Docker Desktop (see infra/desktop/README.md).
+set -uo pipefail
+
+CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
+RES="$CONTENTS/Resources"
+SUPPORT="$HOME/Library/Application Support/AgentPlatform"
+LOG="$SUPPORT/launch.log"
+
+mkdir -p "$SUPPORT"
+exec >>"$LOG" 2>&1
+echo "=== launch $(date) ==="
+
+notify() { osascript -e "display notification \"$1\" with title \"Agent Platform\"" >/dev/null 2>&1 || true; }
+fail() {
+  osascript -e "display dialog \"$1\" buttons {\"OK\"} with icon stop with title \"Agent Platform\"" >/dev/null 2>&1 || true
+  echo "FATAL: $1"
+  exit 1
+}
+
+# First run: seed the working directory from the bundled, read-only resources.
+if [ ! -f "$SUPPORT/docker-compose.yml" ]; then
+  cp "$RES/docker-compose.yml" "$SUPPORT/" || fail "Could not copy compose file."
+  cp -R "$RES/infra" "$SUPPORT/infra" || fail "Could not copy infra files."
+fi
+if [ ! -f "$SUPPORT/.env" ]; then
+  cp "$RES/.env.example" "$SUPPORT/.env"
+  KEY="$(openssl rand -hex 24 2>/dev/null || echo changeme)"
+  /usr/bin/sed -i '' "s|^API_KEY=.*|API_KEY=$KEY|" "$SUPPORT/.env" 2>/dev/null || true
+fi
+
+# Find the docker binary (Finder-launched apps have a minimal PATH).
+DOCKER=""
+for cand in "$(command -v docker 2>/dev/null)" /usr/local/bin/docker /opt/homebrew/bin/docker; do
+  if [ -n "$cand" ] && [ -x "$cand" ]; then DOCKER="$cand"; break; fi
+done
+[ -z "$DOCKER" ] && fail "Docker Desktop is required but was not found. Install it from docker.com, then reopen Agent Platform."
+
+# Ensure the Docker daemon is running.
+if ! "$DOCKER" info >/dev/null 2>&1; then
+  notify "Starting Docker…"
+  open -a Docker || fail "Could not start Docker Desktop."
+  for _ in $(seq 1 60); do "$DOCKER" info >/dev/null 2>&1 && break; sleep 2; done
+  "$DOCKER" info >/dev/null 2>&1 || fail "Docker did not start in time. Open Docker Desktop and retry."
+fi
+
+cd "$SUPPORT" || fail "Working directory missing."
+notify "Starting services…"
+"$DOCKER" compose up -d postgres redis ollama || fail "Failed to start core services. See $LOG."
+
+# Bring up the app tier if it has been containerized (Phase 18 follow-up); the
+# placeholder services no-op harmlessly, so failure here is non-fatal.
+"$DOCKER" compose --profile app up -d >/dev/null 2>&1 || true
+
+# Open whichever UI is reachable: the in-product frontend (:3000) if it has been
+# containerized, otherwise the backend dev dashboard (:8000).
+URL=""
+for _ in $(seq 1 30); do
+  if /usr/bin/curl -sf "http://localhost:3000" >/dev/null 2>&1; then URL="http://localhost:3000"; break; fi
+  if /usr/bin/curl -sf "http://localhost:8000/api/v1/health" >/dev/null 2>&1; then URL="http://localhost:8000"; break; fi
+  sleep 1
+done
+
+if [ -n "$URL" ]; then
+  notify "Ready."
+  open "$URL"
+else
+  fail "Services started but no UI responded. Check $LOG."
+fi

@@ -12,7 +12,43 @@ Power users, indie developers, automation hobbyists, and small-business owners w
 
 ## Business model
 
-One-time license sales plus a marketplace commission. Two SKUs.
+One-time license sales plus a marketplace commission.
+
+> **Revised 2026-06-01 — three tiers (Free / Starter / Pro).** This supersedes
+> the original two-SKU model (Basic $10 / Pro $25) documented below; the old
+> section is kept for history but the table here is canonical.
+
+### Tier model (canonical)
+
+| | **Free** | **Starter — $10** | **Pro — $30** |
+|---|---|---|---|
+| Build your own agents | 1 | 3 (delete one or upgrade to free a slot) | 10 concurrent |
+| Pre-built first-party agents ("agents by us") | Yes | Yes | Yes |
+| Models | Basic only (local Ollama) | + mid models (e.g. Gemma) | + premium (Claude, Opus 4.6) |
+| Marketplace | Browse | Buy (cannot sell) | Buy **and** sell |
+| Export / download own agent | No | Yes, $10 per download | Yes |
+
+Notes / mechanics:
+
+- **Pre-built agents are the Free-tier centerpiece.** A free user either builds
+  one agent of their own or uses any first-party agent we ship. They run on the
+  local Ollama model only.
+- **Agent-slot enforcement.** Starter caps "own" agents at 3, Pro at 10. Hitting
+  the cap prompts an upgrade or asking the user to delete an agent. First-party
+  pre-built agents do not count against the cap.
+- **Model gating** is by tier: `basic` (Ollama) for everyone, `standard`
+  (Gemma-class) at Starter+, `premium` (Claude / Opus 4.6) at Pro. Each agent
+  template carries a `model_tier`; the runtime/licensing layer enforces access.
+- **Marketplace selling is Pro-only**; Starter can buy. **Per-download fee** of
+  $10 applies when a Starter user exports their own agent.
+- Enforcement of slots, model access, and sell rights lives in the licensing
+  layer (Phase 12, `backend/app/licensing/`). The pre-built catalog ships the
+  `min_tier` / `model_tier` metadata now so enforcement can hook in later.
+
+### (Superseded) original two-SKU model
+
+The sections below predate the 2026-06-01 revision. Pricing and gating are
+replaced by the tier table above; retained for the reasoning/history only.
 
 ### Basic license — $10 one-time
 
@@ -136,8 +172,58 @@ Mirrors `CLAUDE.md` table. Reproduced here so this doc is self-contained.
 | 13 | LLM integration: Ollama + OpenRouter adapters — replaces Phase 3 stub |
 | 14 | Admin dashboard (manage plans, moderate listings, refunds) |
 | 15 | Hardening: rate limiting, structured logging, metrics, sandboxing, prod compose |
+| 16 | AI build-assistant — describe an agent/workflow in plain English, platform scaffolds it |
+| 17 | MCP connectors — agents consume external MCP servers; expose built-in tools over MCP |
+| 18 | Desktop packaging — signed + notarized macOS `.pkg` that installs and launches the local stack |
+
+Note: Phases 16–18 were added 2026-06-01 from a competitive review (see "Competitive reference" below). They are post-v1 in spirit but 16 and 17 are close to current capability and worth pulling forward.
 
 Note: LLM integration intentionally lands late (Phase 13). Phases 3–9 build against a stub provider that echoes deterministic responses so the UI and workflow runtime can be developed and tested without LLM dependencies. The first end-to-end "real intelligence" demo lands at the end of Phase 13.
+
+## Competitive reference
+
+Added 2026-06-01 after reviewing Gumloop's "best AI agent builders 2026" roundup (Gumloop, StackAI, ChatGPT Agent, n8n, Lindy AI, Relay.app, Cofounder, Zapier). These are the functionality patterns the market converges on, and where we stand. The point is direction, not feature parity — we are deliberately local-first and one-time-paid, which most of these are not.
+
+| Capability the references share | Exemplar | Our status |
+|---|---|---|
+| Visual node/DAG builder | Gumloop, n8n, StackAI | Have (React Flow, Phase 8) |
+| **Natural-language build assistant** ("describe it, it builds it") | Gumloop *Gummie*, Zapier *Copilot*, n8n AI Builder | **Missing → Phase 16** |
+| Multi-LLM model choice (called the #1 buyer criterion) | all | Have (Ollama/OpenRouter/Anthropic/OpenAI/Gemini, Phase 13) |
+| Integrations via **MCP** + SaaS connectors | Gumloop *guMCP*, Lindy 4,000+ | Partial (6 built-in tools) **→ Phase 17 for MCP** |
+| Template / pre-built agent library | all (Data/Support/CRM agents) | Marketplace planned (Phase 11); not seeded |
+| Triggers (cron, webhook, Slack, email) | Gumloop, Relay, Zapier | Have cron/webhook/manual (Phase 5); Slack/email future |
+| Knowledge base / memory | Lindy | Have (pgvector per-agent, Phase 3) |
+| Run history + insights/observability | n8n, Zapier | Have (runs + monitoring, Phase 9 + 15) |
+| Agents shared org-wide, run like internal apps, RBAC | Gumloop | Out of scope v1 (single-user) |
+| Usage/credit billing | most | We use license + marketplace instead |
+
+Framing we adopt from the article: **workflows are deterministic pre-planned paths; agents decide which tools to use on the fly.** We model both already — keep that distinction explicit in UI copy and docs.
+
+The two gaps closest to our current capability, and therefore pulled forward:
+
+### Phase 16 — AI build-assistant
+
+"Describe an agent in plain English; the platform scaffolds it." This is the single clearest differentiator the references share (Gummie, Copilot, n8n AI Builder) and we lack.
+
+- Backend: a new endpoint (e.g. `POST /api/v1/assistant/draft-agent`) that calls the configured LLM with a structured-output prompt and returns a validated draft agent config (`name`, `role`, `goals`, `instructions`, `tools` chosen from the real registry, `llm_config`). Reuses the Phase 13 LLM layer and the tool registry as the allowed tool vocabulary. With `LLM_PROVIDER=stub`, returns a deterministic sample so the flow is testable offline.
+- Frontend: a "Describe what this agent should do" input on the agents page that calls the endpoint and pre-fills the existing agent-builder form for the user to review/edit before saving. Never auto-creates without a confirm step.
+- Later extension: draft whole workflows (nodes + edges), mirroring the agent draft.
+
+### Phase 17 — MCP connectors
+
+Match the market's connector direction (Gumloop's whole story is "proxy any MCP server") while staying local-first.
+
+- Consume: a generic MCP-client tool in `app.tools` that connects to a user-configured MCP server (stdio or HTTP), lists its tools, and exposes them to agents through the existing tool-registry contract. Server endpoints configured per-install (env / settings), sandboxed like other tools.
+- Expose: optionally surface our built-in tools (web_search, http_fetch, file_*, python_exec, sql_query) over an MCP endpoint so other MCP clients can drive them.
+- Keep within the workspace/sandbox rules in `CLAUDE.md`; MCP servers are untrusted input.
+
+### Phase 18 — Desktop packaging (macOS `.pkg`, laptops only)
+
+The in-product `frontend/` ships as a downloadable Mac app. This is packaging + orchestration, not a rewrite — the stack is already local-first Docker Compose.
+
+- **Runtime decision (v1):** the `.pkg` requires Docker Desktop as a prerequisite and installs a small launcher that runs the existing `docker compose up` and opens the UI (browser at `localhost:3000`, or a thin Tauri/Electron shell). Rationale: the audience is already "comfortable-with-Docker" (see Audience), and bundling Postgres+Redis+Ollama natively is a much larger lift. Bundled-native runtime and a true `.app` wrapper are a Phase 18b candidate once there's demand.
+- **Mac specifics that are mandatory, not optional:** Developer ID codesigning + Apple notarization (Gatekeeper blocks unsigned `.pkg`); Apple Silicon + Intel (universal build or two artifacts); first-launch Ollama model pull is multi-GB — surface a cloud-LLM option (OpenRouter/Gemini free tier) for users who don't want the local download.
+- Distribution ties into licensing (Phase 12): the storefront serves the signed `.pkg` behind a download token. Only `.pkg` for now; no `.dmg`, no Windows/Linux installer yet.
 
 ## Out of scope for v1
 
@@ -152,7 +238,9 @@ These are explicitly future work. If one of these becomes urgent, lift it into t
 - Mobile native app (storefront responsive web is enough).
 - Localisation beyond English.
 - Compliance certifications (SOC 2, ISO).
-- Agent marketplace in a desktop-native wrapper (Tauri / Electron).
+- Windows / Linux desktop installers (macOS `.pkg` only for now — Phase 18).
+- Bundling Postgres/Redis/Ollama as a native runtime (Phase 18 requires Docker Desktop; native bundling is 18b).
+- Team accounts / org-wide shared agents with RBAC (Gumloop-style) — still v2.
 
 ## Open questions
 
@@ -174,4 +262,7 @@ Record each major call here with date and reasoning. Future readers should be ab
 - **2026-05-27** — Chose one-time-license + marketplace commission over subscription SaaS. Reason: $15 starting budget cannot fund hosted infrastructure. Subscription SaaS becomes a v2 candidate once we have ≥$500/month in marketplace revenue.
 - **2026-05-27** — LLM adapters moved from Phase 3 to Phase 13. Reason: lets us build the platform, in-product UI, and storefront against a stubbed LLM provider without blocking on model behaviour, prompt tuning, or Ollama setup time during development.
 - **2026-05-27** — Storefront lives in a separate top-level folder (`storefront/`) rather than inside `frontend/`. Reason: in-product UI (post-login, runs on customer machine) and storefront (public, runs on Vercel) have different deploy targets and different auth boundaries; sharing one Next.js app would entangle them.
+- **2026-06-01** — Replaced the two-SKU model (Basic $10 / Pro $25) with three tiers: Free (1 own agent or first-party agents, Ollama only), Starter $10 (3 own agents, buy-only marketplace, mid models, $10/export), Pro $30 (10 own agents, sell on marketplace, premium models incl. Claude/Opus 4.6). Reason: a free tier with first-party "pre-built agents" drives adoption; model access and agent-slot caps become the upgrade levers. Pre-built agents are the Free-tier centerpiece and ship as a first-party template catalog (see Phase 16/agent-templates).
+- **2026-06-01** — Added Phases 16 (AI build-assistant), 17 (MCP connectors), 18 (macOS `.pkg` packaging) from a competitive review of the Gumloop "best AI agent builders 2026" roundup. Reason: the build-assistant and MCP connectors are the two functionality patterns every referenced tool shares that we lack, and both are close to current capability. Desktop packaging was promoted from "out of scope (Tauri/Electron)" because the product is now explicitly sold as a downloadable Mac app.
+- **2026-06-01** — Desktop `.pkg` v1 will require Docker Desktop and ship a launcher rather than bundling a native runtime. Reason: audience is already Docker-comfortable; bundling Postgres+Redis+Ollama natively is a large lift better deferred to 18b. Tradeoff accepted: higher install friction for non-Docker users, mitigated by offering cloud LLM providers so no local model download is forced.
 - **2026-05-27** — Marketplace commission set at 17%. Reason: Apple/Google take 30%, Gumroad takes 10% + $0.30, Stripe Connect needs ≥~3% to cover the platform's processing fees on the gross. 17% leaves ~13–14% margin after Stripe and gives creators a noticeably better split than the App Store.

@@ -1,13 +1,138 @@
 from __future__ import annotations
 
-from functools import lru_cache
+from dataclasses import dataclass
+from typing import Any, Literal
 
+from app.core.config import settings
+from app.core.logging import get_logger
 from app.llm.base import LLMProvider
 from app.llm.stub import StubLLMProvider
 
+log = get_logger(__name__)
 
-@lru_cache(maxsize=1)
-def get_provider() -> LLMProvider:
-    # Phase 3-12 always returns the stub. Phase 13 dispatches on settings.llm_provider
-    # to OllamaProvider / OpenRouterProvider.
+ProviderName = Literal[
+    "stub", "ollama", "openrouter", "anthropic", "openai", "gemini"
+]
+
+
+@dataclass(slots=True)
+class ProviderConfig:
+    """Resolved per-call provider configuration. Defaults read from env;
+    per-agent `llm_config` overrides take precedence so a single install can
+    route different agents to different providers."""
+
+    provider: ProviderName
+    model: str
+    api_key: str = ""
+    base_url: str = ""
+    temperature: float = 0.2
+    max_tokens: int = 1024
+
+
+def resolve_config(overrides: dict[str, Any] | None = None) -> ProviderConfig:
+    """Merge env defaults with the agent's `llm_config`. Unknown keys are
+    ignored — keeps existing agents working as we add fields."""
+
+    o = overrides or {}
+    provider_raw = o.get("provider") or settings.llm_provider
+    defaults_map = _provider_defaults()
+    provider: ProviderName = (
+        provider_raw if provider_raw in defaults_map else "stub"
+    )
+    defaults = defaults_map[provider]
+    return ProviderConfig(
+        provider=provider,
+        model=_str(o.get("model")) or defaults["model"],
+        api_key=_str(o.get("api_key")) or defaults["api_key"],
+        base_url=_str(o.get("base_url")) or defaults["base_url"],
+        temperature=_float(o.get("temperature"), default=0.2),
+        max_tokens=_int(o.get("max_tokens"), default=1024),
+    )
+
+
+def get_provider(overrides: dict[str, Any] | None = None) -> LLMProvider:
+    """Resolve a provider for a single call. Not cached — per-agent overrides
+    mean two consecutive calls can need different adapters. The adapters
+    themselves are cheap to instantiate; they hold async clients that open
+    connections lazily on first use."""
+
+    cfg = resolve_config(overrides)
+    if cfg.provider == "stub":
+        return StubLLMProvider()
+    if cfg.provider == "anthropic":
+        from app.llm.anthropic_provider import AnthropicProvider
+
+        return AnthropicProvider(api_key=cfg.api_key, model=cfg.model)
+    if cfg.provider == "openai":
+        from app.llm.openai_provider import OpenAIProvider
+
+        return OpenAIProvider(
+            api_key=cfg.api_key,
+            model=cfg.model,
+            base_url=cfg.base_url or None,
+        )
+    if cfg.provider == "openrouter":
+        from app.llm.openai_provider import OpenAIProvider
+
+        return OpenAIProvider(
+            api_key=cfg.api_key, model=cfg.model, base_url=cfg.base_url,
+        )
+    if cfg.provider == "gemini":
+        from app.llm.gemini_provider import GeminiProvider
+
+        return GeminiProvider(api_key=cfg.api_key, model=cfg.model)
+    if cfg.provider == "ollama":
+        from app.llm.ollama_provider import OllamaProvider
+
+        return OllamaProvider(host=cfg.base_url, model=cfg.model)
+    log.warning("unknown_llm_provider", provider=cfg.provider)
     return StubLLMProvider()
+
+
+def _str(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def _float(value: Any, *, default: float) -> float:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    return default
+
+
+def _int(value: Any, *, default: int) -> int:
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return default
+
+
+def _provider_defaults() -> dict[ProviderName, dict[str, str]]:
+    """Built lazily so tests that monkeypatch settings see fresh values."""
+
+    return {
+        "stub": {"model": "stub-echo-1", "api_key": "", "base_url": ""},
+        "ollama": {
+            "model": settings.ollama_model,
+            "api_key": "",
+            "base_url": settings.ollama_host,
+        },
+        "openrouter": {
+            "model": settings.openrouter_model,
+            "api_key": settings.openrouter_api_key,
+            "base_url": settings.openrouter_base_url,
+        },
+        "anthropic": {
+            "model": settings.anthropic_model,
+            "api_key": settings.anthropic_api_key,
+            "base_url": "",
+        },
+        "openai": {
+            "model": settings.openai_model,
+            "api_key": settings.openai_api_key,
+            "base_url": settings.openai_base_url,
+        },
+        "gemini": {
+            "model": settings.gemini_model,
+            "api_key": settings.gemini_api_key,
+            "base_url": "",
+        },
+    }

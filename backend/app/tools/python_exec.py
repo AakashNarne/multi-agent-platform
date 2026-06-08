@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-import asyncio
-import os
-import sys
 from typing import Any, ClassVar
 
 from app.core.config import settings
+from app.core.sandbox import run_python_subprocess
 from app.tools.base import ToolBase, ToolResult
-
-# Best-effort sandbox: subprocess, wall-clock timeout, RLIMIT_AS memory cap on
-# Unix. NOT a true sandbox — do not expose to untrusted users without an outer
-# layer (firejail, nsjail, gVisor, or container-per-call). Phase 15 will harden.
 
 
 class PythonExecTool(ToolBase):
@@ -18,6 +12,7 @@ class PythonExecTool(ToolBase):
     description: ClassVar[str] = (
         "Execute a short Python snippet in an isolated subprocess. "
         "Captures stdout and stderr. Time- and memory-limited. "
+        "Writes outside the workspace and reads of sensitive system files are blocked. "
         "No network or filesystem persistence is guaranteed."
     )
     parameters: ClassVar[dict[str, Any]] = {
@@ -43,55 +38,21 @@ class PythonExecTool(ToolBase):
         timeout = max(1, min(60, timeout))
         mem_mb = settings.python_exec_max_memory_mb
 
-        preexec_fn = _make_preexec(mem_mb) if sys.platform != "win32" else None
+        cwd = settings.workspace_path
+        if agent_id:
+            cwd = cwd / f"agent_{agent_id}"
+            cwd.mkdir(parents=True, exist_ok=True)
 
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                sys.executable,
-                "-I",
-                "-c",
-                code,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                env={"PATH": os.environ.get("PATH", "")},
-                preexec_fn=preexec_fn,
-            )
-        except OSError as exc:
-            return ToolResult(ok=False, output="", error=f"spawn failed: {exc}")
+        ok, stdout, stderr, returncode = await run_python_subprocess(
+            code,
+            timeout_seconds=timeout,
+            mem_mb=mem_mb,
+            cwd=cwd,
+        )
 
-        try:
-            stdout_b, stderr_b = await asyncio.wait_for(
-                proc.communicate(), timeout=timeout
-            )
-        except (TimeoutError, asyncio.TimeoutError):  # noqa: UP041
-            proc.kill()
-            await proc.wait()
-            return ToolResult(
-                ok=False,
-                output="",
-                error=f"timeout after {timeout}s",
-            )
-
-        stdout = stdout_b.decode("utf-8", errors="replace")
-        stderr = stderr_b.decode("utf-8", errors="replace")
-        ok = proc.returncode == 0
         return ToolResult(
             ok=ok,
             output=stdout,
-            metadata={"returncode": proc.returncode, "stderr": stderr},
-            error=None if ok else f"non-zero exit: {proc.returncode}",
+            metadata={"returncode": returncode, "stderr": stderr},
+            error=None if ok else stderr or f"non-zero exit: {returncode}",
         )
-
-
-def _make_preexec(mem_mb: int) -> Any:
-    def _set_limits() -> None:
-        import contextlib
-        import resource
-
-        mem_bytes = mem_mb * 1024 * 1024
-        with contextlib.suppress(ValueError, OSError):
-            resource.setrlimit(resource.RLIMIT_AS, (mem_bytes, mem_bytes))
-        with contextlib.suppress(ValueError, OSError):
-            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-
-    return _set_limits

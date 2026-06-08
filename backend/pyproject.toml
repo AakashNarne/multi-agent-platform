@@ -1,6 +1,6 @@
 [project]
 name = "multi-agent-platform-backend"
-version = "0.3.0"
+version = "0.5.0"
 description = "FastAPI backend for the multi-agent platform"
 requires-python = ">=3.11"
 dependencies = [
@@ -23,6 +23,13 @@ dependencies = [
     "ddgs>=6.3.0",
     "sentence-transformers>=3.2.0",
     "sqlglot>=25.20.0",
+    "apscheduler>=3.10.4",
+    "anthropic>=0.39.0",
+    "openai>=1.54.0",
+    "google-generativeai>=0.8.3",
+    "stripe>=11.3.0",
+    "slowapi>=0.1.9",
+    "prometheus-client>=0.21.0",
 ]
 
 [project.optional-dependencies]
@@ -72,7 +79,19 @@ plugins = ["pydantic.mypy"]
 exclude = ["alembic/versions/"]
 
 [[tool.mypy.overrides]]
-module = ["pgvector.*", "ddgs.*", "sentence_transformers.*", "langgraph.*", "langchain_core.*"]
+module = [
+    "pgvector.*",
+    "ddgs.*",
+    "sentence_transformers.*",
+    "langgraph.*",
+    "langchain_core.*",
+    "google.generativeai.*",
+    "stripe.*",
+    "slowapi.*",
+    "limits.*",
+    "prometheus_client.*",
+    "apscheduler.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

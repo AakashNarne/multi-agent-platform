@@ -1,0 +1,67 @@
+# Production overlay — apply on top of the base compose file:
+#
+#   docker compose -f docker-compose.yml -f infra/docker-compose.prod.yml up -d
+#
+# Changes vs base:
+# - Postgres and Redis ports are removed (network-only access from within the stack)
+# - Backend runs read-only with /tmp on tmpfs, non-root UID 10001, NET_RAW dropped
+# - Nginx fronts backend + frontend + storefront on port 80 (add TLS via certbot)
+# - Resource limits on backend and ollama
+# - restart: unless-stopped on all services
+# - Healthchecks on backend
+
+services:
+  postgres:
+    restart: unless-stopped
+    ports: !reset []
+    user: "999:999"
+
+  redis:
+    restart: unless-stopped
+    ports: !reset []
+
+  ollama:
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 8G
+
+  backend:
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: map_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx_certs:/etc/nginx/certs:ro
+    profiles:
+      - app
+
+volumes:
+  nginx_certs:

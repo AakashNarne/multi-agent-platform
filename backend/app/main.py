@@ -1,19 +1,72 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+import structlog
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.v1.router import api_router_v1
 from app.core.config import settings
 from app.core.errors import install_exception_handlers
 from app.core.logging import configure_logging, get_logger
+from app.core.metrics import HTTP_REQUEST_DURATION, HTTP_REQUESTS_TOTAL
+from app.core.rate_limit import limiter
 from app.core.redis import close_redis
+from app.scheduler import scheduler_service
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def _parse_origins(raw: str) -> list[str]:
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+class _RequestLoggingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(
+        self,
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(request_id=request_id)
+
+        start = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            return response
+        finally:
+            duration_ms = int((time.perf_counter() - start) * 1000)
+            route = request.url.path
+            if settings.metrics_enabled:
+                HTTP_REQUESTS_TOTAL.labels(
+                    method=request.method,
+                    route=route,
+                    status=str(status_code),
+                ).inc()
+                HTTP_REQUEST_DURATION.labels(
+                    method=request.method,
+                    route=route,
+                ).observe(duration_ms / 1000.0)
+            get_logger("app.http").info(
+                "http_request",
+                method=request.method,
+                route=route,
+                status=status_code,
+                duration_ms=duration_ms,
+                request_id=request_id,
+            )
 
 
 @asynccontextmanager
@@ -22,8 +75,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     log = get_logger("app.main")
     log.info("startup", environment=settings.environment, llm_provider=settings.llm_provider)
     try:
+        await scheduler_service.start()
+    except Exception as exc:
+        log.warning("scheduler_start_failed", error=str(exc))
+    try:
         yield
     finally:
+        await scheduler_service.shutdown()
         await close_redis()
         log.info("shutdown")
 
@@ -31,13 +89,38 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Multi-Agent Platform",
-        version="0.3.0",
+        version="0.7.0",
         docs_url="/docs",
         redoc_url=None,
         lifespan=lifespan,
     )
+
+    app.state.limiter = limiter
+
+    async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "too many requests", "code": "rate_limited"},
+        )
+
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)  # type: ignore[arg-type]
+
     install_exception_handlers(app)
     app.include_router(api_router_v1, prefix="/api/v1")
+
+    origins = _parse_origins(settings.cors_allow_origins)
+    # Middlewares are applied LIFO — last add_middleware call = outermost wrapper.
+    # Order: CORSMiddleware (innermost) → SlowAPIMiddleware → _RequestLoggingMiddleware (outermost)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["*"],
+    )
+    app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(_RequestLoggingMiddleware)
 
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:

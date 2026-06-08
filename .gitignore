@@ -27,3 +27,6 @@ backend/pytest-cache-files-*/
 .claude-flow/
 .swarm/
 *.rvf.lock
+
+# Desktop packaging build output
+infra/desktop/build/

@@ -1,13 +1,11 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 from typing import Any, ClassVar
 
 from app.core.config import settings
+from app.core.sandbox import SandboxViolation, resolve_path
 from app.tools.base import ToolBase, ToolResult
-
-MAX_WRITE_BYTES = 1_000_000
 
 
 class FileWriteTool(ToolBase):
@@ -15,6 +13,7 @@ class FileWriteTool(ToolBase):
     description: ClassVar[str] = (
         "Write UTF-8 text to a file inside the agent's workspace directory. "
         "Paths are resolved relative to the workspace; '..' and absolute paths are rejected. "
+        "Symlink targets and paths outside the workspace are denied. "
         "Parent directories are created."
     )
     parameters: ClassVar[dict[str, Any]] = {
@@ -40,17 +39,21 @@ class FileWriteTool(ToolBase):
             return ToolResult(ok=False, output="", error="content must be a string")
 
         encoded = content.encode("utf-8")
-        if len(encoded) > MAX_WRITE_BYTES:
+        max_bytes = settings.sandbox_max_file_write_bytes
+        if len(encoded) > max_bytes:
             return ToolResult(
                 ok=False,
                 output="",
-                error=f"content exceeds {MAX_WRITE_BYTES} bytes",
+                error=f"content exceeds {max_bytes} bytes",
             )
 
         try:
-            target = _resolve_safe(raw, agent_id)
-        except ValueError as exc:
+            target = resolve_path(raw, agent_id)
+        except SandboxViolation as exc:
             return ToolResult(ok=False, output="", error=str(exc))
+
+        if target.exists() and target.is_symlink():
+            return ToolResult(ok=False, output="", error="writing to symlinks is not allowed")
 
         append = bool(kwargs.get("append", False))
         mode = "ab" if append else "wb"
@@ -74,16 +77,3 @@ class FileWriteTool(ToolBase):
                 "append": append,
             },
         )
-
-
-def _resolve_safe(raw: str, agent_id: str | None) -> Path:
-    if Path(raw).is_absolute():
-        raise ValueError("absolute paths are not allowed")
-    root = settings.workspace_path
-    if agent_id:
-        root = root / f"agent_{agent_id}"
-        root.mkdir(parents=True, exist_ok=True)
-    candidate = (root / raw).resolve()
-    if not str(candidate).startswith(str(root.resolve())):
-        raise ValueError("path escapes the workspace")
-    return candidate
