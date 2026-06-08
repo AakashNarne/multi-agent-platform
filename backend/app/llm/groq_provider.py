@@ -4,6 +4,7 @@ import json
 import time
 import uuid
 from typing import Any, Literal
+from wsgiref import headers
 
 import httpx
 
@@ -63,7 +64,12 @@ class GroqProvider:
             resp = await client.post(
                 f"{self.base_url}/chat/completions", json=body, headers=headers,
             )
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                raise httpx.HTTPStatusError(
+                    f"groq {resp.status_code}: {resp.text[:500]}",
+                    request=resp.request,
+                    response=resp,
+                )
             data: dict[str, Any] = resp.json()
         elapsed_ms = int((time.perf_counter() - started) * 1000)
 
