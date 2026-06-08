@@ -49,6 +49,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    environment:
+      OLLAMA_KEEP_ALIVE: "-1"
 
   backend:
     build:

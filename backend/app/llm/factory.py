@@ -6,12 +6,14 @@ from typing import Any, Literal
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.llm.base import LLMProvider
+from app.llm.groq_provider import GROQ_BASE_URL
 from app.llm.stub import StubLLMProvider
 
 log = get_logger(__name__)
 
 ProviderName = Literal[
-    "stub", "ollama", "openrouter", "anthropic", "openai", "gemini"
+    "stub", "ollama", "openrouter", "anthropic", "openai", "gemini",
+    "groq", "groq_with_ollama_fallback",
 ]
 
 
@@ -85,6 +87,24 @@ def get_provider(overrides: dict[str, Any] | None = None) -> LLMProvider:
         from app.llm.ollama_provider import OllamaProvider
 
         return OllamaProvider(host=cfg.base_url, model=cfg.model)
+    if cfg.provider == "groq":
+        from app.llm.groq_provider import GroqProvider
+
+        return GroqProvider(
+            api_key=cfg.api_key, model=cfg.model, base_url=cfg.base_url or GROQ_BASE_URL,
+        )
+    if cfg.provider == "groq_with_ollama_fallback":
+        from app.llm.fallback_provider import FallbackProvider
+        from app.llm.groq_provider import GroqProvider
+        from app.llm.ollama_provider import OllamaProvider
+
+        primary = GroqProvider(
+            api_key=cfg.api_key, model=cfg.model, base_url=cfg.base_url or GROQ_BASE_URL,
+        )
+        fallback = OllamaProvider(
+            host=settings.ollama_host, model=settings.ollama_model,
+        )
+        return FallbackProvider(primary=primary, fallback=fallback)
     log.warning("unknown_llm_provider", provider=cfg.provider)
     return StubLLMProvider()
 
@@ -134,5 +154,15 @@ def _provider_defaults() -> dict[ProviderName, dict[str, str]]:
             "model": settings.gemini_model,
             "api_key": settings.gemini_api_key,
             "base_url": "",
+        },
+        "groq": {
+            "model": settings.groq_default_model,
+            "api_key": settings.groq_api_key,
+            "base_url": GROQ_BASE_URL,
+        },
+        "groq_with_ollama_fallback": {
+            "model": settings.groq_default_model,
+            "api_key": settings.groq_api_key,
+            "base_url": GROQ_BASE_URL,
         },
     }

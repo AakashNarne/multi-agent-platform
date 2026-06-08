@@ -50,7 +50,8 @@ class Settings(BaseSettings):
     # can override `provider`, `model`, `temperature`, `max_tokens`, and (rare)
     # `api_key` so a single install can mix providers across agents.
     llm_provider: Literal[
-        "stub", "ollama", "openrouter", "anthropic", "openai", "gemini"
+        "stub", "ollama", "openrouter", "anthropic", "openai", "gemini",
+        "groq", "groq_with_ollama_fallback",
     ] = "stub"
 
     # Ollama (local, free)
@@ -74,6 +75,10 @@ class Settings(BaseSettings):
     # Gemini (Google)
     gemini_api_key: str = ""
     gemini_model: str = "gemini-1.5-flash"
+
+    # Groq (OpenAI-compatible, fast hosted inference)
+    groq_api_key: str = ""
+    groq_default_model: str = "llama-3.3-70b-versatile"
 
     # Embeddings (consumed in Phase 3)
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
