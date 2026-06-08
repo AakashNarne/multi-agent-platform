@@ -4,7 +4,6 @@ import json
 import time
 import uuid
 from typing import Any, Literal
-from wsgiref import headers
 
 import httpx
 
