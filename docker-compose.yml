@@ -50,16 +50,23 @@ services:
       retries: 10
       start_period: 30s
 
-  # Backend placeholder. Replaced with a real FastAPI service in Phase 2.
-  # Gated behind the "app" profile so the Phase 1 checkpoint
-  # (`docker compose up -d postgres redis ollama`) is not affected.
   backend:
-    image: alpine:3.20
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
     container_name: map_backend
-    profiles: ["app"]
-    command: ["sh", "-c", "echo 'backend placeholder — Phase 2'; sleep infinity"]
+    restart: unless-stopped
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
     env_file:
       - .env
+    # Override the .env localhost URLs with in-network service names so the
+    # container can reach its dependencies. Only vars the app already reads.
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-platform}:${POSTGRES_PASSWORD:-platform}@postgres:5432/${POSTGRES_DB:-platform}
+      DATABASE_URL_SYNC: postgresql+psycopg://${POSTGRES_USER:-platform}:${POSTGRES_PASSWORD:-platform}@postgres:5432/${POSTGRES_DB:-platform}
+      REDIS_URL: redis://redis:6379/0
+      OLLAMA_HOST: http://ollama:11434
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,16 +75,19 @@ services:
       ollama:
         condition: service_healthy
 
-  # Frontend placeholder. Replaced with a real Next.js service in Phase 6.
   frontend:
-    image: alpine:3.20
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: map_frontend
-    profiles: ["app"]
-    command: ["sh", "-c", "echo 'frontend placeholder — Phase 6'; sleep infinity"]
-    env_file:
-      - .env
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

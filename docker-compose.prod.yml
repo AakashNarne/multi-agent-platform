@@ -1,0 +1,23 @@
+# Production overrides for the app tier. Compose with:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Only the backend and frontend services are overridden here; postgres, redis,
+# and ollama keep their base configuration.
+services:
+  backend:
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+
+  frontend:
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
