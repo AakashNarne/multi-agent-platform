@@ -30,3 +30,8 @@ backend/pytest-cache-files-*/
 
 # Desktop packaging build output
 infra/desktop/build/
+
+# Runtime SQLite/vector store — regenerated on startup, never commit
+ruvector.db
+*.db
+backend/ruvector.db
