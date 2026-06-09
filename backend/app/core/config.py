@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     python_exec_timeout_seconds: int = 10
     python_exec_max_memory_mb: int = 256
 
+    # http_fetch tool — post-decode output shaping for LLM context. The 1 MB
+    # transport cap in the tool is a separate raw-download safety net.
+    http_fetch_max_chars: int = 8000
+    http_fetch_strip_html: bool = True
+
     # MCP connectors (Phase 17). JSON map of server name -> base URL of a
     # Streamable-HTTP MCP endpoint, e.g.
     #   MCP_SERVERS='{"weather":"http://localhost:9000/mcp"}'

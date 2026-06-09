@@ -30,6 +30,7 @@ dependencies = [
     "stripe>=11.3.0",
     "slowapi>=0.1.9",
     "prometheus-client>=0.21.0",
+    "beautifulsoup4>=4.15.0",
 ]
 
 [project.optional-dependencies]
