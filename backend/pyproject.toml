@@ -31,6 +31,7 @@ dependencies = [
     "slowapi>=0.1.9",
     "prometheus-client>=0.21.0",
     "beautifulsoup4>=4.15.0",
+    "sentry-sdk>=2.62.0",
 ]
 
 [project.optional-dependencies]

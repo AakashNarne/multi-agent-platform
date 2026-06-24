@@ -30,6 +30,23 @@ def _parse_origins(raw: str) -> list[str]:
     return [o.strip() for o in raw.split(",") if o.strip()]
 
 
+def _init_sentry() -> None:
+    import sys
+
+    if not settings.sentry_dsn or "pytest" in sys.modules:
+        return
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        send_default_pii=settings.sentry_send_default_pii,
+        enable_logs=settings.sentry_enable_logs,
+        traces_sample_rate=settings.sentry_traces_sample_rate,
+        profile_session_sample_rate=settings.sentry_profile_session_sample_rate,
+        profile_lifecycle=settings.sentry_profile_lifecycle,
+    )
+
+
 class _RequestLoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self,
@@ -87,6 +104,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
+    _init_sentry()
     app = FastAPI(
         title="Multi-Agent Platform",
         version="0.7.0",
@@ -125,6 +143,12 @@ def create_app() -> FastAPI:
     @app.get("/", include_in_schema=False)
     async def index() -> FileResponse:
         return FileResponse(STATIC_DIR / "index.html")
+
+    if settings.environment == "development":
+
+        @app.get("/sentry-debug", include_in_schema=False)
+        async def trigger_error() -> None:
+            _ = 1 / 0
 
     return app
 
