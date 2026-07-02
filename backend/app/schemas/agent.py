@@ -62,3 +62,24 @@ class AgentRunResponse(BaseModel):
     tokens_in: int
     tokens_out: int
     error: str | None = None
+
+
+class ProviderOption(BaseModel):
+    provider: str
+    model: str
+
+
+class ToolInfo(BaseModel):
+    name: str
+    description: str
+
+
+class AgentConfigDefaults(BaseModel):
+    """What the create form needs to render sane defaults: the provider/model a
+    new agent runs with when `llm_config` is left empty, the providers the
+    install can actually use, and the registered tools."""
+
+    provider: str
+    model: str
+    enabled_providers: list[ProviderOption]
+    tools: list[ToolInfo]

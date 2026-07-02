@@ -6,7 +6,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAgentConfigDefaults } from "@/lib/api/hooks";
 import type {
+  AgentConfigDefaults,
   AgentCreateInput,
   AgentRead,
   DraftAgentResult,
@@ -109,6 +111,41 @@ export function toFormPayload(s: AgentFormState): ToFormPayloadResult {
   };
 }
 
+/** Best-effort parse of the llm_config JSON textarea into its pinned fields. */
+function parsePinnedConfig(json: string): { provider?: string; model?: string } {
+  try {
+    const parsed = JSON.parse(json || "{}") as unknown;
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+    const obj = parsed as Record<string, unknown>;
+    return {
+      provider: typeof obj.provider === "string" ? obj.provider : undefined,
+      model: typeof obj.model === "string" ? obj.model : undefined,
+    };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The provider/model this agent will actually run with, given the current
+ * config and the platform defaults. Empty config → platform default.
+ */
+function resolvedModel(
+  llmConfigJson: string,
+  defaults: AgentConfigDefaults | undefined,
+): { provider: string; model: string } | null {
+  const pinned = parsePinnedConfig(llmConfigJson);
+  if (pinned.provider) {
+    return { provider: pinned.provider, model: pinned.model ?? "(default model)" };
+  }
+  if (defaults) {
+    return { provider: defaults.provider, model: defaults.model };
+  }
+  return null;
+}
+
 interface AgentFormProps {
   value: AgentFormState;
   onChange: (next: AgentFormState) => void;
@@ -122,6 +159,9 @@ export function AgentForm({
   tools,
   toolsLoading,
 }: AgentFormProps): React.ReactElement {
+  const defaultsQuery = useAgentConfigDefaults();
+  const defaults = defaultsQuery.data;
+
   const setField = <K extends keyof AgentFormState>(
     key: K,
     next: AgentFormState[K],
@@ -135,6 +175,36 @@ export function AgentForm({
     else set.delete(name);
     onChange({ ...value, tools: [...set] });
   };
+
+  // The <select> value: "" = use platform default, else the pinned provider.
+  const selectedProvider = parsePinnedConfig(value.llmConfigJson).provider ?? "";
+
+  const onModelChange = (provider: string): void => {
+    if (!provider) {
+      // Empty config means "use whatever the platform is set to".
+      setField("llmConfigJson", "{}");
+      return;
+    }
+    const option = defaults?.enabled_providers.find((p) => p.provider === provider);
+    setField(
+      "llmConfigJson",
+      JSON.stringify({ provider, model: option?.model ?? "" }),
+    );
+  };
+
+  const resolved = resolvedModel(value.llmConfigJson, defaults);
+
+  // Providers offered in the dropdown: those enabled by the platform (minus the
+  // active one, which the "platform default" option already covers). A pinned
+  // but now-disabled provider (e.g. on a legacy agent) is kept so the <select>
+  // always has a matching option — saving it will surface the 400 from the API.
+  const providerOptions = (defaults?.enabled_providers ?? []).filter(
+    (p) => p.provider !== defaults?.provider,
+  );
+  const pinnedUnavailable =
+    selectedProvider !== "" &&
+    !providerOptions.some((p) => p.provider === selectedProvider) &&
+    selectedProvider !== defaults?.provider;
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -205,6 +275,45 @@ export function AgentForm({
             })}
           </div>
         )}
+      </div>
+
+      <div className="space-y-1 md:col-span-2">
+        <Label htmlFor="agent-model">Model</Label>
+        <select
+          id="agent-model"
+          value={selectedProvider}
+          onChange={(e) => onModelChange(e.target.value)}
+          className="flex h-9 w-full rounded-md border border-faint bg-canvas px-3 py-1 text-sm outline-none focus:border-accent/50"
+        >
+          <option value="">
+            Use platform default
+            {defaults ? ` (${defaults.provider} / ${defaults.model})` : ""}
+          </option>
+          {providerOptions.map((p) => (
+            <option key={p.provider} value={p.provider}>
+              {p.provider} / {p.model}
+            </option>
+          ))}
+          {pinnedUnavailable ? (
+            <option value={selectedProvider}>
+              {selectedProvider} (currently unavailable)
+            </option>
+          ) : null}
+        </select>
+        <p className="text-xs text-muted">
+          {defaultsQuery.isPending ? (
+            "Loading provider…"
+          ) : resolved ? (
+            <>
+              This agent will use:{" "}
+              <span className="font-mono text-foreground">
+                {resolved.provider} / {resolved.model}
+              </span>
+            </>
+          ) : (
+            "Provider unavailable — check the platform LLM configuration."
+          )}
+        </p>
       </div>
 
       <details className="md:col-span-2 mt-2">

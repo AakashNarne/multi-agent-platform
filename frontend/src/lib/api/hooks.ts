@@ -11,6 +11,7 @@ import {
 
 import { rawFetch, wsUrl } from "@/lib/api/client";
 import type {
+  AgentConfigDefaults,
   AgentCreateInput,
   AgentRead,
   AgentRunResult,
@@ -34,11 +35,35 @@ import type {
   WorkflowUpdateInput,
 } from "@/lib/api/types";
 
+/**
+ * Turns a non-OK response into a human-readable message. The backend returns a
+ * uniform `{detail, code}` body, so prefer `detail` — this is what the user
+ * sees on a failed save or run. Falls back to raw text, then to a generic line.
+ */
+async function errorMessage(
+  res: Response,
+  method: string,
+  path: string,
+): Promise<string> {
+  const text = await res.text().catch(() => "");
+  if (text) {
+    try {
+      const parsed = JSON.parse(text) as { detail?: unknown };
+      if (typeof parsed.detail === "string" && parsed.detail.trim()) {
+        return parsed.detail;
+      }
+    } catch {
+      // Body wasn't JSON — fall through to the raw text.
+    }
+    return text;
+  }
+  return `${method} ${path} failed (${res.status})`;
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const res = await rawFetch(path);
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`GET ${path} -> ${res.status}${text ? `: ${text}` : ""}`);
+    throw new Error(await errorMessage(res, "GET", path));
   }
   return (await res.json()) as T;
 }
@@ -54,8 +79,7 @@ async function sendJson<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`${method} ${path} -> ${res.status}${text ? `: ${text}` : ""}`);
+    throw new Error(await errorMessage(res, method, path));
   }
   if (res.status === 204) {
     return undefined as T;
@@ -82,6 +106,18 @@ export function useTools(): UseQueryResult<ToolDescriptor[], Error> {
   return useQuery({
     queryKey: ["tools"],
     queryFn: () => getJson<ToolDescriptor[]>("/api/v1/tools"),
+    staleTime: 60_000,
+  });
+}
+
+export function useAgentConfigDefaults(): UseQueryResult<
+  AgentConfigDefaults,
+  Error
+> {
+  return useQuery({
+    queryKey: ["agent-config-defaults"],
+    queryFn: () =>
+      getJson<AgentConfigDefaults>("/api/v1/agent-config/defaults"),
     staleTime: 60_000,
   });
 }

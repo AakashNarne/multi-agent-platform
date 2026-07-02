@@ -9,8 +9,10 @@ from sqlalchemy import select
 from app.agents.base import AgentSpec
 from app.agents.runtime import AgentRuntime
 from app.api.deps import SessionDep
+from app.core.config import settings
 from app.core.errors import AppError
 from app.llm import LLMMessage
+from app.llm.factory import enabled_providers, known_providers
 from app.models import Agent as AgentModel
 from app.models import Run
 from app.schemas.agent import (
@@ -25,8 +27,60 @@ from app.workflows.events import RedisEventPublisher
 router = APIRouter(prefix="/agents", tags=["agents"])
 
 
+def validate_llm_config(llm_config: dict[str, object]) -> None:
+    """Guard the agent-creation contract. An empty `llm_config` means "use the
+    platform default (LLM_PROVIDER)" and always passes. A non-empty config must
+    pin a known, currently-enabled provider plus a model — otherwise the agent
+    would 500 at run time against an unreachable provider. Raises AppError(400)
+    with a message the UI can show verbatim."""
+
+    if not llm_config:
+        return
+
+    provider = llm_config.get("provider")
+    if not isinstance(provider, str) or not provider:
+        raise AppError(
+            code="invalid_llm_config",
+            detail=(
+                "llm_config must include a 'provider' when non-empty. Leave it "
+                "empty to use the platform default."
+            ),
+            status_code=400,
+        )
+    model = llm_config.get("model")
+    if not isinstance(model, str) or not model:
+        raise AppError(
+            code="invalid_llm_config",
+            detail=(
+                f"llm_config pins provider '{provider}' but is missing a 'model'."
+            ),
+            status_code=400,
+        )
+    if provider not in known_providers():
+        raise AppError(
+            code="unknown_provider",
+            detail=(
+                f"unknown provider '{provider}' in llm_config. Known providers: "
+                f"{', '.join(known_providers())}."
+            ),
+            status_code=400,
+        )
+    if provider not in enabled_providers():
+        raise AppError(
+            code="provider_not_enabled",
+            detail=(
+                f"provider '{provider}' is set in llm_config but is not currently "
+                f"reachable/configured. Enabled providers: "
+                f"{', '.join(enabled_providers())}. Leave llm_config empty to use "
+                f"the platform default ('{settings.llm_provider}')."
+            ),
+            status_code=400,
+        )
+
+
 @router.post("", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
 async def create_agent(payload: AgentCreate, session: SessionDep) -> AgentRead:
+    validate_llm_config(dict(payload.llm_config))
     agent = AgentModel(
         name=payload.name,
         role=payload.role,
@@ -79,6 +133,7 @@ async def update_agent(
     if payload.memory_config is not None:
         agent.memory_config = dict(payload.memory_config)
     if payload.llm_config is not None:
+        validate_llm_config(dict(payload.llm_config))
         agent.llm_config = dict(payload.llm_config)
     await session.commit()
     await session.refresh(agent)

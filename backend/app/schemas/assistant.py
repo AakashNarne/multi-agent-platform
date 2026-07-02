@@ -14,13 +14,17 @@ class DraftAgentRequest(BaseModel):
 class DraftAgentResponse(BaseModel):
     """A proposed agent configuration the user reviews and edits before saving.
     Maps onto `AgentCreate`. `source` tells the UI whether this came from the
-    LLM or a deterministic fallback (stub provider / unparseable response)."""
+    LLM, a deterministic fallback (stub provider / unparseable response), or a
+    request for clarification when the description was too vague to design a
+    reliable agent. When `needs_clarification` is true the spec fields are empty
+    and `notes` holds a question for the user."""
 
-    name: str
-    role: str
+    name: str = ""
+    role: str = ""
     goals: str = ""
     instructions: str = ""
     tools: list[str] = Field(default_factory=list)
     llm_config: dict[str, Any] = Field(default_factory=dict)
     notes: str = ""
-    source: Literal["llm", "fallback"] = "llm"
+    source: Literal["llm", "fallback", "clarify"] = "llm"
+    needs_clarification: bool = False

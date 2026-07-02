@@ -22,18 +22,58 @@ Return ONLY a single JSON object, no prose, no code fences, with exactly these k
 - "name": short title-case name (max 60 chars), e.g. "Support Triage Agent"
 - "role": one concise sentence describing the agent's job (max 200 chars)
 - "goals": 1-3 short sentences on what success looks like
-- "instructions": a clear system prompt the agent will run with (plain text)
+- "instructions": a clear system prompt the agent will run with (plain text, UNDER 400 WORDS), organized as short Role / Goals / Instructions sections
 - "tools": an array of tool names chosen ONLY from the Available tools list below; [] if none fit
 - "notes": one short sentence to the user about choices or missing info
 
 Rules:
 - Never invent tool names. Only use names from the Available tools list verbatim.
 - Pick the smallest set of tools the task actually needs.
-- Keep instructions specific and actionable; do not mention these rules.
+- Keep instructions specific and actionable, under 400 words; do not mention these rules.
+- Do not choose or mention a model or provider; the platform supplies that.
 
 Available tools:
 {tools}
 """
+
+# Generic descriptions that carry no task signal. A draft built from these
+# would be a broken shell, so we ask for specifics instead of saving one.
+_VAGUE_PHRASES = frozenset(
+    {
+        "build me an ai",
+        "build an ai",
+        "make an ai",
+        "make me an ai",
+        "create an ai",
+        "an ai",
+        "ai agent",
+        "an ai agent",
+        "make an agent",
+        "build an agent",
+        "create an agent",
+        "a bot",
+        "chatbot",
+        "do stuff",
+        "help me",
+        "something cool",
+        "anything",
+    }
+)
+
+_CLARIFY_MESSAGE = (
+    "That description is too vague to design a reliable agent. Tell me: (1) the "
+    "specific task it should do, (2) the inputs it works from and the output you "
+    "want, and (3) any data sources or tools it needs (e.g. web search, a file, a "
+    "database)."
+)
+
+
+def _is_vague(description: str) -> bool:
+    normalized = description.strip().lower().rstrip(".!?").strip()
+    words = re.findall(r"[a-z0-9]+", normalized)
+    if len(words) < 4:
+        return True
+    return normalized in _VAGUE_PHRASES
 
 # Keyword -> tool name hints for the deterministic fallback (stub provider or
 # unparseable LLM output). Conservative: only adds a tool on a clear signal.
@@ -54,6 +94,11 @@ async def draft_agent(payload: DraftAgentRequest) -> DraftAgentResponse:
     back to a deterministic heuristic so the flow works offline."""
     available = {t.name: t.description for t in list_tools()}
     description = payload.description.strip()
+
+    if _is_vague(description):
+        return DraftAgentResponse(
+            source="clarify", needs_clarification=True, notes=_CLARIFY_MESSAGE
+        )
 
     tools_block = "\n".join(f"- {name}: {desc}" for name, desc in available.items())
     messages = [
