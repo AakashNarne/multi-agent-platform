@@ -35,3 +35,4 @@ infra/desktop/build/
 ruvector.db
 *.db
 backend/ruvector.db
+frontend/ruvector.db
