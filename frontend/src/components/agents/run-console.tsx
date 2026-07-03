@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Magnetic } from "@/components/motion/magnetic";
+import { MarkdownContent } from "@/components/agents/markdown-content";
 import { cn } from "@/lib/utils";
 import { useRunAgent } from "@/lib/api/hooks";
 import type { AgentRead, ChatTurn } from "@/lib/api/types";
@@ -206,8 +207,11 @@ function Bubble({ turn }: { turn: Turn }): React.ReactElement {
       >
         {turn.status === "pending" ? (
           <ThinkingDots />
-        ) : (
+        ) : isUser || turn.status === "error" ? (
+          // User input and error strings are plain text, never markdown.
           <span className="whitespace-pre-wrap break-words">{turn.content}</span>
+        ) : (
+          <MarkdownContent content={turn.content} />
         )}
       </div>
       {turn.tokensOut !== undefined && turn.tokensOut > 0 ? (
