@@ -19,6 +19,9 @@ class AgentSpec:
     tools: list[str]
     memory_config: dict[str, Any] = field(default_factory=dict)
     llm_config: dict[str, Any] = field(default_factory=dict)
+    # True for template "try it" runs: `id` is synthetic (no agents row), so
+    # persisted messages must not reference it via the agent_id FK.
+    ephemeral: bool = False
 
     @classmethod
     def from_model(cls, m: AgentModel) -> AgentSpec:

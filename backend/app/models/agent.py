@@ -18,6 +18,9 @@ class Agent(Base, TimestampMixin):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     role: Mapped[str] = mapped_column(Text, nullable=False)
+    # Set when the agent was installed from a first-party template; unique so
+    # each template can be added at most once per install.
+    template_id: Mapped[str | None] = mapped_column(Text, nullable=True, unique=True)
     goals: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     instructions: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
     tools: Mapped[list[Any]] = mapped_column(

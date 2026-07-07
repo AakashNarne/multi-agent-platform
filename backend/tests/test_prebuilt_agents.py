@@ -41,3 +41,18 @@ async def test_templates_endpoint(client: AsyncClient) -> None:
     assert any(t["min_tier"] == "free" for t in body)
     for key in ("id", "name", "role", "tools", "min_tier", "model_tier", "category", "summary"):
         assert key in body[0]
+
+
+async def test_install_unknown_template_404(client: AsyncClient) -> None:
+    resp = await client.post("/api/v1/agent-templates/does-not-exist/install")
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "template_not_found"
+
+
+async def test_try_unknown_template_404(client: AsyncClient) -> None:
+    resp = await client.post(
+        "/api/v1/agent-templates/does-not-exist/try",
+        json={"input": "hello"},
+    )
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "template_not_found"

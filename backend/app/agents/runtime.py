@@ -79,11 +79,12 @@ class AgentRuntime:
             await self.session.flush()
             await self._emit("run.started", run_id, agent_id=str(spec.id))
 
+        msg_agent_id = None if spec.ephemeral else spec.id
         await self._persist_message(
-            run_id=run_id, agent_id=spec.id, role="system", content=spec.system_prompt(),
+            run_id=run_id, agent_id=msg_agent_id, role="system", content=spec.system_prompt(),
         )
         await self._persist_message(
-            run_id=run_id, agent_id=spec.id, role="user", content=user_input,
+            run_id=run_id, agent_id=msg_agent_id, role="user", content=user_input,
         )
 
         graph = self._build_graph(spec)
@@ -173,7 +174,7 @@ class AgentRuntime:
             )
             await self._persist_message(
                 run_id=uuid.UUID(state["run_id"]),
-                agent_id=spec.id,
+                agent_id=None if spec.ephemeral else spec.id,
                 role="assistant",
                 content=response.content,
                 tool_calls=[
@@ -218,7 +219,7 @@ class AgentRuntime:
                     ok = result.ok
                 await self._persist_message(
                     run_id=run_uuid,
-                    agent_id=spec.id,
+                    agent_id=None if spec.ephemeral else spec.id,
                     role="tool",
                     content=output,
                     tool_call_id=tc.id,
@@ -271,7 +272,7 @@ class AgentRuntime:
         self,
         *,
         run_id: uuid.UUID,
-        agent_id: uuid.UUID,
+        agent_id: uuid.UUID | None,
         role: str,
         content: str,
         tool_calls: list[dict[str, Any]] | None = None,
@@ -298,7 +299,7 @@ class AgentRuntime:
             run_id,
             role=role,
             content=content,
-            agent_id=str(agent_id),
+            agent_id=str(agent_id) if agent_id is not None else None,
             tool_calls=tool_calls,
             tool_call_id=tool_call_id,
             tokens_in=tokens_in,

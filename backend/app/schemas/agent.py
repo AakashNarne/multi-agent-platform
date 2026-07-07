@@ -38,6 +38,7 @@ class AgentRead(BaseModel):
     tools: list[str]
     memory_config: dict[str, Any]
     llm_config: dict[str, Any]
+    template_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
