@@ -128,6 +128,15 @@ class Settings(BaseSettings):
     # Prometheus metrics
     metrics_enabled: bool = True
 
+    # Sentry (error tracking, tracing, profiling). Disabled when sentry_dsn is
+    # empty; set SENTRY_DSN in .env to enable. Never initialised under pytest.
+    sentry_dsn: str = ""
+    sentry_send_default_pii: bool = True
+    sentry_enable_logs: bool = True
+    sentry_traces_sample_rate: float = 1.0
+    sentry_profile_session_sample_rate: float = 1.0
+    sentry_profile_lifecycle: Literal["manual", "trace"] = "trace"
+
     # Sandbox — max bytes the file_write tool may write in a single call
     sandbox_max_file_write_bytes: int = 10 * 1024 * 1024
 
