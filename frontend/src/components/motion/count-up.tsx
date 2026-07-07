@@ -4,24 +4,28 @@ import * as React from "react";
 import {
   animate,
   useMotionValue,
+  useMotionValueEvent,
   useReducedMotion,
-  useTransform,
-  motion,
 } from "motion/react";
 
 /**
- * Animated integer counter driven entirely by a motion value — no React state
- * per frame, so it never re-renders the tree while running. Feedback motive:
- * a freshly-loaded metric ticks up to its value rather than popping in.
+ * Animated integer counter. Driven by a motion value for the tween itself,
+ * but mirrored into React state via useMotionValueEvent so the displayed
+ * text is a real re-render rather than relying on motion's DOM-mutation
+ * binding for children — that binding did not reliably reflect updates when
+ * `value` changed after mount (e.g. data arriving after initial paint).
  */
 export function CountUp({ value }: { value: number }): React.ReactElement {
   const reduce = useReducedMotion();
   const mv = useMotionValue(0);
-  const rounded = useTransform(mv, (v) => Math.round(v).toLocaleString());
+  const [display, setDisplay] = React.useState(() => Math.round(mv.get()));
+
+  useMotionValueEvent(mv, "change", (v) => setDisplay(Math.round(v)));
 
   React.useEffect(() => {
     if (reduce) {
       mv.set(value);
+      setDisplay(value);
       return;
     }
     const controls = animate(mv, value, {
@@ -32,8 +36,8 @@ export function CountUp({ value }: { value: number }): React.ReactElement {
   }, [value, reduce, mv]);
 
   return (
-    <motion.span aria-live="polite" aria-atomic="true">
-      {rounded}
-    </motion.span>
+    <span aria-live="polite" aria-atomic="true">
+      {display.toLocaleString()}
+    </span>
   );
 }
