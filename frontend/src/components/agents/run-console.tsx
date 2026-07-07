@@ -12,11 +12,16 @@ import {
 } from "@/components/ui/dialog";
 import { Magnetic } from "@/components/motion/magnetic";
 import { cn } from "@/lib/utils";
-import { useRunAgent } from "@/lib/api/hooks";
-import type { AgentRead, ChatTurn } from "@/lib/api/types";
+import { useRunAgent, useTryTemplate } from "@/lib/api/hooks";
+import type { AgentRead, AgentTemplate, ChatTurn } from "@/lib/api/types";
+
+/** Chat with a saved agent, or try a pre-built template without installing it. */
+export type ConsoleSubject =
+  | { kind: "agent"; agent: AgentRead }
+  | { kind: "template"; template: AgentTemplate };
 
 interface RunConsoleProps {
-  agent: AgentRead | null;
+  subject: ConsoleSubject | null;
   onClose: () => void;
 }
 
@@ -29,10 +34,12 @@ interface Turn {
 }
 
 export function RunConsole({
-  agent,
+  subject,
   onClose,
 }: RunConsoleProps): React.ReactElement {
-  const open = agent !== null;
+  const open = subject !== null;
+  const name = subject?.kind === "agent" ? subject.agent.name : subject?.template.name;
+  const role = subject?.kind === "agent" ? subject.agent.role : subject?.template.role;
 
   const [turns, setTurns] = React.useState<Turn[]>([]);
   const [input, setInput] = React.useState("");
@@ -40,20 +47,21 @@ export function RunConsole({
   const taRef = React.useRef<HTMLTextAreaElement>(null);
   const bottomRef = React.useRef<HTMLDivElement>(null);
   const run = useRunAgent();
+  const tryTemplate = useTryTemplate();
 
   const nextId = (): number => {
     idRef.current += 1;
     return idRef.current;
   };
 
-  // Reset the conversation whenever the dialog opens for a (new) agent.
+  // Reset the conversation whenever the dialog opens for a (new) subject.
   React.useEffect(() => {
-    if (agent !== null) {
+    if (subject !== null) {
       setTurns([]);
       setInput("");
       idRef.current = 0;
     }
-  }, [agent]);
+  }, [subject]);
 
   // Keep the latest message in view.
   React.useEffect(() => {
@@ -67,10 +75,10 @@ export function RunConsole({
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   };
 
-  const busy = run.isPending;
+  const busy = run.isPending || tryTemplate.isPending;
 
   const send = (): void => {
-    if (agent === null) return;
+    if (subject === null) return;
     const text = input.trim();
     if (!text || busy) return;
 
@@ -88,8 +96,10 @@ export function RunConsole({
     setInput("");
     requestAnimationFrame(autosize);
 
-    run.mutate(
-      { id: agent.id, input: text, history },
+    const mutate = subject.kind === "agent" ? run.mutate : tryTemplate.mutate;
+    const targetId = subject.kind === "agent" ? subject.agent.id : subject.template.id;
+    mutate(
+      { id: targetId, input: text, history },
       {
         onSuccess: (data) => {
           setTurns((prev) =>
@@ -136,10 +146,15 @@ export function RunConsole({
       <DialogContent className="flex h-[80dvh] max-w-2xl flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-baseline gap-2">
-            {agent?.name ?? "agent"}
+            {name ?? "agent"}
             <span className="font-mono text-[11px] font-normal text-muted">
-              {agent?.role}
+              {role}
             </span>
+            {subject?.kind === "template" ? (
+              <span className="font-mono text-[10px] font-normal uppercase tracking-wider text-accent">
+                preview
+              </span>
+            ) : null}
           </DialogTitle>
         </DialogHeader>
 
@@ -147,7 +162,7 @@ export function RunConsole({
         <div className="flex-1 space-y-4 overflow-y-auto pr-1">
           {turns.length === 0 ? (
             <div className="flex h-full min-h-32 flex-col items-center justify-center text-center text-sm text-muted">
-              <p>Send a message to {agent?.name ?? "this agent"}.</p>
+              <p>Send a message to {name ?? "this agent"}.</p>
               <p className="mt-1 text-xs">
                 It remembers the conversation. Shift+Enter for a new line.
               </p>

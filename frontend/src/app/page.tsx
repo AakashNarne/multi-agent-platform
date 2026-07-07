@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Bot,
+  Sparkles,
   Workflow as WorkflowIcon,
   Zap,
   Wrench,
@@ -76,7 +77,8 @@ const QUICK_ACTIONS: ReadonlyArray<{
   href: string;
   icon: LucideIcon;
 }> = [
-  { label: "Create an agent", desc: "Role, tools, memory, LLM config", href: "/agents", icon: Bot },
+  { label: "Try a pre-built agent", desc: "Pick one, chat with it — no setup", href: "/agents", icon: Sparkles },
+  { label: "Create an agent", desc: "Role, tools, memory, LLM config", href: "/my-agents", icon: Bot },
   { label: "Build a workflow", desc: "Wire agents into a DAG", href: "/workflows", icon: WorkflowIcon },
   { label: "Inspect runs", desc: "Live event tail and token rollup", href: "/runs", icon: PlayCircle },
 ];
@@ -89,7 +91,7 @@ export default function DashboardPage(): React.ReactElement {
   const scheduler = useSchedulerStatus();
 
   const tiles: Tile[] = [
-    { label: "Agents", href: "/agents", icon: Bot, value: agents.data?.length ?? null, loading: agents.isPending },
+    { label: "Agents", href: "/my-agents", icon: Bot, value: agents.data?.length ?? null, loading: agents.isPending },
     { label: "Workflows", href: "/workflows", icon: WorkflowIcon, value: workflows.data?.length ?? null, loading: workflows.isPending },
     { label: "Triggers", href: "/triggers", icon: Zap, value: triggers.data?.length ?? null, loading: triggers.isPending },
     { label: "Tools", href: "/tools", icon: Wrench, value: tools.data?.length ?? null, loading: tools.isPending },
@@ -182,7 +184,7 @@ export default function DashboardPage(): React.ReactElement {
                 const Icon = a.icon;
                 return (
                   <Link
-                    key={a.href}
+                    key={a.label}
                     href={a.href}
                     className="group flex items-center gap-3 rounded-md border border-faint bg-canvas/40 px-3 py-2.5 transition-colors hover:border-muted/40 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                   >

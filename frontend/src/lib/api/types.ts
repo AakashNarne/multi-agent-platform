@@ -20,6 +20,7 @@ export interface AgentRead {
   tools: string[];
   memory_config: Record<string, unknown>;
   llm_config: Record<string, unknown>;
+  template_id: string | null;
   created_at: string;
   updated_at: string;
 }

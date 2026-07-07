@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, MessageCircle, Plus } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { InteractiveCard } from "@/components/motion/interactive-card";
 import { Magnetic } from "@/components/motion/magnetic";
 import { Reveal } from "@/components/motion/reveal";
-import { useAgentTemplates, useInstallTemplate } from "@/lib/api/hooks";
+import { useAgents, useAgentTemplates, useInstallTemplate } from "@/lib/api/hooks";
 import type { AgentTemplate, Tier } from "@/lib/api/types";
 
 const TIER_LABEL: Record<Tier, string> = {
@@ -23,17 +23,31 @@ function TierBadge({ tier }: { tier: Tier }): React.ReactElement {
   return <Badge variant={variant}>{TIER_LABEL[tier]}</Badge>;
 }
 
-export function PrebuiltGallery(): React.ReactElement {
+interface PrebuiltGalleryProps {
+  /** Opens a preview chat with the template — nothing is installed. */
+  onTryTemplate: (template: AgentTemplate) => void;
+}
+
+export function PrebuiltGallery({ onTryTemplate }: PrebuiltGalleryProps): React.ReactElement {
   const templates = useAgentTemplates();
+  const agents = useAgents();
   const install = useInstallTemplate();
-  const [added, setAdded] = React.useState<Set<string>>(new Set());
   const [pendingId, setPendingId] = React.useState<string | null>(null);
 
+  // Templates already added to "Your agents" — each can be added only once.
+  const installedIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const a of agents.data ?? []) {
+      if (a.template_id !== null) ids.add(a.template_id);
+    }
+    return ids;
+  }, [agents.data]);
+
   const onAdd = (t: AgentTemplate): void => {
+    if (installedIds.has(t.id)) return;
     setPendingId(t.id);
     install.mutate(t.id, {
       onSettled: () => setPendingId(null),
-      onSuccess: () => setAdded((prev) => new Set(prev).add(t.id)),
     });
   };
 
@@ -44,9 +58,10 @@ export function PrebuiltGallery(): React.ReactElement {
         <span className="font-mono text-[11px] text-muted">agents by us</span>
       </div>
       <p className="max-w-2xl text-xs leading-relaxed text-muted">
-        First-party agents included with the app. Add one to get a ready-made,
-        editable agent. Free agents run on the local model; Starter and Pro
-        unlock better models.
+        First-party agents included with the app. <strong>Try it</strong> opens
+        a preview chat without saving anything; <strong>Add</strong> puts an
+        editable copy in My agents (once per template). Free agents run on the
+        local model; Starter and Pro unlock better models.
       </p>
 
       {templates.isPending ? (
@@ -62,7 +77,7 @@ export function PrebuiltGallery(): React.ReactElement {
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {templates.data.map((t, i) => {
-            const isAdded = added.has(t.id);
+            const isInstalled = installedIds.has(t.id);
             const isPending = pendingId === t.id;
             return (
               <Reveal key={t.id} index={i}>
@@ -97,18 +112,37 @@ export function PrebuiltGallery(): React.ReactElement {
                     <span className="font-mono text-[10px] text-muted">
                       model · {t.model_tier}
                     </span>
-                    <Magnetic strength={0.3}>
+                    <div className="flex items-center gap-2">
                       <Button
                         size="sm"
-                        variant={isAdded ? "outline" : "default"}
-                        onClick={() => onAdd(t)}
-                        disabled={isPending}
-                        aria-label={`Add ${t.name}`}
+                        variant="outline"
+                        onClick={() => onTryTemplate(t)}
+                        aria-label={`Try ${t.name}`}
                       >
-                        {isAdded ? <Check strokeWidth={2} /> : <Plus strokeWidth={2} />}
-                        {isPending ? "Adding..." : isAdded ? "Added" : "Add"}
+                        <MessageCircle strokeWidth={2} />
+                        Try it
                       </Button>
-                    </Magnetic>
+                      <Magnetic strength={0.3}>
+                        <Button
+                          size="sm"
+                          variant={isInstalled ? "ghost" : "default"}
+                          onClick={() => onAdd(t)}
+                          disabled={isInstalled || isPending}
+                          aria-label={
+                            isInstalled
+                              ? `${t.name} already in your agents`
+                              : `Add ${t.name} to your agents`
+                          }
+                        >
+                          {isInstalled ? (
+                            <Check strokeWidth={2} />
+                          ) : (
+                            <Plus strokeWidth={2} />
+                          )}
+                          {isPending ? "Adding..." : isInstalled ? "Added" : "Add"}
+                        </Button>
+                      </Magnetic>
+                    </div>
                   </div>
                 </InteractiveCard>
               </Reveal>

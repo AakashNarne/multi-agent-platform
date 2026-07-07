@@ -246,6 +246,20 @@ export function useInstallTemplate(): UseMutationResult<AgentRead, Error, string
   });
 }
 
+export function useTryTemplate(): UseMutationResult<
+  AgentRunResult,
+  Error,
+  { id: string; input: string; history?: ChatTurn[] }
+> {
+  return useMutation({
+    mutationFn: ({ id, input, history }) =>
+      sendJson<AgentRunResult>("POST", `/api/v1/agent-templates/${id}/try`, {
+        input,
+        history: history ?? [],
+      }),
+  });
+}
+
 export function useUpdateAgent(): UseMutationResult<
   AgentRead,
   Error,

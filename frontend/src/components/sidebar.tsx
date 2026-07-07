@@ -9,6 +9,7 @@ import {
   PanelLeft,
   LayoutDashboard,
   Bot,
+  Boxes,
   Workflow as WorkflowIcon,
   Zap,
   PlayCircle,
@@ -30,6 +31,7 @@ interface NavItem {
 const NAV: readonly NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/agents", label: "Agents", icon: Bot },
+  { href: "/my-agents", label: "My agents", icon: Boxes },
   { href: "/workflows", label: "Workflows", icon: WorkflowIcon },
   { href: "/triggers", label: "Triggers", icon: Zap },
   { href: "/runs", label: "Runs", icon: PlayCircle },
