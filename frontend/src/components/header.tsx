@@ -5,11 +5,12 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PreferencesDrawer } from "@/components/preferences/preferences-drawer";
 import { useHealth } from "@/lib/api/hooks";
 
 function titleFor(pathname: string): string {
   if (pathname === "/") return "Dashboard";
-  const segment = pathname.split("/")[1] ?? "";
+  const segment = (pathname.split("/")[1] ?? "").replace(/-/g, " ");
   return segment.charAt(0).toUpperCase() + segment.slice(1);
 }
 
@@ -59,6 +60,7 @@ export function Header(): React.ReactElement {
           </span>
         </div>
         <ThemeToggle />
+        <PreferencesDrawer />
       </div>
     </header>
   );

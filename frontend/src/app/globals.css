@@ -4,23 +4,28 @@
 
 @layer base {
   :root {
-    /* Light mode. Cool off-white surfaces, amber kept as the single signal
-       accent so both themes read as one product. */
+    /* Light mode. True white surfaces, amber kept as the single signal
+       accent so both themes read as one product.
+
+       The accent is user-tunable: the preferences drawer writes
+       --accent-light-* / --accent-dark-* scales inline on <html>
+       (lib/theme/accent-scale.ts); the var() fallbacks below are the
+       no-preference amber defaults. */
     --background: 0 0% 100%;
     --foreground: 228 16% 9%;
-    --canvas: 220 24% 99%;
-    --panel: 220 18% 97%;
+    --canvas: 0 0% 100%;
+    --panel: 0 0% 99%;
     --elevated: 0 0% 100%;
-    --hover: 220 15% 93%;
-    --faint: 220 14% 89%;
+    --hover: 220 15% 94%;
+    --faint: 220 14% 90%;
     --muted: 222 11% 42%;
-    --accent: 38 94% 48%;
-    --accent-foreground: 30 45% 8%;
+    --accent: var(--accent-light-600, 38 94% 48%);
+    --accent-foreground: var(--accent-light-fg, 30 45% 8%);
     --destructive: 0 72% 50%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 14% 89%;
-    --input: 220 14% 89%;
-    --ring: 38 94% 48%;
+    --border: 220 14% 90%;
+    --input: 220 14% 90%;
+    --ring: var(--accent);
 
     /* Backdrop grid line color (consumed as hsl(var(--grid) / a)). */
     --grid: 228 12% 12%;
@@ -43,13 +48,13 @@
     --hover: 228 10% 14%;
     --faint: 228 9% 17%;
     --muted: 220 11% 62%;
-    --accent: 42 96% 56%;
-    --accent-foreground: 32 45% 7%;
+    --accent: var(--accent-dark-500, 42 96% 56%);
+    --accent-foreground: var(--accent-dark-fg, 32 45% 7%);
     --destructive: 4 72% 60%;
     --destructive-foreground: 0 0% 100%;
     --border: 228 9% 17%;
     --input: 228 9% 17%;
-    --ring: 42 96% 56%;
+    --ring: var(--accent);
 
     --grid: 220 14% 92%;
 
