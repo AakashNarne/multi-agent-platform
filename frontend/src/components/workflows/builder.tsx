@@ -386,7 +386,7 @@ function BuilderInner({
             <Background gap={16} />
             <Controls />
             <MiniMap
-              maskColor="rgba(0,0,0,0.6)"
+              maskColor="hsl(var(--bg-canvas) / 0.6)"
               nodeColor="hsl(var(--accent))"
               pannable
             />

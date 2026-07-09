@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { PreferencesDrawer } from "@/components/preferences/preferences-drawer";
 import { useHealth } from "@/lib/api/hooks";
 
 function titleFor(pathname: string): string {
@@ -59,6 +60,7 @@ export function Header(): React.ReactElement {
           </span>
         </div>
         <ThemeToggle />
+        <PreferencesDrawer />
       </div>
     </header>
   );
