@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -13,6 +14,8 @@ from app.agents.base import AgentSpec
 from app.core.logging import get_logger
 from app.llm import LLMMessage, get_provider
 from app.llm.base import LLMProvider, ToolCall
+from app.llm.factory import MAX_TOKENS_CEILING
+from app.memory.store import MemoryStore
 from app.models import Message, Run
 from app.tools import get_tool
 from app.workflows.events import Event, EventPublisher, NullEventPublisher
@@ -88,12 +91,16 @@ class AgentRuntime:
         )
 
         graph = self._build_graph(spec)
+        memory_note = await self._recall(spec, user_input)
+        system_messages = [LLMMessage(role="system", content=spec.system_prompt())]
+        if memory_note is not None:
+            system_messages.append(LLMMessage(role="system", content=memory_note))
         # Seed the LLM context with system prompt, prior conversation (context
         # only — already persisted under their own runs), then the new message.
         initial: GraphState = {
             "run_id": str(run_id),
             "messages": [
-                LLMMessage(role="system", content=spec.system_prompt()),
+                *system_messages,
                 *(history or []),
                 LLMMessage(role="user", content=user_input),
             ],
@@ -137,6 +144,7 @@ class AgentRuntime:
                 tokens_in=final_state["tokens_in_total"],
                 tokens_out=final_state["tokens_out_total"],
             )
+            await self._remember(spec, run_id, user_input, output_content)
 
         return RunResult(
             run_id=run_id,
@@ -158,65 +166,124 @@ class AgentRuntime:
         provider = self.provider or get_provider(spec.llm_config)
         llm_cfg = spec.llm_config or {}
         temperature = float(llm_cfg.get("temperature", 0.2))
-        max_tokens = int(llm_cfg.get("max_tokens", 1024))
+        max_tokens = min(int(llm_cfg.get("max_tokens", 4096)), MAX_TOKENS_CEILING)
+
+        stream_fn = getattr(provider, "stream", None)
 
         async def think(state: GraphState) -> GraphState:
-            response = await provider.complete(
-                messages=state["messages"],
-                tools=tools_schema or None,
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
+            run_uuid = uuid.UUID(state["run_id"])
+
+            if stream_fn is not None:
+                # Streaming path (currently only the openai adapter): emit
+                # each content chunk as a `message.delta` event as it
+                # arrives, then assemble the full LLMResponse-equivalent
+                # once the trailing `final` chunk shows up.
+                content_parts: list[str] = []
+                tool_calls: list[ToolCall] = []
+                tokens_in = tokens_out = 0
+                latency_ms = 0
+                finish_reason = "stop"
+                async for chunk in stream_fn(
+                    messages=state["messages"],
+                    tools=tools_schema or None,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                ):
+                    if chunk["type"] == "content":
+                        text = chunk["text"]
+                        content_parts.append(text)
+                        await self._emit(
+                            "message.delta", run_uuid, agent_id=str(spec.id), delta=text,
+                        )
+                    else:
+                        tool_calls = list(chunk.get("tool_calls") or [])
+                        tokens_in = int(chunk.get("tokens_in") or 0)
+                        tokens_out = int(chunk.get("tokens_out") or 0)
+                        latency_ms = int(chunk.get("latency_ms") or 0)
+                        finish_reason = chunk.get("finish_reason") or "stop"
+                        error = chunk.get("error")
+                        if error and not content_parts:
+                            content_parts.append(str(error))
+                content = "".join(content_parts)
+            else:
+                response = await provider.complete(
+                    messages=state["messages"],
+                    tools=tools_schema or None,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+                content = response.content
+                tool_calls = list(response.tool_calls)
+                tokens_in = response.tokens_in
+                tokens_out = response.tokens_out
+                latency_ms = response.latency_ms
+                finish_reason = response.finish_reason
+
             new_msg = LLMMessage(
                 role="assistant",
-                content=response.content,
-                tool_calls=list(response.tool_calls) if response.tool_calls else None,
+                content=content,
+                tool_calls=tool_calls if tool_calls else None,
             )
             await self._persist_message(
-                run_id=uuid.UUID(state["run_id"]),
+                run_id=run_uuid,
                 agent_id=None if spec.ephemeral else spec.id,
                 role="assistant",
-                content=response.content,
+                content=content,
                 tool_calls=[
                     {"id": tc.id, "name": tc.name, "arguments": tc.arguments}
-                    for tc in response.tool_calls
+                    for tc in tool_calls
                 ],
-                tokens_in=response.tokens_in,
-                tokens_out=response.tokens_out,
-                latency_ms=response.latency_ms,
+                tokens_in=tokens_in,
+                tokens_out=tokens_out,
+                latency_ms=latency_ms,
             )
             return {
                 "run_id": state["run_id"],
                 "messages": [*state["messages"], new_msg],
-                "pending_tool_calls": list(response.tool_calls),
-                "finished": response.finish_reason == "stop" and not response.tool_calls,
+                "pending_tool_calls": tool_calls,
+                "finished": finish_reason == "stop" and not tool_calls,
                 "step": state["step"] + 1,
-                "tokens_in_total": state["tokens_in_total"] + response.tokens_in,
-                "tokens_out_total": state["tokens_out_total"] + response.tokens_out,
+                "tokens_in_total": state["tokens_in_total"] + tokens_in,
+                "tokens_out_total": state["tokens_out_total"] + tokens_out,
             }
+
+        async def run_one_tool(tc: ToolCall, run_uuid: uuid.UUID) -> tuple[str, bool, int]:
+            tool = get_tool(tc.name)
+            await self._emit(
+                "tool.called",
+                run_uuid,
+                tool=tc.name,
+                arguments=tc.arguments,
+                agent_id=str(spec.id),
+            )
+            if tool is None:
+                return f"tool '{tc.name}' not registered", False, 0
+            started = time.perf_counter()
+            result = await tool.call(agent_id=str(spec.id), **tc.arguments)
+            if not result.ok:
+                # Transient failures (timeouts, rate limits) are common for
+                # network-backed tools — one immediate retry before giving up
+                # avoids surfacing a flaky failure straight to the model.
+                log.info("tool_call_retry", tool=tc.name, agent_id=str(spec.id))
+                result = await tool.call(agent_id=str(spec.id), **tc.arguments)
+            latency = int((time.perf_counter() - started) * 1000)
+            output = result.output if result.ok else (result.error or "tool failed")
+            return output, result.ok, latency
 
         async def call_tools(state: GraphState) -> GraphState:
             new_messages = list(state["messages"])
-            for tc in state["pending_tool_calls"]:
-                tool = get_tool(tc.name)
-                run_uuid = uuid.UUID(state["run_id"])
-                await self._emit(
-                    "tool.called",
-                    run_uuid,
-                    tool=tc.name,
-                    arguments=tc.arguments,
-                    agent_id=str(spec.id),
-                )
-                if tool is None:
-                    output = f"tool '{tc.name}' not registered"
-                    ok = False
-                    latency = 0
-                else:
-                    started = time.perf_counter()
-                    result = await tool.call(agent_id=str(spec.id), **tc.arguments)
-                    latency = int((time.perf_counter() - started) * 1000)
-                    output = result.output if result.ok else (result.error or "tool failed")
-                    ok = result.ok
+            run_uuid = uuid.UUID(state["run_id"])
+            calls = state["pending_tool_calls"]
+            # Tools don't share the runtime's DB session (each opens its own
+            # sandboxed connection / HTTP call), so independent tool calls
+            # requested in the same turn can run concurrently. Message
+            # persistence below stays sequential — AsyncSession isn't safe
+            # for concurrent use — but that's cheap compared to the tool
+            # calls themselves.
+            results = await asyncio.gather(
+                *(run_one_tool(tc, run_uuid) for tc in calls)
+            )
+            for tc, (output, ok, latency) in zip(calls, results, strict=True):
                 await self._persist_message(
                     run_id=run_uuid,
                     agent_id=None if spec.ephemeral else spec.id,
@@ -306,6 +373,105 @@ class AgentRuntime:
             tokens_out=tokens_out,
             latency_ms=latency_ms,
         )
+
+    async def _recall(self, spec: AgentSpec, user_input: str) -> str | None:
+        """Pull the agent's most relevant long-term memories for this turn's
+        input, formatted as a system note. Off by default — an agent only
+        gets memory once `memory_config.enabled` is set, and never for
+        ephemeral template-preview runs (no real `agents` row to key off)."""
+        if spec.ephemeral or not spec.memory_config.get("enabled"):
+            return None
+        k = int(spec.memory_config.get("k", 5))
+        try:
+            hits = await MemoryStore(self.session).search(
+                agent_id=spec.id, query=user_input, k=k,
+            )
+        except Exception as exc:
+            log.warning("memory_recall_failed", agent_id=str(spec.id), error=str(exc))
+            return None
+        if not hits:
+            return None
+        bullets = "\n".join(f"- {h.content}" for h in hits)
+        return f"Relevant memory from past interactions with this agent:\n{bullets}"
+
+    async def _remember(
+        self, spec: AgentSpec, run_id: uuid.UUID, user_input: str, output_content: str,
+    ) -> None:
+        """Store a durable fact from this exchange, if any. Same opt-in/
+        ephemeral gating as `_recall`. Not a verbatim transcript dump — a
+        cheap extraction call decides whether there's anything worth
+        remembering (a name, preference, ongoing project, recurring detail)
+        and skips storage entirely for one-off questions and small talk."""
+        if spec.ephemeral or not spec.memory_config.get("enabled"):
+            return
+        if not output_content:
+            return
+        note = await self._extract_memory_note(spec, user_input, output_content)
+        if note is None:
+            return
+        try:
+            await MemoryStore(self.session).add(
+                agent_id=spec.id, content=note, metadata={"run_id": str(run_id)},
+            )
+        except Exception as exc:
+            log.warning("memory_store_failed", agent_id=str(spec.id), error=str(exc))
+
+    async def _extract_memory_note(
+        self, spec: AgentSpec, user_input: str, output_content: str,
+    ) -> str | None:
+        """Ask the agent's LLM whether this exchange contains anything worth
+        remembering long-term. Returns a short third-person fact to store, or
+        None if there's nothing durable here (the common case)."""
+        provider = self.provider or get_provider(spec.llm_config)
+        prompt = (
+            "Below is one exchange from a conversation with an AI agent. Decide "
+            "whether it contains a durable fact worth remembering for future "
+            "conversations — e.g. the user's name, a stated preference, an "
+            "ongoing project, or a recurring detail about them. Most exchanges "
+            "(one-off questions, requests, small talk) contain nothing worth "
+            "remembering.\n\n"
+            "Respond with ONLY the final answer, nothing else — no explanation, "
+            "no reasoning, no preamble. If there is something worth remembering, "
+            "that answer is one short sentence in third person about the user "
+            "(e.g. \"User's favorite language is Rust.\"). If there is nothing "
+            "worth remembering, that answer is exactly: NONE\n\n"
+            f"User: {user_input}\nAssistant: {output_content}"
+        )
+        try:
+            # Generous max_tokens: on reasoning-capable models routed through
+            # an OpenAI-compatible proxy, a tight budget here just truncates
+            # mid-thought and leaks chain-of-thought text instead of the
+            # one-line answer.
+            response = await provider.complete(
+                messages=[LLMMessage(role="user", content=prompt)],
+                temperature=0.0,
+                max_tokens=400,
+            )
+        except Exception as exc:
+            log.warning("memory_extract_failed", agent_id=str(spec.id), error=str(exc))
+            return None
+        note = (response.content or "").strip()
+        if not note:
+            return None
+        # Reasoning-capable models routed through this proxy sometimes still
+        # narrate their way to the answer despite being told not to, landing
+        # "NONE" as the last line rather than the whole response — check the
+        # last non-empty line, not just a startswith on the full text.
+        last_line = next(
+            (line.strip().rstrip(".") for line in reversed(note.splitlines()) if line.strip()),
+            "",
+        )
+        if note.upper().startswith("NONE") or last_line.upper() == "NONE":
+            return None
+        # Defensive cap: a clean extracted fact is one short sentence. Anything
+        # much longer is more likely leaked reasoning than a real memory —
+        # skip rather than pollute memory with it.
+        if len(note) > 300:
+            log.warning(
+                "memory_extract_suspiciously_long", agent_id=str(spec.id), length=len(note),
+            )
+            return None
+        return note
 
     async def _emit(self, event_type: str, run_id: uuid.UUID, **payload: Any) -> None:
         await self.publisher.publish(

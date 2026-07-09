@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, status
 from sqlalchemy import select
 
+from app.agents.background import spawn_agent_run
 from app.agents.base import AgentSpec
 from app.agents.prebuilt import get_template, list_templates
-from app.agents.runtime import AgentRuntime
 from app.api.deps import SessionDep
 from app.core.errors import AppError
 from app.llm import LLMMessage
@@ -17,7 +17,6 @@ from app.models import Run
 from app.schemas.agent import AgentRead, AgentRunRequest, AgentRunResponse
 from app.schemas.templates import AgentTemplate
 from app.tools import get_tool
-from app.workflows.events import RedisEventPublisher
 
 router = APIRouter(prefix="/agent-templates", tags=["agent-templates"])
 
@@ -96,17 +95,33 @@ async def try_agent_template(
     created. The run itself is still recorded (target_id is a stable UUID
     derived from the template id)."""
     template = _require_template(template_id)
+    target_id = uuid.uuid5(_TEMPLATE_NS, f"agent-template:{template_id}")
+
+    in_flight = await session.scalar(
+        select(Run).where(
+            Run.type == "agent",
+            Run.target_id == target_id,
+            Run.status.in_(("pending", "running")),
+        )
+    )
+    if in_flight is not None:
+        raise AppError(
+            code="agent_busy",
+            detail="this template preview already has a run in progress",
+            status_code=409,
+        )
 
     run = Run(
         type="agent",
-        target_id=uuid.uuid5(_TEMPLATE_NS, f"agent-template:{template_id}"),
+        target_id=target_id,
         status="pending",
         trigger_type="manual",
         input={"text": payload.input},
         created_at=datetime.now(UTC),
     )
     session.add(run)
-    await session.flush()
+    await session.commit()
+    await session.refresh(run)
 
     history = [
         LLMMessage(role=turn.role, content=turn.content)
@@ -122,18 +137,15 @@ async def try_agent_template(
         tools=_registered_tools(template),
         ephemeral=True,
     )
-    runtime = AgentRuntime(session=session, publisher=RedisEventPublisher())
-    result = await runtime.run(
-        spec=spec, run_id=run.id, user_input=payload.input, history=history
+    spawn_agent_run(
+        spec=spec, run_id=run.id, user_input=payload.input, history=history,
     )
 
-    await session.commit()
-
     return AgentRunResponse(
-        run_id=result.run_id,
-        status=result.status,
-        output=result.output,
-        tokens_in=result.tokens_in,
-        tokens_out=result.tokens_out,
-        error=result.error,
+        run_id=run.id,
+        status=run.status,
+        output="",
+        tokens_in=0,
+        tokens_out=0,
+        error=None,
     )

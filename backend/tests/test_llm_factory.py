@@ -61,7 +61,7 @@ def test_resolve_ignores_non_numeric_temperature() -> None:
 def test_resolve_ignores_bool_for_max_tokens() -> None:
     # `True` is technically an int in Python — must not be treated as 1.
     cfg = resolve_config({"max_tokens": True})
-    assert cfg.max_tokens == 1024
+    assert cfg.max_tokens == 4096
 
 
 def test_provider_config_dataclass_fields() -> None:
@@ -69,4 +69,4 @@ def test_provider_config_dataclass_fields() -> None:
     assert c.api_key == ""
     assert c.base_url == ""
     assert c.temperature == 0.2
-    assert c.max_tokens == 1024
+    assert c.max_tokens == 4096

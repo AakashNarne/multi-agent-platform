@@ -4,9 +4,10 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, status
 from sqlalchemy import func, select
 
+from app.agents.background import cancel_agent_run
 from app.api.deps import SessionDep
 from app.core.errors import AppError
 from app.models import Message, Run
@@ -94,6 +95,31 @@ async def runs_stats(
         )
 
     return aggregate_runs(samples, bucket_size=bucket, since=since, until=until)
+
+
+@router.post("/{run_id}/cancel", status_code=status.HTTP_202_ACCEPTED)
+async def cancel_run(run_id: uuid.UUID, session: SessionDep) -> dict[str, str]:
+    """Cancel an in-flight agent run. Only meaningful while it's still
+    `pending`/`running` and only takes effect if it's executing in this
+    process — cross-process cancellation isn't supported (single-instance
+    self-hosted deploys only, per the project's local-first design)."""
+
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise AppError(code="run_not_found", detail="run not found", status_code=404)
+    if run.status in ("completed", "failed", "cancelled"):
+        raise AppError(
+            code="run_already_terminal",
+            detail=f"run is already {run.status}",
+            status_code=409,
+        )
+    if not cancel_agent_run(run_id):
+        raise AppError(
+            code="run_not_cancellable",
+            detail="run is not currently executing in this process",
+            status_code=409,
+        )
+    return {"status": "cancelling"}
 
 
 @router.get("/{run_id}", response_model=RunWithMessages)

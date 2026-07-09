@@ -6,7 +6,7 @@ import json
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from sqlalchemy import select
@@ -19,6 +19,7 @@ from app.models import Message, Run, Workflow
 from app.schemas.run import MessageRead, RunRead
 from app.schemas.workflow import (
     WorkflowCreate,
+    WorkflowNodeIn,
     WorkflowRead,
     WorkflowRunRequest,
     WorkflowRunResponse,
@@ -37,13 +38,19 @@ ws_router = APIRouter(tags=["streaming"])
 _background_tasks: set[asyncio.Task[None]] = set()
 
 
+def _node_dict(n: WorkflowNodeIn) -> dict[str, Any]:
+    return {
+        "id": n.id,
+        "agent_id": str(n.agent_id),
+        "input": n.input,
+        "position": {"x": n.position.x, "y": n.position.y} if n.position else None,
+    }
+
+
 @router.post("", response_model=WorkflowRead, status_code=status.HTTP_201_CREATED)
 async def create_workflow(payload: WorkflowCreate, session: SessionDep) -> WorkflowRead:
     definition = {
-        "nodes": [
-            {"id": n.id, "agent_id": str(n.agent_id), "input": n.input}
-            for n in payload.nodes
-        ],
+        "nodes": [_node_dict(n) for n in payload.nodes],
         "edges": [
             {"source": e.source, "target": e.target, "condition": e.condition}
             for e in payload.edges
@@ -108,10 +115,7 @@ async def update_workflow(
         nodes_in = payload.nodes if payload.nodes is not None else None
         edges_in = payload.edges if payload.edges is not None else None
         wf.definition = {
-            "nodes": [
-                {"id": n.id, "agent_id": str(n.agent_id), "input": n.input}
-                for n in nodes_in
-            ]
+            "nodes": [_node_dict(n) for n in nodes_in]
             if nodes_in is not None
             else (existing.get("nodes") or []),
             "edges": [
@@ -280,7 +284,7 @@ async def stream_run_events(websocket: WebSocket, run_id: uuid.UUID) -> None:
                     except json.JSONDecodeError:
                         continue
                     await websocket.send_json(payload)
-                    if payload.get("type") in ("run.completed", "run.failed"):
+                    if payload.get("type") in ("run.completed", "run.failed", "run.cancelled"):
                         break
         finally:
             recv_task.cancel()

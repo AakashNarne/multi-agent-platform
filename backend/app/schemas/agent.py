@@ -63,3 +63,10 @@ class AgentRunResponse(BaseModel):
     tokens_in: int
     tokens_out: int
     error: str | None = None
+
+
+class MemoryRead(BaseModel):
+    id: uuid.UUID
+    content: str
+    metadata: dict[str, Any]
+    created_at: datetime
