@@ -11,32 +11,57 @@ const config: Config = {
     },
     extend: {
       colors: {
-        // Premium dark-tech palette. Single amber accent locked across both
-        // themes; mirrors the dev dashboard so the surfaces feel like one
-        // product.
-        canvas: "hsl(var(--canvas))",
-        panel: "hsl(var(--panel))",
-        elevated: "hsl(var(--elevated))",
-        hover: "hsl(var(--hover))",
-        faint: "hsl(var(--faint))",
-        muted: "hsl(var(--muted))",
+        // Semantic tokens only (THEME.md). Primitives (--gray-*,
+        // --accent-light/dark-*) never appear here or in JSX.
+        canvas: "hsl(var(--bg-canvas) / <alpha-value>)",
+        panel: "hsl(var(--bg-wash) / <alpha-value>)",
+        elevated: "hsl(var(--bg-elevated) / <alpha-value>)",
+        hover: "hsl(var(--bg-hover) / <alpha-value>)",
+        faint: "hsl(var(--border-default) / <alpha-value>)",
+        muted: "hsl(var(--text-muted) / <alpha-value>)",
+        metadata: "hsl(var(--text-metadata) / <alpha-value>)",
+        secondary: "hsl(var(--text-secondary) / <alpha-value>)",
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "hsl(var(--accent) / <alpha-value>)",
+          foreground: "hsl(var(--accent-contrast) / <alpha-value>)",
         },
-        foreground: "hsl(var(--foreground))",
-        background: "hsl(var(--background))",
+        "accent-text": "hsl(var(--text-accent) / <alpha-value>)",
+        foreground: "hsl(var(--text-primary) / <alpha-value>)",
+        background: "hsl(var(--bg-elevated) / <alpha-value>)",
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "hsl(var(--status-destructive) / <alpha-value>)",
+          foreground: "hsl(var(--accent-contrast) / <alpha-value>)",
         },
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
+        success: "hsl(var(--status-success) / <alpha-value>)",
+        warning: "hsl(var(--status-warning) / <alpha-value>)",
+        border: "hsl(var(--border-default) / <alpha-value>)",
+        "border-strong": "hsl(var(--border-strong) / <alpha-value>)",
+        input: "hsl(var(--border-default) / <alpha-value>)",
+        ring: "hsl(var(--ring-focus) / <alpha-value>)",
+        // Agent lifecycle state palette (THEME.md §state). Separate from the
+        // brand accent and the status-* set; consumed by future status dots /
+        // badges — not applied to any screen in this token pass.
+        state: {
+          idle: "hsl(var(--state-idle) / <alpha-value>)",
+          thinking: "hsl(var(--state-thinking) / <alpha-value>)",
+          awaiting: "hsl(var(--state-awaiting) / <alpha-value>)",
+          running: "hsl(var(--state-running) / <alpha-value>)",
+          success: "hsl(var(--state-success) / <alpha-value>)",
+          failed: "hsl(var(--state-failed) / <alpha-value>)",
+        },
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        sans: [
+          "var(--font-inter)",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "system-ui",
+          "sans-serif",
+        ],
+        mono: ["ui-monospace", "SF Mono", "SFMono-Regular", "Menlo", "monospace"],
+        // Terminal-inspired micro-labels (USEJARVIS skin). Reuses the mono
+        // stack — no new font dependency (jarvis's Spline Sans Mono not added).
+        metadata: ["ui-monospace", "SF Mono", "SFMono-Regular", "Menlo", "monospace"],
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -47,6 +72,18 @@ const config: Config = {
         sm: "var(--shadow-sm)",
         md: "var(--shadow-md)",
         glow: "var(--shadow-glow)",
+      },
+      transitionTimingFunction: {
+        standard: "var(--ease-standard)",
+        apple: "var(--ease-apple-web)",
+        out: "var(--ease-out)",
+        jarvis: "var(--ease-jarvis)",
+      },
+      transitionDuration: {
+        short: "var(--duration-short)",
+        medium: "var(--duration-medium)",
+        long: "var(--duration-long)",
+        state: "var(--duration-state)",
       },
       keyframes: {
         "fade-up": {
