@@ -135,6 +135,9 @@ The storefront (`storefront/`) and in-product frontend (`frontend/`) are separat
 - Default ports without updating `.env.example`, README, and any compose file that references them.
 - Stripe webhook signature verification logic — never disable signature checks even temporarily; tests use Stripe's test fixtures.
 - License-key validation logic — must remain centralised in `backend/app/licensing/`.
+- Anything key-related — `frontend/.env.local`, `frontend/src/lib/env.ts`, `frontend/src/lib/api/client.ts` (the `NEXT_PUBLIC_API_KEY` / Authorization plumbing), backend `Settings.api_key`, and per-provider `api_key` handling in `backend/app/llm/` — never modify unless the operator explicitly asks for a key-related change.
+- The agents loading path — `GET /api/v1/agents`, `useAgents()` in `frontend/src/lib/api/hooks.ts`, and the pages/components that render the agent lists — do not refactor or "clean up" this path as a side effect of other work; it must stay working at all times. Note that editing any backend file restarts `uvicorn --reload`, and every restart is a brief window where the frontend shows "Failed to load agents: Failed to fetch" — batch backend edits and re-verify the frontend afterwards instead of leaving it mid-restart.
+- Working UI surfaces — do not restructure existing UI (layout, dialog structure, styling) beyond the specific change the operator asked for, and check new elements against globally-positioned ones (e.g. `DialogContent`'s absolute close button at `right-4 top-4`) before calling a UI change done.
 
 ## Glossary
 
