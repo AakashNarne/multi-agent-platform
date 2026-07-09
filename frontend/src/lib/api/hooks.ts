@@ -20,6 +20,7 @@ import type {
   DraftAgentInput,
   DraftAgentResult,
   HealthResponse,
+  MemoryRead,
   MessageRead,
   RunCostSummary,
   RunEvent,
@@ -34,11 +35,35 @@ import type {
   WorkflowUpdateInput,
 } from "@/lib/api/types";
 
+/**
+ * Turns a non-OK response into a human-readable message. The backend returns a
+ * uniform `{detail, code}` body, so prefer `detail` — this is what the user
+ * sees on a failed save or run. Falls back to raw text, then to a generic line.
+ */
+async function errorMessage(
+  res: Response,
+  method: string,
+  path: string,
+): Promise<string> {
+  const text = await res.text().catch(() => "");
+  if (text) {
+    try {
+      const parsed = JSON.parse(text) as { detail?: unknown };
+      if (typeof parsed.detail === "string" && parsed.detail.trim()) {
+        return parsed.detail;
+      }
+    } catch {
+      // Body wasn't JSON — fall through to the raw text.
+    }
+    return text;
+  }
+  return `${method} ${path} failed (${res.status})`;
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const res = await rawFetch(path);
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`GET ${path} -> ${res.status}${text ? `: ${text}` : ""}`);
+    throw new Error(await errorMessage(res, "GET", path));
   }
   return (await res.json()) as T;
 }
@@ -54,8 +79,7 @@ async function sendJson<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`${method} ${path} -> ${res.status}${text ? `: ${text}` : ""}`);
+    throw new Error(await errorMessage(res, method, path));
   }
   if (res.status === 204) {
     return undefined as T;
@@ -75,6 +99,7 @@ export function useAgents(): UseQueryResult<AgentRead[], Error> {
   return useQuery({
     queryKey: ["agents"],
     queryFn: () => getJson<AgentRead[]>("/api/v1/agents"),
+    refetchInterval: 15_000,
   });
 }
 
@@ -90,6 +115,7 @@ export function useWorkflows(): UseQueryResult<WorkflowRead[], Error> {
   return useQuery({
     queryKey: ["workflows"],
     queryFn: () => getJson<WorkflowRead[]>("/api/v1/workflows"),
+    refetchInterval: 15_000,
   });
 }
 
@@ -107,6 +133,7 @@ export function useTriggers(): UseQueryResult<TriggerRead[], Error> {
   return useQuery({
     queryKey: ["triggers"],
     queryFn: () => getJson<TriggerRead[]>("/api/v1/triggers"),
+    refetchInterval: 15_000,
   });
 }
 
@@ -285,6 +312,47 @@ export function useDeleteAgent(): UseMutationResult<void, Error, string> {
   });
 }
 
+export function useAgentMemories(
+  agentId: string | null,
+): UseQueryResult<MemoryRead[], Error> {
+  return useQuery({
+    queryKey: ["agent-memories", agentId],
+    queryFn: () => getJson<MemoryRead[]>(`/api/v1/agents/${agentId}/memories`),
+    enabled: agentId !== null,
+  });
+}
+
+export function useDeleteAgentMemory(): UseMutationResult<
+  void,
+  Error,
+  { agentId: string; memoryId: string }
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ agentId, memoryId }) =>
+      sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories/${memoryId}`),
+    onSuccess: (_data, { agentId }) => {
+      void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
+    },
+  });
+}
+
+export function useClearAgentMemories(): UseMutationResult<void, Error, string> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (agentId) => sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories`),
+    onSuccess: (_data, agentId) => {
+      void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
+    },
+  });
+}
+
+export function useCancelRun(): UseMutationResult<void, Error, string> {
+  return useMutation({
+    mutationFn: (runId) => sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
+  });
+}
+
 export function useRunAgent(): UseMutationResult<
   AgentRunResult,
   Error,
@@ -419,8 +487,12 @@ export function useRunWorkflow(): UseMutationResult<
   Error,
   { id: string; inputs: Record<string, unknown> }
 > {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, inputs }) =>
       sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, { inputs }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+    },
   });
 }

@@ -82,6 +82,13 @@ export interface AgentRunResult {
   error: string | null;
 }
 
+export interface MemoryRead {
+  id: string;
+  content: string;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
 export interface MessageRead {
   id: string;
   run_id: string;
@@ -157,6 +164,7 @@ export interface WorkflowNodeShape {
   id: string;
   agent_id: string;
   input?: string;
+  position?: { x: number; y: number } | null;
 }
 
 export interface WorkflowEdgeShape {

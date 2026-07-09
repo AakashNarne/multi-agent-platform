@@ -23,8 +23,12 @@ import {
   toFormPayload,
   type AgentFormState,
 } from "@/components/agents/agent-form";
+import { Trash2 } from "lucide-react";
 import {
+  useAgentMemories,
+  useClearAgentMemories,
   useCreateAgent,
+  useDeleteAgentMemory,
   useDraftAgent,
   useTools,
   useUpdateAgent,
@@ -221,6 +225,9 @@ export function EditAgentDialog({
           tools={tools.data ?? []}
           toolsLoading={tools.isPending}
         />
+        {agent !== null && agent.memory_config.enabled === true ? (
+          <MemoryPanel agentId={agent.id} />
+        ) : null}
         {error !== null ? (
           <div className="text-xs text-destructive">{error}</div>
         ) : null}
@@ -240,6 +247,70 @@ export function EditAgentDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Lists an agent's stored long-term memories (only rendered when
+ * `memory_config.enabled`) with per-entry and clear-all deletion. */
+function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
+  const memories = useAgentMemories(agentId);
+  const deleteOne = useDeleteAgentMemory();
+  const clearAll = useClearAgentMemories();
+
+  return (
+    <details className="rounded-md border p-3">
+      <summary className="cursor-pointer text-sm font-medium">
+        Memory{memories.data ? ` (${memories.data.length})` : ""}
+      </summary>
+      <div className="mt-3 space-y-2">
+        {memories.isPending ? (
+          <div className="text-xs text-muted">loading…</div>
+        ) : memories.data === undefined || memories.data.length === 0 ? (
+          <div className="text-xs text-muted">
+            No memories stored yet — they build up as this agent completes runs.
+          </div>
+        ) : (
+          <>
+            <div className="flex justify-end">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => clearAll.mutate(agentId)}
+                disabled={clearAll.isPending}
+              >
+                {clearAll.isPending ? "Clearing..." : "Clear all"}
+              </Button>
+            </div>
+            <ul className="max-h-56 space-y-2 overflow-y-auto">
+              {memories.data.map((m) => (
+                <li
+                  key={m.id}
+                  className="flex items-start justify-between gap-2 rounded-md border border-faint bg-canvas p-2 text-xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-3 whitespace-pre-wrap break-words text-foreground">
+                      {m.content}
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] text-muted">
+                      {new Date(m.created_at).toLocaleString()}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteOne.mutate({ agentId, memoryId: m.id })}
+                    aria-label="Delete memory"
+                    title="Delete"
+                    className="shrink-0 rounded p-1 text-muted hover:bg-elevated hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" strokeWidth={1.75} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </details>
   );
 }
 

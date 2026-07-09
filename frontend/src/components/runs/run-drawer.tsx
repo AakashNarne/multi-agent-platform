@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { describeEvent, eventTypeColor } from "@/components/runs/event-format";
 import {
   useRunCostSummary,
   useRunEventStream,
@@ -90,11 +91,9 @@ export function RunDrawer({ run, onClose }: RunDrawerProps): React.ReactElement 
                           ? new Date(e.ts * 1000).toLocaleTimeString()
                           : ""}
                       </span>
-                      <span className="text-accent shrink-0">{e.type}</span>
+                      <span className={eventTypeColor(e.type)}>{e.type}</span>
                       <span className="text-muted truncate flex-1 min-w-0">
-                        {e.payload !== undefined
-                          ? JSON.stringify(e.payload).slice(0, 180)
-                          : ""}
+                        {describeEvent(e)}
                       </span>
                     </li>
                   ))}

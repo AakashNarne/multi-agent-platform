@@ -108,6 +108,14 @@
   }
 }
 
+/* Widen the grab/drop area of workflow-builder connection handles well beyond
+   their visible dot, so connecting steps doesn't require pixel-perfect drags. */
+.react-flow__handle::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
