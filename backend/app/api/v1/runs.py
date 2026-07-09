@@ -83,12 +83,12 @@ async def runs_stats(
     result = await session.execute(stmt)
 
     samples: list[RunSample] = []
-    for created_at, completed_at, status, tokens_in, tokens_out in result.all():
+    for created_at, completed_at, run_status, tokens_in, tokens_out in result.all():
         samples.append(
             RunSample(
                 created_at=created_at,
                 completed_at=completed_at,
-                status=status,
+                status=run_status,
                 tokens_in=int(tokens_in),
                 tokens_out=int(tokens_out),
             )

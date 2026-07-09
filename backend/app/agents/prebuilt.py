@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from app.schemas.templates import AgentTemplate
 
-_PREBUILT: list[dict] = [
+_PREBUILT: list[dict[str, object]] = [
     {
         "id": "research-analyst",
         "name": "Research Analyst",

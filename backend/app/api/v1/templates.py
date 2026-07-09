@@ -1,19 +1,17 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, status
 from sqlalchemy import select
 
-from app.agents.background import spawn_agent_run
+from app.agents.background import launch_agent_run
 from app.agents.base import AgentSpec
 from app.agents.prebuilt import get_template, list_templates
 from app.api.deps import SessionDep
 from app.core.errors import AppError
 from app.llm import LLMMessage
 from app.models import Agent as AgentModel
-from app.models import Run
 from app.schemas.agent import AgentRead, AgentRunRequest, AgentRunResponse
 from app.schemas.templates import AgentTemplate
 from app.tools import get_tool
@@ -95,33 +93,6 @@ async def try_agent_template(
     created. The run itself is still recorded (target_id is a stable UUID
     derived from the template id)."""
     template = _require_template(template_id)
-    target_id = uuid.uuid5(_TEMPLATE_NS, f"agent-template:{template_id}")
-
-    in_flight = await session.scalar(
-        select(Run).where(
-            Run.type == "agent",
-            Run.target_id == target_id,
-            Run.status.in_(("pending", "running")),
-        )
-    )
-    if in_flight is not None:
-        raise AppError(
-            code="agent_busy",
-            detail="this template preview already has a run in progress",
-            status_code=409,
-        )
-
-    run = Run(
-        type="agent",
-        target_id=target_id,
-        status="pending",
-        trigger_type="manual",
-        input={"text": payload.input},
-        created_at=datetime.now(UTC),
-    )
-    session.add(run)
-    await session.commit()
-    await session.refresh(run)
 
     history = [
         LLMMessage(role=turn.role, content=turn.content)
@@ -129,7 +100,7 @@ async def try_agent_template(
     ]
 
     spec = AgentSpec(
-        id=run.target_id,
+        id=uuid.uuid5(_TEMPLATE_NS, f"agent-template:{template_id}"),
         name=template.name,
         role=template.role,
         goals=template.goals,
@@ -137,8 +108,12 @@ async def try_agent_template(
         tools=_registered_tools(template),
         ephemeral=True,
     )
-    spawn_agent_run(
-        spec=spec, run_id=run.id, user_input=payload.input, history=history,
+    run = await launch_agent_run(
+        session,
+        spec=spec,
+        user_input=payload.input,
+        history=history,
+        busy_detail="this template preview already has a run in progress",
     )
 
     return AgentRunResponse(

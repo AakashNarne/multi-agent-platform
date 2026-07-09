@@ -5,9 +5,13 @@ import contextlib
 import uuid
 from datetime import UTC, datetime
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.agents.base import AgentSpec
 from app.agents.runtime import AgentRuntime
 from app.core.db import SessionLocal
+from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.llm.base import LLMMessage
 from app.models import Run
@@ -24,6 +28,45 @@ _background_tasks: set[asyncio.Task[None]] = set()
 # run_id -> its in-flight task, so /runs/{run_id}/cancel can find and cancel
 # it. Only tracks runs currently executing in *this* process.
 _running_by_run_id: dict[uuid.UUID, asyncio.Task[None]] = {}
+
+
+async def launch_agent_run(
+    session: AsyncSession,
+    *,
+    spec: AgentSpec,
+    user_input: str,
+    history: list[LLMMessage],
+    busy_detail: str = "this agent already has a run in progress",
+) -> Run:
+    """Shared launch sequence behind POST /agents/{id}/run and
+    POST /agent-templates/{id}/try: reject if the target already has a run
+    in flight, create the pending Run row, kick off background execution,
+    and return the row so the route can answer immediately. `spec.id` is the
+    run's target_id (the agent's id, or the template's deterministic UUID)."""
+    in_flight = await session.scalar(
+        select(Run).where(
+            Run.type == "agent",
+            Run.target_id == spec.id,
+            Run.status.in_(("pending", "running")),
+        )
+    )
+    if in_flight is not None:
+        raise AppError(code="agent_busy", detail=busy_detail, status_code=409)
+
+    run = Run(
+        type="agent",
+        target_id=spec.id,
+        status="pending",
+        trigger_type="manual",
+        input={"text": user_input},
+        created_at=datetime.now(UTC),
+    )
+    session.add(run)
+    await session.commit()
+    await session.refresh(run)
+
+    spawn_agent_run(spec=spec, run_id=run.id, user_input=user_input, history=history)
+    return run
 
 
 def spawn_agent_run(
@@ -91,3 +134,27 @@ async def _execute_agent_run_in_background(
             )
             with contextlib.suppress(Exception):
                 await bg_session.rollback()
+            # AgentRuntime marks its own graph failures, but an exception
+            # outside that scope (session commit, publisher setup) would
+            # otherwise strand the row in pending/running — which reads as a
+            # live run forever and trips the one-run-per-agent guard on every
+            # later request. Fresh session for the same reason as the cancel
+            # path above.
+            with contextlib.suppress(Exception):
+                async with SessionLocal() as fail_session:
+                    run = await fail_session.get(Run, run_id)
+                    if run is not None and run.status not in (
+                        "completed", "failed", "cancelled",
+                    ):
+                        run.status = "failed"
+                        run.error = str(exc)
+                        run.completed_at = datetime.now(UTC)
+                        await fail_session.commit()
+            with contextlib.suppress(Exception):
+                await RedisEventPublisher().publish(
+                    Event(
+                        type="run.failed",
+                        run_id=str(run_id),
+                        payload={"error": str(exc)},
+                    )
+                )

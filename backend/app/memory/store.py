@@ -118,7 +118,7 @@ class MemoryStore:
         stmt = delete(Memory).where(Memory.agent_id == agent_id)
         result = await self.session.execute(stmt)
         await self.session.flush()
-        return int(result.rowcount or 0)
+        return int(getattr(result, "rowcount", 0) or 0)
 
 
 def _to_vector_literal(vec: list[float]) -> str:

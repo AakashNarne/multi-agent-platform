@@ -1,19 +1,17 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, status
 from sqlalchemy import select
 
-from app.agents.background import spawn_agent_run
+from app.agents.background import launch_agent_run
 from app.agents.base import AgentSpec
 from app.api.deps import SessionDep
 from app.core.errors import AppError
 from app.llm import LLMMessage
 from app.memory.store import MemoryStore
 from app.models import Agent as AgentModel
-from app.models import Run
 from app.schemas.agent import (
     AgentCreate,
     AgentRead,
@@ -114,41 +112,17 @@ async def run_agent(
     if agent is None:
         raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
 
-    in_flight = await session.scalar(
-        select(Run).where(
-            Run.type == "agent",
-            Run.target_id == agent_id,
-            Run.status.in_(("pending", "running")),
-        )
-    )
-    if in_flight is not None:
-        raise AppError(
-            code="agent_busy",
-            detail="this agent already has a run in progress",
-            status_code=409,
-        )
-
-    run = Run(
-        type="agent",
-        target_id=agent_id,
-        status="pending",
-        trigger_type="manual",
-        input={"text": payload.input},
-        created_at=datetime.now(UTC),
-    )
-    session.add(run)
-    await session.commit()
-    await session.refresh(run)
-
     # Last 20 turns of context for multi-turn chat (cap keeps the prompt bounded).
     history = [
         LLMMessage(role=turn.role, content=turn.content)
         for turn in payload.history[-20:]
     ]
 
-    spec = AgentSpec.from_model(agent)
-    spawn_agent_run(
-        spec=spec, run_id=run.id, user_input=payload.input, history=history,
+    run = await launch_agent_run(
+        session,
+        spec=AgentSpec.from_model(agent),
+        user_input=payload.input,
+        history=history,
     )
 
     return AgentRunResponse(

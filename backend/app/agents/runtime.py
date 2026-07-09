@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, TypedDict
 
@@ -42,7 +42,6 @@ class RunResult:
     output: str
     tokens_in: int = 0
     tokens_out: int = 0
-    messages: list[dict[str, Any]] = field(default_factory=list)
     error: str | None = None
 
 

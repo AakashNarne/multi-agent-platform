@@ -46,7 +46,7 @@ class GeminiProvider:
                 "google-generativeai not installed — `pip install google-generativeai`",
             )
 
-        genai.configure(api_key=self.api_key)
+        genai.configure(api_key=self.api_key)  # type: ignore[attr-defined]
 
         system_prompt, msg_payload = _split_system_and_convert(messages)
         gen_tools = (
@@ -55,7 +55,7 @@ class GeminiProvider:
             else None
         )
 
-        model = genai.GenerativeModel(
+        model = genai.GenerativeModel(  # type: ignore[attr-defined]
             model_name=self.model,
             system_instruction=system_prompt if system_prompt else None,
             tools=gen_tools,
@@ -84,7 +84,7 @@ class GeminiProvider:
                 if hasattr(part, "text") and part.text:
                     text_chunks.append(part.text)
                 fc = getattr(part, "function_call", None)
-                if fc is not None and getattr(fc, "name", ""):
+                if fc is not None and bool(getattr(fc, "name", None)):
                     tool_calls.append(
                         ToolCall(
                             id=f"call_{uuid.uuid4().hex[:8]}",

@@ -57,10 +57,6 @@ class NullEventPublisher:
         return None
 
 
-def get_publisher() -> EventPublisher:
-    return RedisEventPublisher()
-
-
 async def subscribe(run_id: uuid.UUID | str, redis: Redis[str] | None = None) -> AsyncIterator[str]:
     """Async generator yielding raw JSON strings as they arrive on the run's channel.
 
@@ -83,4 +79,4 @@ async def subscribe(run_id: uuid.UUID | str, redis: Redis[str] | None = None) ->
     finally:
         with contextlib.suppress(Exception):
             await pubsub.unsubscribe(channel(run_id))
-        await pubsub.aclose()
+        await pubsub.aclose()  # type: ignore[attr-defined]  # stubs lag redis>=5

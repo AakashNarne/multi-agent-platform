@@ -9,8 +9,3 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     environment: str
     version: str
-
-
-class ErrorResponse(BaseModel):
-    detail: str
-    code: str
