@@ -22,6 +22,8 @@ export interface AgentNodeData {
   inputPreview: string;
   /** Driven by the live run event stream. Defaults to "idle" outside a run. */
   status: NodeRunStatus;
+  /** Short preview of the node's output from the latest run, if any. */
+  outputPreview?: string;
   /** Whether this node is currently selected in the editor (drives accent ring). */
   selected?: boolean;
   /** Whether the agent reference is bound to a real agent. */
@@ -48,6 +50,15 @@ const STATUS_DOT: Record<NodeRunStatus, string> = {
   skipped: "bg-muted opacity-50",
 };
 
+const STATUS_PILL: Record<NodeRunStatus, string> = {
+  idle: "",
+  pending: "bg-muted/10 text-muted",
+  running: "bg-accent/10 text-accent",
+  completed: "bg-accent/10 text-accent",
+  failed: "bg-destructive/10 text-destructive",
+  skipped: "bg-muted/10 text-muted",
+};
+
 const STATUS_BORDER: Record<NodeRunStatus, string> = {
   idle: "border-faint",
   pending: "border-faint",
@@ -57,6 +68,9 @@ const STATUS_BORDER: Record<NodeRunStatus, string> = {
   skipped: "border-faint",
 };
 
+const HANDLE_CLASS =
+  "!h-3.5 !w-3.5 !border-2 !border-faint !bg-muted transition-colors hover:!bg-accent";
+
 export function AgentNode({
   data,
 }: NodeProps): React.ReactElement {
@@ -64,32 +78,36 @@ export function AgentNode({
   return (
     <div
       className={cn(
-        "min-w-[180px] max-w-[240px] border bg-panel px-3 py-2 shadow-sm transition-colors",
+        "min-w-[200px] max-w-[260px] rounded-lg border bg-elevated px-4 py-3 edge-highlight transition-colors duration-150",
         STATUS_BORDER[d.status],
-        d.selected ? "ring-1 ring-ring" : null,
+        d.selected ? "ring-2 ring-ring ring-offset-2 ring-offset-canvas" : null,
       )}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className="!h-2 !w-2 !bg-muted !border-faint"
+        className={HANDLE_CLASS}
+        aria-label="drop a connection here"
       />
 
-      <div className="flex items-center justify-between gap-2 mb-1">
-        <span className="font-mono text-[10px] uppercase tracking-wider text-muted truncate">
-          {d.nodeKey}
-        </span>
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="text-xs text-muted truncate">{d.nodeKey}</span>
         {d.status !== "idle" ? (
-          <span className="flex items-center gap-1 text-[10px] font-mono">
+          <span
+            className={cn(
+              "flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+              STATUS_PILL[d.status],
+            )}
+          >
             <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[d.status])} />
-            <span className="text-muted">{STATUS_LABEL[d.status]}</span>
+            {STATUS_LABEL[d.status]}
           </span>
         ) : null}
       </div>
 
       <div
         className={cn(
-          "text-sm font-semibold truncate",
+          "text-[15px] font-semibold leading-snug truncate",
           d.bound ? "text-foreground" : "text-destructive",
         )}
         title={d.agentName}
@@ -98,21 +116,28 @@ export function AgentNode({
       </div>
       {d.inputPreview ? (
         <div
-          className="font-mono text-[10px] text-muted mt-1 leading-snug truncate"
+          className="text-xs text-muted mt-1 leading-snug truncate"
           title={d.inputPreview}
         >
           {d.inputPreview}
         </div>
       ) : (
-        <div className="font-mono text-[10px] text-muted mt-1 italic">
-          no input template
-        </div>
+        <div className="text-xs text-muted mt-1 italic">no input template</div>
       )}
+      {d.outputPreview ? (
+        <div
+          className="text-xs text-accent/80 mt-1 leading-snug truncate border-t border-faint pt-1"
+          title={d.outputPreview}
+        >
+          → {d.outputPreview}
+        </div>
+      ) : null}
 
       <Handle
         type="source"
         position={Position.Bottom}
-        className="!h-2 !w-2 !bg-muted !border-faint"
+        className={HANDLE_CLASS}
+        aria-label="drag to connect to another step"
       />
     </div>
   );

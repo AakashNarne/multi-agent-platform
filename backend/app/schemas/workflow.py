@@ -7,10 +7,18 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
+class WorkflowNodePosition(BaseModel):
+    x: float
+    y: float
+
+
 class WorkflowNodeIn(BaseModel):
     id: str = Field(min_length=1, max_length=64)
     agent_id: uuid.UUID
     input: str = "{{ inputs.text }}"
+    # Canvas coordinates from the visual builder. Stored in the definition
+    # JSON so layout survives across browsers; ignored by the runtime.
+    position: WorkflowNodePosition | None = None
 
 
 class WorkflowEdgeIn(BaseModel):
