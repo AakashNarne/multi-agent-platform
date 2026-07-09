@@ -57,3 +57,13 @@ backend/*.json
 # Tauri build artifacts
 frontend/src-tauri/target/
 frontend/src-tauri/gen/
+
+# Claude Code runtime state
+.claude/helpers/*.mjs
+.claude/helpers/*.cjs
+.claude/helpers/.helpers-version
+.claude/helpers/helpers.manifest.json
+
+# Runtime artifacts
+backend/*.log
+backend/infra/workspace/*
