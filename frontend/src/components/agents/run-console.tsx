@@ -322,7 +322,7 @@ export function RunConsole({
                   </span>
                 ) : null}
               </DialogTitle>
-              <div className="flex items-center gap-0.5">
+              <div className="mr-6 flex items-center gap-0.5">
                 <button
                   type="button"
                   onClick={exportConversation}
