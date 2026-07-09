@@ -35,3 +35,19 @@ infra/desktop/build/
 ruvector.db
 *.db
 backend/ruvector.db
+
+# Runtime artifacts
+backend/infra/workspace/
+backend/*.json
+!backend/pyproject.toml
+
+# Editor / local config
+.claude/proven-config.json
+.claude/.proven-config-version
+
+# Backup files
+*.old-backup
+*.bak
+
+# Local git worktrees created by the agent tooling — transient, never commit
+.claude/worktrees/
