@@ -36,3 +36,24 @@ ruvector.db
 *.db
 backend/ruvector.db
 frontend/ruvector.db
+
+# Tauri desktop shell — build artifacts and generated schemas
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+
+# Runtime artifacts
+backend/infra/workspace/
+backend/*.json
+!backend/pyproject.toml
+
+# Editor / local config
+.claude/proven-config.json
+.claude/.proven-config-version
+
+# Backup files
+*.old-backup
+*.bak
+
+# Tauri build artifacts
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
