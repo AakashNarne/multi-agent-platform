@@ -4,14 +4,15 @@ import * as React from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-import { env } from "@/lib/env";
+import { resolveApiBase } from "@/lib/tauri/api-url";
 
 export type DockerStatus =
   | "browser"
   | "starting"
   | "ready"
   | "failed"
-  | "unavailable";
+  | "unavailable"
+  | "missing";
 export type BackendStatus = "browser" | "waiting" | "starting" | "ready" | "failed";
 
 export interface AppLifecycle {
@@ -43,36 +44,105 @@ export function useAppLifecycle(): AppLifecycle {
     if (!inTauri) return;
     let cancelled = false;
     const unlisteners: UnlistenFn[] = [];
-    const on = (event: string, cb: (msg: string) => void): void => {
-      void listen<string>(event, (e) => cb(e.payload)).then((un) => {
-        // If we already unmounted before listen() resolved, detach immediately
-        // so we don't leak a live listener past the effect's lifetime.
+
+    // Named handlers so the exact same logic serves both live events and the
+    // replay of events that fired before we attached. All setters are
+    // idempotent, so an event seen by both paths is harmless.
+    const handlers = new Map<string, (msg: string) => void>([
+      [
+        "docker:starting",
+        () => {
+          setDockerStatus("starting");
+          setDockerError(null);
+        },
+      ],
+      ["docker:ready", () => setDockerStatus("ready")],
+      [
+        "docker:failed",
+        (msg) => {
+          setDockerStatus("failed");
+          setDockerError(msg);
+        },
+      ],
+      [
+        "docker:unavailable",
+        (msg) => {
+          setDockerStatus("unavailable");
+          setDockerError(msg);
+        },
+      ],
+      [
+        "docker:missing",
+        (msg) => {
+          setDockerStatus("missing");
+          setDockerError(msg);
+        },
+      ],
+      [
+        "backend:starting",
+        () => {
+          setBackendStatus("starting");
+          setBackendError(null);
+        },
+      ],
+      ["backend:ready", () => setBackendStatus("ready")],
+      [
+        "backend:failed",
+        (msg) => {
+          setBackendStatus("failed");
+          setBackendError(msg);
+        },
+      ],
+    ]);
+
+    // Order to apply cached events in: transient "starting" states first,
+    // terminal states last. The Rust cache is keyed by event type (no temporal
+    // order), so this guarantees a cached transient can't clobber a cached
+    // terminal — the replayed end state equals the last real transition.
+    const REPLAY_ORDER = [
+      "docker:starting",
+      "docker:ready",
+      "docker:unavailable",
+      "docker:missing",
+      "docker:failed",
+      "backend:starting",
+      "backend:ready",
+      "backend:failed",
+    ];
+
+    // Attach every live listener first. We collect the listen() promises so we
+    // can replay only AFTER the listeners are actually live — any event that
+    // fires during/after replay is then also caught live (idempotent setters).
+    const attaching = Array.from(handlers, ([event, handler]) =>
+      listen<string>(event, (e) => handler(e.payload)).then((un) => {
         if (cancelled) un();
         else unlisteners.push(un);
-      });
-    };
+      }),
+    );
 
-    on("docker:starting", () => {
-      setDockerStatus("starting");
-      setDockerError(null);
-    });
-    on("docker:ready", () => setDockerStatus("ready"));
-    on("docker:failed", (msg) => {
-      setDockerStatus("failed");
-      setDockerError(msg);
-    });
-    on("docker:unavailable", (msg) => {
-      setDockerStatus("unavailable");
-      setDockerError(msg);
-    });
-    on("backend:starting", () => {
-      setBackendStatus("starting");
-      setBackendError(null);
-    });
-    on("backend:ready", () => setBackendStatus("ready"));
-    on("backend:failed", (msg) => {
-      setBackendStatus("failed");
-      setBackendError(msg);
+    // Replay what fired before the webview attached. This is what fixes the
+    // hang: the Rust host emits ~10ms in (e.g. docker:missing on a fake-missing
+    // Docker), long before these listeners exist, and Tauri never replays. The
+    // cached snapshot recovers every missed event.
+    void Promise.all(attaching).then(async () => {
+      if (cancelled) return;
+      try {
+        const cached =
+          await invoke<Record<string, string>>("get_startup_events");
+        if (cancelled) return;
+        for (const event of REPLAY_ORDER) {
+          const payload = cached[event];
+          const handler = handlers.get(event);
+          if (payload !== undefined && handler) handler(payload);
+        }
+      } catch (err) {
+        // Older Rust binary without the command (mixed dev state): live events
+        // still work; only the pre-attach window stays unrecoverable.
+        console.warn(
+          "[lifecycle] get_startup_events unavailable; using live events only",
+          err,
+        );
+      }
     });
 
     // Recover from the subscribe-after-emit race. The Rust host starts the
@@ -84,9 +154,9 @@ export function useAppLifecycle(): AppLifecycle {
     // endpoint means both Docker and the backend are up, so we promote to
     // ready regardless of whether the events were seen. This only ever
     // promotes to ready — failure states stay owned by the docker:failed /
-    // backend:failed events. Same URL the app uses (env.apiUrl), so it rides
-    // the CORS origin the backend already allows.
-    const healthUrl = `${env.apiUrl}/api/v1/health`;
+    // backend:failed events. Probes the dynamically-resolved base URL (the
+    // OS-assigned backend port), so a leftover backend on the old port can't
+    // trigger a false-positive.
     let poll: number | undefined;
     let attempts = 0;
     // ~120s at 1.5s — comfortably covers a cold Docker(≤60s)+backend(≤30s) start.
@@ -100,7 +170,8 @@ export function useAppLifecycle(): AppLifecycle {
     const probe = async (): Promise<void> => {
       attempts += 1;
       try {
-        const res = await fetch(healthUrl, { cache: "no-store" });
+        const base = await resolveApiBase();
+        const res = await fetch(`${base}/api/v1/health`, { cache: "no-store" });
         if (!cancelled && res.ok) {
           setDockerStatus("ready");
           setBackendStatus("ready");
