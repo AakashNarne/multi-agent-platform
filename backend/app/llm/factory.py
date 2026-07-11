@@ -11,6 +11,13 @@ from app.llm.stub import StubLLMProvider
 
 log = get_logger(__name__)
 
+# Hard ceiling on a single completion's max_tokens, regardless of what an
+# agent's llm_config requests — keeps one chat turn from running away with
+# an unbounded generation cost. Raised from 5000 to give reasoning models
+# (deepseek-r1, qwen3, ...) enough room to finish their <think> phase before
+# hitting the cap and returning empty content.
+MAX_TOKENS_CEILING = 10000
+
 ProviderName = Literal[
     "stub", "ollama", "openrouter", "anthropic", "openai", "gemini",
     "groq", "groq_with_ollama_fallback",
@@ -28,7 +35,7 @@ class ProviderConfig:
     api_key: str = ""
     base_url: str = ""
     temperature: float = 0.2
-    max_tokens: int = 1024
+    max_tokens: int = 4096
 
 
 def resolve_config(overrides: dict[str, Any] | None = None) -> ProviderConfig:
@@ -48,7 +55,7 @@ def resolve_config(overrides: dict[str, Any] | None = None) -> ProviderConfig:
         api_key=_str(o.get("api_key")) or defaults["api_key"],
         base_url=_str(o.get("base_url")) or defaults["base_url"],
         temperature=_float(o.get("temperature"), default=0.2),
-        max_tokens=_int(o.get("max_tokens"), default=1024),
+        max_tokens=min(_int(o.get("max_tokens"), default=4096), MAX_TOKENS_CEILING),
     )
 
 

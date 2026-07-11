@@ -2,13 +2,18 @@
 
 import * as React from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 
 /**
  * Markdown body for agent responses inside the run-console bubble. GFM is on
- * so ASCII pipe tables render as real tables. Links open in a new tab. All
- * styling stays inside the bubble's text-sm scale and the dark-theme tokens
- * (border-faint / bg-canvas / bg-elevated / text-accent) used elsewhere.
+ * so ASCII pipe tables render as real tables. remark-math + rehype-katex
+ * render $inline$ and $$block$$ LaTeX (KaTeX stylesheet imported once in
+ * app/layout.tsx, since Next.js only allows global CSS imports there).
+ * Links open in a new tab. All styling stays inside the bubble's text-sm
+ * scale and the dark-theme tokens (border-faint / bg-canvas / bg-elevated /
+ * text-accent) used elsewhere.
  */
 
 const components: Components = {
@@ -88,6 +93,22 @@ const components: Components = {
   tr: ({ children }) => <tr className="even:bg-elevated/60">{children}</tr>,
 };
 
+// Some models emit LaTeX's alternate delimiters -- a backslash followed by a
+// square bracket for block math, a backslash followed by a parenthesis for
+// inline math -- instead of the dollar-sign form remark-math recognizes.
+// CommonMark's own backslash-escaping rules eat that backslash before the
+// bracket/paren first, so those would otherwise render as plain brackets
+// wrapped around raw LaTeX source. Normalize to dollar delimiters before the
+// markdown parser ever sees the text.
+const BLOCK_MATH_DELIMITERS = /\\\[([\s\S]*?)\\\]/g;
+const INLINE_MATH_DELIMITERS = /\\\(([\s\S]*?)\\\)/g;
+
+function normalizeLatexDelimiters(text: string): string {
+  return text
+    .replace(BLOCK_MATH_DELIMITERS, (_match, expr: string) => `$$${expr}$$`)
+    .replace(INLINE_MATH_DELIMITERS, (_match, expr: string) => `$${expr}$`);
+}
+
 export function MarkdownContent({
   content,
 }: {
@@ -95,8 +116,12 @@ export function MarkdownContent({
 }): React.ReactElement {
   return (
     <div className="min-w-0 break-words">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {content}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[rehypeKatex]}
+        components={components}
+      >
+        {normalizeLatexDelimiters(content)}
       </ReactMarkdown>
     </div>
   );

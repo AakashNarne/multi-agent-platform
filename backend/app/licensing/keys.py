@@ -16,12 +16,12 @@ from typing import Literal
 #   we persist only the SHA-256 hash in licenses.key_hash. Validation is
 #   constant-time via hmac.compare_digest.
 
-_TIER_PREFIX = {"basic": "MAPB", "pro": "MAPP"}
-_PREFIX_TO_TIER = {v: k for k, v in _TIER_PREFIX.items()}
+Tier = Literal["basic", "pro"]
+
+_TIER_PREFIX: dict[Tier, str] = {"basic": "MAPB", "pro": "MAPP"}
+_PREFIX_TO_TIER: dict[str, Tier] = {v: k for k, v in _TIER_PREFIX.items()}
 _SEGMENT_CHARSET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O/I/L/1 (read-easy)
 _KEY_RE = re.compile(r"^(MAPB|MAPP)(?:-[A-Z0-9]{5}){4}$")
-
-Tier = Literal["basic", "pro"]
 
 
 def generate_license_key(tier: Tier) -> str:

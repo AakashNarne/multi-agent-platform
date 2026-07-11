@@ -1,4 +1,4 @@
-import type { Edge, Node, XYPosition } from "@xyflow/react";
+import { MarkerType, type Edge, type Node, type XYPosition } from "@xyflow/react";
 
 import type {
   AgentRead,
@@ -18,9 +18,9 @@ export type ConditionEdge = Edge<ConditionEdgeData>;
 interface ToFlowOptions {
   agents: AgentRead[];
   /**
-   * Optional persisted layout per node id. The backend doesn't store
-   * positions yet; we keep them in localStorage keyed by workflow id +
-   * node id so a refresh doesn't reset the canvas.
+   * Optional layout per node id from localStorage — a crash-safety fallback
+   * for drags that were never saved. Positions saved with the workflow
+   * (`node.position` in the definition) take precedence.
    */
   positions?: Record<string, XYPosition>;
 }
@@ -46,7 +46,7 @@ export function defToFlow(
     return {
       id: n.id,
       type: "agentNode",
-      position: positions[n.id] ?? fallbackPos,
+      position: n.position ?? positions[n.id] ?? fallbackPos,
       data: {
         nodeKey: n.id,
         agentName: agent?.name ?? `(missing: ${n.agent_id.slice(0, 8)}…)`,
@@ -61,6 +61,8 @@ export function defToFlow(
     id: `e_${i}_${e.source}_${e.target}`,
     source: e.source,
     target: e.target,
+    type: "smoothstep",
+    markerEnd: { type: MarkerType.ArrowClosed },
     label: e.condition ?? undefined,
     labelStyle: { fill: "hsl(var(--muted))", fontSize: 10 },
     labelBgStyle: { fill: "hsl(var(--panel))" },
@@ -97,12 +99,20 @@ export function flowToDef(
       id: form?.nodeKey ?? n.id,
       agent_id: agentId ?? "",
       input: form?.input ?? "",
+      position: { x: Math.round(n.position.x), y: Math.round(n.position.y) },
     };
   });
 
+  // Edges are keyed by React Flow's internal node id, which never changes —
+  // but the inspector lets a user rename a node's saved id (`nodeKey`)
+  // independently of that. Resolve through nodeForms so a renamed node's
+  // edges still point at the id it was actually saved under.
+  const resolveId = (rfNodeId: string): string =>
+    nodeForms[rfNodeId]?.nodeKey ?? rfNodeId;
+
   const backendEdges: WorkflowEdgeShape[] = edges.map((e) => ({
-    source: e.source,
-    target: e.target,
+    source: resolveId(e.source),
+    target: resolveId(e.target),
     condition: e.data?.condition ?? null,
   }));
 

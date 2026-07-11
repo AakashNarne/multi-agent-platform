@@ -44,7 +44,7 @@ export function ModeSelector(): React.ReactElement {
             onClick={() => setTheme(value)}
             className={cn(
               "flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium",
-              "transition-colors duration-short ease-out",
+              "transition-colors duration-150 ease-out",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active
                 ? "bg-elevated text-foreground shadow-sm"

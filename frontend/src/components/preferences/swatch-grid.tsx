@@ -40,7 +40,7 @@ export function SwatchGrid({
             onClick={() => onSelect(swatch.hex)}
             className={cn(
               "relative grid size-8 place-items-center rounded-full",
-              "transition-transform duration-short ease-out",
+              "transition-transform duration-150 ease-out",
               "hover:scale-[1.08] active:scale-95",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-elevated",
               isSelected &&
@@ -56,7 +56,7 @@ export function SwatchGrid({
             <Check
               strokeWidth={3}
               className={cn(
-                "size-3.5 text-white drop-shadow-sm transition-opacity duration-short",
+                "size-3.5 text-white drop-shadow-sm transition-opacity duration-150",
                 isSelected ? "opacity-100" : "opacity-0",
               )}
               aria-hidden

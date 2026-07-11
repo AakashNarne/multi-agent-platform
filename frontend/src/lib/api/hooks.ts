@@ -21,6 +21,7 @@ import type {
   DraftAgentInput,
   DraftAgentResult,
   HealthResponse,
+  MemoryRead,
   MessageRead,
   RunCostSummary,
   RunEvent,
@@ -99,6 +100,7 @@ export function useAgents(): UseQueryResult<AgentRead[], Error> {
   return useQuery({
     queryKey: ["agents"],
     queryFn: () => getJson<AgentRead[]>("/api/v1/agents"),
+    refetchInterval: 15_000,
   });
 }
 
@@ -126,6 +128,7 @@ export function useWorkflows(): UseQueryResult<WorkflowRead[], Error> {
   return useQuery({
     queryKey: ["workflows"],
     queryFn: () => getJson<WorkflowRead[]>("/api/v1/workflows"),
+    refetchInterval: 15_000,
   });
 }
 
@@ -143,6 +146,7 @@ export function useTriggers(): UseQueryResult<TriggerRead[], Error> {
   return useQuery({
     queryKey: ["triggers"],
     queryFn: () => getJson<TriggerRead[]>("/api/v1/triggers"),
+    refetchInterval: 15_000,
   });
 }
 
@@ -282,6 +286,20 @@ export function useInstallTemplate(): UseMutationResult<AgentRead, Error, string
   });
 }
 
+export function useTryTemplate(): UseMutationResult<
+  AgentRunResult,
+  Error,
+  { id: string; input: string; history?: ChatTurn[] }
+> {
+  return useMutation({
+    mutationFn: ({ id, input, history }) =>
+      sendJson<AgentRunResult>("POST", `/api/v1/agent-templates/${id}/try`, {
+        input,
+        history: history ?? [],
+      }),
+  });
+}
+
 export function useUpdateAgent(): UseMutationResult<
   AgentRead,
   Error,
@@ -304,6 +322,47 @@ export function useDeleteAgent(): UseMutationResult<void, Error, string> {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["agents"] });
     },
+  });
+}
+
+export function useAgentMemories(
+  agentId: string | null,
+): UseQueryResult<MemoryRead[], Error> {
+  return useQuery({
+    queryKey: ["agent-memories", agentId],
+    queryFn: () => getJson<MemoryRead[]>(`/api/v1/agents/${agentId}/memories`),
+    enabled: agentId !== null,
+  });
+}
+
+export function useDeleteAgentMemory(): UseMutationResult<
+  void,
+  Error,
+  { agentId: string; memoryId: string }
+> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ agentId, memoryId }) =>
+      sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories/${memoryId}`),
+    onSuccess: (_data, { agentId }) => {
+      void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
+    },
+  });
+}
+
+export function useClearAgentMemories(): UseMutationResult<void, Error, string> {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (agentId) => sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories`),
+    onSuccess: (_data, agentId) => {
+      void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
+    },
+  });
+}
+
+export function useCancelRun(): UseMutationResult<void, Error, string> {
+  return useMutation({
+    mutationFn: (runId) => sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
   });
 }
 
@@ -441,8 +500,12 @@ export function useRunWorkflow(): UseMutationResult<
   Error,
   { id: string; inputs: Record<string, unknown> }
 > {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, inputs }) =>
       sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, { inputs }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+    },
   });
 }

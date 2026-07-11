@@ -1,0 +1,132 @@
+import type { NodeRunStatus } from "@/components/workflows/agent-node";
+import type { RunEvent } from "@/lib/api/types";
+
+/**
+ * Everything the builder needs to render a run, derived purely from the
+ * accumulated WebSocket event list. The stream replays `run.snapshot` (and
+ * message history) on connect, so reconnecting to a finished run — or
+ * refreshing mid-run — still reconstructs the full picture.
+ */
+export interface WorkflowRunState {
+  runStatus: "idle" | "pending" | "running" | "completed" | "failed";
+  nodeStatuses: Record<string, NodeRunStatus>;
+  /** Per-node output text, streamed in as each node completes. */
+  nodeOutputs: Record<string, string>;
+  /** Why a node was skipped (backend decision log). */
+  skipReasons: Record<string, string>;
+  nodeErrors: Record<string, string>;
+  /** The final outputs map from run.completed — the workflow's "answer". */
+  finalOutputs: Record<string, string>;
+  runError: string | null;
+}
+
+function emptyState(): WorkflowRunState {
+  return {
+    runStatus: "idle",
+    nodeStatuses: {},
+    nodeOutputs: {},
+    skipReasons: {},
+    nodeErrors: {},
+    finalOutputs: {},
+    runError: null,
+  };
+}
+
+function asString(v: unknown): string | null {
+  return typeof v === "string" ? v : null;
+}
+
+function asStringMap(v: unknown): Record<string, string> | null {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
+  const out: Record<string, string> = {};
+  for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+    if (typeof val === "string") out[k] = val;
+  }
+  return out;
+}
+
+/** Hydrate terminal state from the run.snapshot replay (a RunRead dump). */
+function applySnapshot(state: WorkflowRunState, payload: Record<string, unknown>): void {
+  const status = asString(payload.status);
+  if (status === "completed" || status === "failed") {
+    state.runStatus = status;
+  } else if (status === "running" || status === "pending") {
+    state.runStatus = status;
+  }
+  const output = payload.output;
+  if (output !== null && typeof output === "object" && !Array.isArray(output)) {
+    const o = output as Record<string, unknown>;
+    const outputs = asStringMap(o.outputs);
+    if (outputs) {
+      state.finalOutputs = outputs;
+      for (const [nodeId, text] of Object.entries(outputs)) {
+        state.nodeOutputs[nodeId] = text;
+        state.nodeStatuses[nodeId] = "completed";
+      }
+    }
+    for (const key of ["skipped", "failed"] as const) {
+      const arr = o[key];
+      if (Array.isArray(arr)) {
+        for (const id of arr) {
+          if (typeof id === "string") state.nodeStatuses[id] = key === "skipped" ? "skipped" : "failed";
+        }
+      }
+    }
+  }
+  const error = asString(payload.error);
+  if (error) state.runError = error;
+}
+
+export function deriveRunState(events: RunEvent[]): WorkflowRunState {
+  const state = emptyState();
+  for (const e of events) {
+    const p = e.payload ?? {};
+    const nodeId = asString(p.node_id);
+    switch (e.type) {
+      case "run.snapshot":
+        applySnapshot(state, p);
+        break;
+      case "run.started":
+        state.runStatus = "running";
+        break;
+      case "workflow.node.started":
+        if (nodeId) state.nodeStatuses[nodeId] = "running";
+        break;
+      case "workflow.node.completed":
+        if (nodeId) {
+          state.nodeStatuses[nodeId] = "completed";
+          const out = asString(p.output);
+          if (out !== null) state.nodeOutputs[nodeId] = out;
+        }
+        break;
+      case "workflow.node.skipped":
+        if (nodeId) {
+          state.nodeStatuses[nodeId] = "skipped";
+          state.skipReasons[nodeId] = asString(p.reason) ?? "condition not met";
+        }
+        break;
+      case "workflow.node.failed":
+        if (nodeId) {
+          state.nodeStatuses[nodeId] = "failed";
+          state.nodeErrors[nodeId] = asString(p.error) ?? "unknown error";
+        }
+        break;
+      case "run.completed": {
+        state.runStatus = "completed";
+        const outputs = asStringMap(p.outputs);
+        if (outputs) state.finalOutputs = outputs;
+        break;
+      }
+      case "run.failed": {
+        state.runStatus = "failed";
+        state.runError = asString(p.error);
+        const outputs = asStringMap(p.outputs);
+        if (outputs) state.finalOutputs = outputs;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return state;
+}

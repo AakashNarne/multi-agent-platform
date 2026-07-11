@@ -11,9 +11,6 @@ interface UIState {
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
   setSidebarCollapsed: (v: boolean) => void;
-
-  lastViewedRunId: string | null;
-  setLastViewedRunId: (id: string | null) => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -21,7 +18,4 @@ export const useUIStore = create<UIState>((set) => ({
   toggleSidebar: () =>
     set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
-
-  lastViewedRunId: null,
-  setLastViewedRunId: (id) => set({ lastViewedRunId: id }),
 }));

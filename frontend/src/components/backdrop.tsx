@@ -6,12 +6,15 @@ import * as React from "react";
  * pointer cost — the blooms animate transform/scale only (GPU), and the whole
  * layer is masked so it never competes with content. Drift auto-disables under
  * prefers-reduced-motion via the global guard in globals.css.
+ *
+ * Dark mode only: in light mode the texture reads as a grey tint over the
+ * white canvas, so the layer is hidden entirely.
  */
 export function Backdrop(): React.ReactElement {
   return (
     <div
       aria-hidden
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden dark:block"
     >
       <div
         className="absolute inset-0 opacity-[0.6]"

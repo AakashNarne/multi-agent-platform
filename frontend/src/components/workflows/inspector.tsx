@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { MarkdownContent } from "@/components/agents/markdown-content";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,8 @@ interface NodeInspectorProps {
   agents: AgentRead[];
   onChange: (next: NodeFormState) => void;
   onDelete: () => void;
+  /** This step's output from the latest run, shown so a click on a green node answers "what did this step produce". */
+  output?: string | null;
 }
 
 export function NodeInspector({
@@ -23,11 +26,12 @@ export function NodeInspector({
   agents,
   onChange,
   onDelete,
+  output,
 }: NodeInspectorProps): React.ReactElement {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Node</h3>
+        <h3 className="text-sm font-semibold">Step</h3>
         <Button variant="ghost" size="sm" onClick={onDelete} className="text-destructive">
           delete
         </Button>
@@ -35,7 +39,7 @@ export function NodeInspector({
       <div className="font-mono text-[10px] text-muted">{nodeId}</div>
 
       <div className="space-y-1">
-        <Label htmlFor="node-key">Node ID</Label>
+        <Label htmlFor="node-key">Step ID</Label>
         <Input
           id="node-key"
           value={form.nodeKey}
@@ -45,7 +49,7 @@ export function NodeInspector({
           maxLength={64}
         />
         <div className="text-[10px] text-muted">
-          stable identifier referenced by edges and{" "}
+          used by conditions and{" "}
           <span className="font-mono">scratchpad.&lt;id&gt;</span> templates
         </div>
       </div>
@@ -65,6 +69,7 @@ export function NodeInspector({
             </option>
           ))}
         </select>
+        <div className="text-[10px] text-muted">the agent that runs this step</div>
       </div>
 
       <div className="space-y-1">
@@ -80,9 +85,18 @@ export function NodeInspector({
         <div className="text-[10px] text-muted leading-snug">
           Tokens: <span className="font-mono">{"{{ inputs.<key> }}"}</span> /{" "}
           <span className="font-mono">{"{{ scratchpad.<nodeId> }}"}</span>.
-          Upstream node outputs land in the scratchpad keyed by node id.
+          Upstream step outputs land in the scratchpad keyed by step id.
         </div>
       </div>
+
+      {output ? (
+        <div className="space-y-1 border-t border-faint pt-3">
+          <Label>Output from the latest run</Label>
+          <div className="text-sm max-h-64 overflow-y-auto border border-faint bg-canvas rounded-md p-2">
+            <MarkdownContent content={output} />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -114,7 +128,7 @@ export function EdgeInspector({
         {source} → {target}
       </div>
       <div className="space-y-1">
-        <Label htmlFor="edge-cond">Condition (optional)</Label>
+        <Label htmlFor="edge-cond">Only run the next step if… (optional)</Label>
         <Input
           id="edge-cond"
           value={condition ?? ""}
@@ -122,15 +136,20 @@ export function EdgeInspector({
           placeholder="not_empty:scratchpad.fetch"
           className="font-mono text-xs"
         />
-        <div className="text-[10px] text-muted leading-snug">
-          Empty = always traverse. Atomic ops: <span className="font-mono">not_empty</span>,{" "}
-          <span className="font-mono">empty</span>, <span className="font-mono">equals:k:v</span>,{" "}
-          <span className="font-mono">contains:k:s</span>,{" "}
-          <span className="font-mono">gt|gte|lt|lte:k:n</span>,{" "}
-          <span className="font-mono">matches:k:regex</span>. Combinators:{" "}
-          <span className="font-mono">and(...)</span> / <span className="font-mono">or(...)</span> /{" "}
-          <span className="font-mono">not(...)</span>.
-        </div>
+        <details className="text-[10px] text-muted leading-snug">
+          <summary className="cursor-pointer hover:text-foreground">
+            condition syntax reference
+          </summary>
+          <div className="mt-1">
+            Empty = always continue. Atomic ops: <span className="font-mono">not_empty</span>,{" "}
+            <span className="font-mono">empty</span>, <span className="font-mono">equals:k:v</span>,{" "}
+            <span className="font-mono">contains:k:s</span>,{" "}
+            <span className="font-mono">gt|gte|lt|lte:k:n</span>,{" "}
+            <span className="font-mono">matches:k:regex</span>. Combinators:{" "}
+            <span className="font-mono">and(...)</span> / <span className="font-mono">or(...)</span> /{" "}
+            <span className="font-mono">not(...)</span>.
+          </div>
+        </details>
       </div>
     </div>
   );

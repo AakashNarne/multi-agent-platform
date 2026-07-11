@@ -1,86 +1,31 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, status
 from sqlalchemy import select
 
+from app.agents.background import launch_agent_run
 from app.agents.base import AgentSpec
-from app.agents.runtime import AgentRuntime
 from app.api.deps import SessionDep
-from app.core.config import settings
 from app.core.errors import AppError
 from app.llm import LLMMessage
-from app.llm.factory import enabled_providers, known_providers
+from app.memory.store import MemoryStore
 from app.models import Agent as AgentModel
-from app.models import Run
 from app.schemas.agent import (
     AgentCreate,
     AgentRead,
     AgentRunRequest,
     AgentRunResponse,
     AgentUpdate,
+    MemoryRead,
 )
-from app.workflows.events import RedisEventPublisher
 
 router = APIRouter(prefix="/agents", tags=["agents"])
 
 
-def validate_llm_config(llm_config: dict[str, object]) -> None:
-    """Guard the agent-creation contract. An empty `llm_config` means "use the
-    platform default (LLM_PROVIDER)" and always passes. A non-empty config must
-    pin a known, currently-enabled provider plus a model — otherwise the agent
-    would 500 at run time against an unreachable provider. Raises AppError(400)
-    with a message the UI can show verbatim."""
-
-    if not llm_config:
-        return
-
-    provider = llm_config.get("provider")
-    if not isinstance(provider, str) or not provider:
-        raise AppError(
-            code="invalid_llm_config",
-            detail=(
-                "llm_config must include a 'provider' when non-empty. Leave it "
-                "empty to use the platform default."
-            ),
-            status_code=400,
-        )
-    model = llm_config.get("model")
-    if not isinstance(model, str) or not model:
-        raise AppError(
-            code="invalid_llm_config",
-            detail=(
-                f"llm_config pins provider '{provider}' but is missing a 'model'."
-            ),
-            status_code=400,
-        )
-    if provider not in known_providers():
-        raise AppError(
-            code="unknown_provider",
-            detail=(
-                f"unknown provider '{provider}' in llm_config. Known providers: "
-                f"{', '.join(known_providers())}."
-            ),
-            status_code=400,
-        )
-    if provider not in enabled_providers():
-        raise AppError(
-            code="provider_not_enabled",
-            detail=(
-                f"provider '{provider}' is set in llm_config but is not currently "
-                f"reachable/configured. Enabled providers: "
-                f"{', '.join(enabled_providers())}. Leave llm_config empty to use "
-                f"the platform default ('{settings.llm_provider}')."
-            ),
-            status_code=400,
-        )
-
-
 @router.post("", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
 async def create_agent(payload: AgentCreate, session: SessionDep) -> AgentRead:
-    validate_llm_config(dict(payload.llm_config))
     agent = AgentModel(
         name=payload.name,
         role=payload.role,
@@ -133,7 +78,6 @@ async def update_agent(
     if payload.memory_config is not None:
         agent.memory_config = dict(payload.memory_config)
     if payload.llm_config is not None:
-        validate_llm_config(dict(payload.llm_config))
         agent.llm_config = dict(payload.llm_config)
     await session.commit()
     await session.refresh(agent)
@@ -159,20 +103,14 @@ async def run_agent(
     payload: AgentRunRequest,
     session: SessionDep,
 ) -> AgentRunResponse:
+    """Create the run row, return its id immediately, execute in the
+    background. Callers subscribe to `GET /api/v1/runs/{run_id}/events` (WS)
+    to watch the reply stream in as `message.delta` events, then finalize on
+    `run.completed` / `run.failed` — mirrors the workflow run endpoint."""
+
     agent = await session.get(AgentModel, agent_id)
     if agent is None:
         raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
-
-    run = Run(
-        type="agent",
-        target_id=agent_id,
-        status="pending",
-        trigger_type="manual",
-        input={"text": payload.input},
-        created_at=datetime.now(UTC),
-    )
-    session.add(run)
-    await session.flush()
 
     # Last 20 turns of context for multi-turn chat (cap keeps the prompt bounded).
     history = [
@@ -180,19 +118,56 @@ async def run_agent(
         for turn in payload.history[-20:]
     ]
 
-    spec = AgentSpec.from_model(agent)
-    runtime = AgentRuntime(session=session, publisher=RedisEventPublisher())
-    result = await runtime.run(
-        spec=spec, run_id=run.id, user_input=payload.input, history=history
+    run = await launch_agent_run(
+        session,
+        spec=AgentSpec.from_model(agent),
+        user_input=payload.input,
+        history=history,
     )
-
-    await session.commit()
 
     return AgentRunResponse(
-        run_id=result.run_id,
-        status=result.status,
-        output=result.output,
-        tokens_in=result.tokens_in,
-        tokens_out=result.tokens_out,
-        error=result.error,
+        run_id=run.id,
+        status=run.status,
+        output="",
+        tokens_in=0,
+        tokens_out=0,
+        error=None,
     )
+
+
+@router.get("/{agent_id}/memories", response_model=list[MemoryRead])
+async def list_agent_memories(
+    agent_id: uuid.UUID, session: SessionDep, limit: int = 100,
+) -> list[MemoryRead]:
+    agent = await session.get(AgentModel, agent_id)
+    if agent is None:
+        raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
+    memories = await MemoryStore(session).all_for_agent(agent_id, limit=limit)
+    return [
+        MemoryRead(
+            id=m.id, content=m.content, metadata=m.metadata_, created_at=m.created_at,
+        )
+        for m in memories
+    ]
+
+
+@router.delete("/{agent_id}/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_agent_memory(
+    agent_id: uuid.UUID, memory_id: uuid.UUID, session: SessionDep,
+) -> None:
+    agent = await session.get(AgentModel, agent_id)
+    if agent is None:
+        raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
+    deleted = await MemoryStore(session).delete(agent_id=agent_id, memory_id=memory_id)
+    if not deleted:
+        raise AppError(code="memory_not_found", detail="memory not found", status_code=404)
+    await session.commit()
+
+
+@router.delete("/{agent_id}/memories", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_agent_memories(agent_id: uuid.UUID, session: SessionDep) -> None:
+    agent = await session.get(AgentModel, agent_id)
+    if agent is None:
+        raise AppError(code="agent_not_found", detail="agent not found", status_code=404)
+    await MemoryStore(session).clear(agent_id)
+    await session.commit()

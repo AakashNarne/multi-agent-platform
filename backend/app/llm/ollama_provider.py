@@ -49,7 +49,7 @@ class OllamaProvider:
 
         started = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            async with httpx.AsyncClient(timeout=180.0) as client:
                 resp = await client.post(f"{self.host}/api/chat", json=body)
                 resp.raise_for_status()
                 data: dict[str, Any] = resp.json()
@@ -81,8 +81,22 @@ class OllamaProvider:
             else "stop"
         )
 
+        content = msg.get("content", "") or ""
+        if not content and normalized == "length":
+            # Thinking-capable models (deepseek-r1, qwen3, ...) emit reasoning
+            # under `message.thinking` separately from `message.content`. If
+            # num_predict ran out mid-thought, content is legitimately empty
+            # even though real tokens were generated — surface the thinking
+            # text instead of a silent blank response.
+            thinking = (msg.get("thinking") or "").strip()
+            if thinking:
+                content = (
+                    "[response cut off before the model finished — raw "
+                    f"reasoning below]\n\n{thinking}"
+                )
+
         return LLMResponse(
-            content=msg.get("content", "") or "",
+            content=content,
             tool_calls=tool_calls,
             tokens_in=int(data.get("prompt_eval_count") or 0),
             tokens_out=int(data.get("eval_count") or 0),

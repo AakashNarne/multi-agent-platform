@@ -8,7 +8,7 @@
  * (DESIGN.md §1.2 note).
  */
 
-import { clampChroma, converter, parse } from "culori";
+import { clampChroma, converter, parse, wcagLuminance } from "culori";
 
 export const ACCENT_STEPS = [
   50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950,
@@ -16,10 +16,14 @@ export const ACCENT_STEPS = [
 
 export type AccentStep = (typeof ACCENT_STEPS)[number];
 
-/** HSL channel triplets ("210 100% 45%") keyed by step, per mode. */
+/**
+ * HSL channel triplets ("210 100% 45%") keyed by step, per mode. `fg` is the
+ * on-accent text color (white or near-black, picked for contrast against the
+ * mode's active accent step).
+ */
 export interface AccentScales {
-  light: Record<AccentStep, string>;
-  dark: Record<AccentStep, string>;
+  light: Record<AccentStep | "fg", string>;
+  dark: Record<AccentStep | "fg", string>;
 }
 
 // Lightness ladders (OKLCH L, 0..1). Index-aligned with ACCENT_STEPS.
@@ -33,20 +37,6 @@ const DARK_C = [0.35, 0.5, 0.65, 0.85, 1, 1, 1, 1, 0.9, 0.8, 0.65];
 
 const toOklch = converter("oklch");
 const toHsl = converter("hsl");
-
-// sRGB-parity chroma cap (color_defaults_research.md §2.3 + THEME.md: cap
-// accent chroma at ~0.15 at mid-lightness so Windows/Linux sRGB displays don't
-// gamut-clip hot picks). Soft knee, not a hard cap: chroma ≤ 0.15 passes
-// through untouched (low-saturation user picks keep full chroma); the excess
-// above 0.15 is compressed 4:1 and the result ceilinged at 0.16 (tightened
-// from 0.18 per the synthesis, keeping the generator structure unchanged).
-const CHROMA_KNEE = 0.15;
-const CHROMA_MAX = 0.16;
-
-function capChroma(c: number): number {
-  if (c <= CHROMA_KNEE) return c;
-  return Math.min(CHROMA_KNEE + (c - CHROMA_KNEE) * 0.25, CHROMA_MAX);
-}
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -66,17 +56,26 @@ function tripletFor(l: number, chroma: number, hue: number | undefined): string 
   return `${h} ${s}% ${lightness}%`;
 }
 
+/** White or near-black, whichever contrasts better with the given accent step. */
+function fgFor(l: number, chroma: number, hue: number | undefined): string {
+  const clamped = clampChroma(
+    { mode: "oklch" as const, l, c: chroma, h: hue },
+    "oklch",
+  );
+  return wcagLuminance(clamped) > 0.35 ? "228 16% 9%" : "0 0% 100%";
+}
+
 /** Returns null when the hex can't be parsed. */
 export function generateAccentScales(baseHex: string): AccentScales | null {
   if (!isValidHex(baseHex)) return null;
   const parsed = parse(baseHex);
   if (parsed === undefined) return null;
   const base = toOklch(parsed);
-  const baseChroma = capChroma(base.c ?? 0);
+  const baseChroma = base.c ?? 0;
   const hue = base.h;
 
-  const light = {} as Record<AccentStep, string>;
-  const dark = {} as Record<AccentStep, string>;
+  const light = {} as Record<AccentStep | "fg", string>;
+  const dark = {} as Record<AccentStep | "fg", string>;
   ACCENT_STEPS.forEach((step, i) => {
     light[step] = tripletFor(
       LIGHT_L[i] ?? 0.5,
@@ -85,22 +84,26 @@ export function generateAccentScales(baseHex: string): AccentScales | null {
     );
     dark[step] = tripletFor(DARK_L[i] ?? 0.5, baseChroma * (DARK_C[i] ?? 1), hue);
   });
+  // Contrast text against the active step per mode (light uses 600, dark 500 —
+  // keep in sync with the --accent definitions in globals.css).
+  light.fg = fgFor(LIGHT_L[6] ?? 0.55, baseChroma, hue);
+  dark.fg = fgFor(DARK_L[5] ?? 0.6, baseChroma, hue);
   return { light, dark };
 }
 
 /** Write both mode scales onto :root. Mode flipping happens in CSS. */
 export function applyAccentScales(scales: AccentScales): void {
   const root = document.documentElement;
-  for (const step of ACCENT_STEPS) {
+  for (const step of [...ACCENT_STEPS, "fg" as const]) {
     root.style.setProperty(`--accent-light-${step}`, scales.light[step]);
     root.style.setProperty(`--accent-dark-${step}`, scales.dark[step]);
   }
 }
 
-/** Remove runtime overrides so the stylesheet defaults (blue) apply again. */
+/** Remove runtime overrides so the stylesheet defaults (amber) apply again. */
 export function clearAccentScales(): void {
   const root = document.documentElement;
-  for (const step of ACCENT_STEPS) {
+  for (const step of [...ACCENT_STEPS, "fg" as const]) {
     root.style.removeProperty(`--accent-light-${step}`);
     root.style.removeProperty(`--accent-dark-${step}`);
   }

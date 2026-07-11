@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.memory.embedder import get_embedder
@@ -103,6 +103,22 @@ class MemoryStore:
         )
         result = await self.session.execute(stmt)
         return list(result.scalars())
+
+    async def delete(self, *, agent_id: uuid.UUID, memory_id: uuid.UUID) -> bool:
+        """Delete one memory. Returns False if it doesn't exist or belongs to
+        a different agent."""
+        memory = await self.session.get(Memory, memory_id)
+        if memory is None or memory.agent_id != agent_id:
+            return False
+        await self.session.delete(memory)
+        await self.session.flush()
+        return True
+
+    async def clear(self, agent_id: uuid.UUID) -> int:
+        stmt = delete(Memory).where(Memory.agent_id == agent_id)
+        result = await self.session.execute(stmt)
+        await self.session.flush()
+        return int(getattr(result, "rowcount", 0) or 0)
 
 
 def _to_vector_literal(vec: list[float]) -> str:

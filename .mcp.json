@@ -26,9 +26,10 @@
       ]
     },
     "refero-styles": {
-      "command": "node",
+      "command": "npx",
       "args": [
-        "/Users/aakashnarne/mcp-servers/refero-styles-mcp-server/dist/index.js"
+        "-y",
+        "github:faridjafarlee/refero-styles-mcp-server"
       ]
     },
     "magic": {

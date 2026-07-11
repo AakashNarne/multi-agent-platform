@@ -20,11 +20,12 @@ import { ModeSelector } from "@/components/preferences/mode-selector";
 import { SwatchGrid, type Swatch } from "@/components/preferences/swatch-grid";
 
 /**
- * Preset accents (DESIGN.md §1.2). Blue is the brand Action Blue default;
- * the rest are Apple HIG system colors (light values — the OKLCH generator
- * derives both mode scales from one base).
+ * Preset accents. Amber is the product default; the rest are Apple HIG
+ * system colors (light values — the OKLCH generator derives both mode
+ * scales from one base).
  */
 const PRESETS: Swatch[] = [
+  { name: "Amber", hex: "#ed9907" },
   { name: "Blue", hex: "#0071e3" },
   { name: "Teal", hex: "#30b0c7" },
   { name: "Mint", hex: "#00c7be" },
@@ -42,9 +43,7 @@ export function PreferencesDrawer(): React.ReactElement {
 
   const reset = (): void => {
     resetAccent();
-    // Reset to the dark-first default (THEME.md), not "system" — matches the
-    // defaultTheme in layout.tsx so "Reset to defaults" is a true reset.
-    setTheme("dark");
+    setTheme("system");
   };
 
   return (

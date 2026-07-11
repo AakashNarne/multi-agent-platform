@@ -133,7 +133,7 @@ async def _initialize(client: httpx.AsyncClient, url: str) -> str | None:
     }
     resp = await client.post(url, json=body, headers=headers)
     resp.raise_for_status()
-    session_id = resp.headers.get("mcp-session-id")
+    session_id: str | None = resp.headers.get("mcp-session-id")
     _result_from_response(resp)  # validate the initialize result / surface errors
 
     # Notify the server we're initialized (fire-and-forget; ignore the ack).

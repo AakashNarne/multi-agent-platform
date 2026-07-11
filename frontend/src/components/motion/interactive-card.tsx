@@ -36,7 +36,16 @@ export function InteractiveCard({
   tilt = false,
   maxTilt = 7,
 }: InteractiveCardProps): React.ReactElement {
-  const reduce = useReducedMotion();
+  const reducedMotionPreferred = useReducedMotion();
+  // useReducedMotion() reads matchMedia synchronously on the client but is
+  // always false during SSR (no window). Gating on `mounted` keeps the first
+  // client render's DOM shape identical to the server's, so the reduced-motion
+  // branch (a single plain <div>) only takes effect after hydration.
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+  const reduce = mounted && reducedMotionPreferred;
 
   // Normalised pointer position within the card (0..1).
   const px = useMotionValue(0.5);

@@ -22,7 +22,15 @@ export function Magnetic({
   className,
   strength = 0.4,
 }: MagneticProps): React.ReactElement {
-  const reduce = useReducedMotion();
+  const reducedMotionPreferred = useReducedMotion();
+  // Gate on `mounted` so the server render and the client's first render
+  // produce the same element/attributes; the reduced-motion branch only
+  // takes effect post-hydration (see InteractiveCard for the same fix).
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
+  const reduce = mounted && reducedMotionPreferred;
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const sx = useSpring(x, { stiffness: 220, damping: 16, mass: 0.4 });

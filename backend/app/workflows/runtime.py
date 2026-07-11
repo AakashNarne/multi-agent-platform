@@ -102,13 +102,18 @@ class WorkflowRuntime:
             for node_id in order:
                 node = node_by_id[node_id]
                 pad_snapshot = await scratchpad.all()
-                eligible = self._is_eligible(node_id, incoming, outcomes, pad_snapshot, inputs)
+                eligible, reason = self._is_eligible(
+                    node_id, incoming, outcomes, pad_snapshot, inputs,
+                )
                 if not eligible:
                     outcomes[node_id] = NodeOutcome(node_id=node_id, status="skipped")
                     await self._emit(
-                        "workflow.node.skipped", run_id, node_id=node_id,
+                        "workflow.node.skipped", run_id, node_id=node_id, reason=reason,
                     )
-                    log.info("workflow_node_skipped", run_id=str(run_id), node_id=node_id)
+                    log.info(
+                        "workflow_node_skipped",
+                        run_id=str(run_id), node_id=node_id, reason=reason,
+                    )
                     continue
 
                 agent = await self.session.get(AgentModel, node.agent_id)
@@ -221,23 +226,33 @@ class WorkflowRuntime:
         outcomes: dict[str, NodeOutcome],
         scratchpad: dict[str, Any],
         inputs: dict[str, Any],
-    ) -> bool:
+    ) -> tuple[bool, str]:
+        """Whether `node_id` should run, plus a human-readable reason —
+        surfaced to the UI's run drawer as a decision log ("why", not just
+        "what") rather than a bare skipped/failed status."""
+
         in_edges = incoming.get(node_id, [])
         if not in_edges:
-            return True  # entry node
+            return True, "entry node"
+        reasons: list[str] = []
         for source, cond in in_edges:
             src = outcomes.get(source)
             if src is None or src.status != "completed":
+                status = src.status if src is not None else "not yet run"
+                reasons.append(f"upstream node '{source}' {status}")
                 continue
             try:
                 if evaluate_condition(cond, scratchpad=scratchpad, inputs=inputs):
-                    return True
+                    label = f"condition '{cond}'" if cond else "no condition"
+                    return True, f"{label} on edge from '{source}' evaluated true"
             except ValueError as exc:
                 log.warning(
                     "bad_edge_condition", source=source, target=node_id, error=str(exc),
                 )
+                reasons.append(f"edge from '{source}' has an invalid condition: {exc}")
                 continue
-        return False
+            reasons.append(f"condition '{cond}' on edge from '{source}' evaluated false")
+        return False, "; ".join(reasons) if reasons else "no eligible incoming edge"
 
     async def _emit(self, event_type: str, run_id: uuid.UUID, **payload: Any) -> None:
         await self.publisher.publish(

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Working notes for any Claude/LLM agent contributing to this repo. Keep this file accurate and short.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository. Keep it accurate and short.
 
 ## Project
 
@@ -55,33 +55,63 @@ Build is delivered in numbered phases (0 through 15). Each phase ends with a run
 
 ## Commands
 
-Phase-specific commands appear in each phase's checkpoint. Common ones:
-
 ```
 # Bring up infra only
 docker compose up -d postgres redis ollama
 
-# Backend dev
-cd backend && uvicorn app.main:app --reload
+# Backend dev (runs outside Docker on this machine — see Dev environment note below)
+cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Backend checks
 cd backend && ruff check . && mypy app && pytest -q
 
-# Migrations
+# Single backend test / test file
+cd backend && pytest tests/test_workflows_base.py -q
+cd backend && pytest tests/test_workflows_base.py::test_cycle_detection -q
+
+# New migration (never hand-edit an existing one — see Do not touch)
+cd backend && alembic revision --autogenerate -m "description"
 cd backend && alembic upgrade head
 
-# In-product frontend dev
+# In-product frontend dev (port 3000)
 cd frontend && pnpm dev
 
-# Storefront dev
+# Storefront dev (port 3001)
 cd storefront && pnpm dev
 
 # Frontend / storefront checks
 cd <dir> && pnpm lint && pnpm typecheck && pnpm build
 
+# Regenerate frontend/storefront API types from the running backend's OpenAPI doc
+cd frontend && pnpm generate   # requires backend running at :8000 (override with OPENAPI_URL)
+
 # Full stack
 docker compose up -d
 ```
+
+### Dev environment note
+
+Locally, only Postgres/Redis/Ollama run in Docker Compose (`map_postgres`, `map_redis`, `map_ollama`); the FastAPI backend is usually run directly via `uvicorn` from `backend/`, not in a container. Because the compose defaults point at Docker service hostnames (`postgres`, `redis`, `ollama`), running the backend on the host needs `DATABASE_URL` / `DATABASE_URL_SYNC` / `REDIS_URL` / `OLLAMA_HOST` overridden to `localhost` in `backend/.env`. The backend health endpoint is `/api/v1/health` (not `/health`). "Failed to load agents: Failed to fetch" in the frontend almost always means the backend (or Docker) isn't running.
+
+## Architecture
+
+Request flow for a workflow run, spanning several backend modules that don't reveal their relationship from file listing alone:
+
+1. **`app/api/v1/workflows.py`** validates the graph (`app/workflows/base.py`'s `WorkflowSpec.from_model(...).validate()` — checks node/edge references, DAG cycles, condition-DSL syntax) and creates a `Run` row, then hands off to **`app/workflows/runtime.py`**'s `WorkflowRuntime`.
+2. `WorkflowRuntime` walks the DAG in topological order. For each node it evaluates edge conditions against a **scratchpad** (`app/workflows/scratchpad.py`, Redis-backed, keyed per run) and the run's `inputs`, then delegates the node's actual LLM turn to **`app/agents/runtime.py`**'s `AgentRuntime` (a LangGraph graph: think → call tools → respond, looping until no more tool calls).
+3. Every step (node started/completed/skipped/failed, individual LLM messages, tool calls) is published as an `Event` through **`app/workflows/events.py`** (Redis pub/sub, channel `events:run:{run_id}`) — this is also what backs the `GET /api/v1/runs/{run_id}/events` WebSocket, which replays a `run.snapshot` + message history on connect, then live-tails.
+4. `AgentRuntime` resolves its LLM provider per call via **`app/llm/factory.py`**, which merges env defaults (`Settings.llm_provider` and friends) with an agent's own `llm_config` dict — so a single install can mix providers (`stub`/`ollama`/`openrouter`/`anthropic`/`openai`/`gemini`/`groq`) per agent. `app/llm/base.py` defines the common `LLMProvider` protocol every adapter implements.
+5. Tools an agent can call are registered in **`app/tools/`** and exposed via `app/tools/__init__.py`'s registry; `python_exec`/`file_read`/`file_write`/`sql_query` are jailed to `Settings.workspace_path` (see `app/core/config.py`'s `workspace_dir`). `python_exec` runs in a subprocess with a `sys.addaudithook`-based prelude (`app/core/sandbox.py`) blocking file opens outside the workspace — irremovable once registered, though C extensions/ctypes can still bypass it (true isolation needs firejail/gVisor in prod). `file_write` rejects symlink targets.
+6. Long-term per-agent memory is pgvector-backed via **`app/memory/`** (`embedder.py` wraps sentence-transformers, `store.py` does the similarity search) — separate from the per-run scratchpad, which is ephemeral and Redis-only. `AgentRuntime` wires it in but keeps it opt-in: only agents with `memory_config.enabled: true` get a pre-run `MemoryStore.search()` (injected as an extra system message, top-`k` from `memory_config.k`, default 5) and a post-run write. That write is not a verbatim transcript dump — `_extract_memory_note()` makes one cheap extra LLM call per turn asking whether the exchange contains a durable fact (name, preference, ongoing project); only a match gets stored via `MemoryStore.add()`, one-off questions and small talk store nothing. Ephemeral template-preview runs never touch memory (no real `agents` row to key off). Agents with no `memory_config` (the default) behave exactly as before — no embedding calls, no latency cost.
+7. **`app/scheduler/service.py`** (APScheduler) fires `cron`/`webhook` triggers (`app/models/trigger.py`, `app/api/v1/triggers.py`) which create runs the same way manual "run" clicks do.
+8. **`app/api/v1/assistant.py`**'s `POST /assistant/draft-agent` turns a plain-English description into a draft `AgentCreate`-shaped payload (name/role/goals/instructions/tools/`llm_config.temperature`) — it tries the configured LLM first, falling back to a deterministic keyword-hint heuristic (`_TOOL_HINTS`, `_STYLE_HINTS`) when no LLM is configured or the response is unparseable, so the flow works offline on the `stub` provider. It intentionally never sets `max_tokens` — that stays off both the draft output and the frontend's LLM-settings UI since it's capped server-side by `MAX_TOKENS_CEILING` in `app/llm/factory.py` and isn't meant to be user-tunable.
+9. A direct (non-workflow) agent chat turn — `POST /api/v1/agents/{id}/run` and the template-preview equivalent `POST /api/v1/agent-templates/{id}/try` — both funnel through **`app/agents/background.py`**'s `launch_agent_run()`: it 409s with `agent_busy` if that agent/template already has a `pending`/`running` `Run` (one in-flight run per agent, checked by `target_id` + status), else creates the `Run` row and fires `spawn_agent_run()`, an `asyncio.create_task` tracked in a module-level `_running_by_run_id` dict keyed by run id — that dict is what `POST /runs/{run_id}/cancel` looks up to call `.cancel()` on the live task (a 409 `run_not_cancellable` if the run isn't executing in *this* process, e.g. a stale row from a crashed prior process). The route returns immediately with an empty/pending `AgentRunResponse`; the browser gets the actual reply by subscribing to the same run-events WebSocket described in point 3. Because runs are in-process tasks, a backend restart (including every `--reload` reload) orphans any `pending`/`running` row — `app/main.py`'s lifespan sweeps those to `failed` ("interrupted by backend restart") on startup, and `background.py`'s own unexpected-exception path does the same for a run that dies mid-flight, so a stuck row can never permanently trip the one-run-per-agent guard. Providers that expose an async `stream()` method (currently only `openai_provider.py`; detected via `getattr(provider, "stream", None)` in `AgentRuntime._build_graph`) get their `think()` step emitted as `message.delta` events chunk-by-chunk instead of one `complete()` call; a tool call that fails is retried exactly once before its failure is reported back to the model.
+
+Cross-cutting: **`app/licensing/keys.py`** centralizes license-key validation (never reimplement elsewhere — see Do not touch). **`app/billing/`** holds Stripe integration (`stripe_service.py`) and marketplace fee math (`fees.py`, all cents, see Stripe convention below). **`app/monitoring/stats.py`** aggregates run/token stats for the dashboard; Prometheus metrics are separate (`app/api/v1/metrics.py`, `prometheus-client`).
+
+On the frontend (`frontend/src/`), `components/agents/agent-form.tsx` renders the tool checklist with each tool's backend-supplied `description` (not just its raw name) and a structured "AI settings" panel (provider/model/temperature) that reads and writes the same `llm_config` JSON object underneath — a raw-JSON `<details>` fallback stays available for keys the structured panel doesn't expose (e.g. `max_tokens`, deliberately omitted from the structured UI). The workflow builder (`components/workflows/builder.tsx`) is the most structurally involved surface: it holds React Flow canvas state, a per-node form-state map, dirty-tracking against a last-saved snapshot, and a `run-state.ts` reducer that derives node statuses/outputs purely from the accumulated WebSocket event log (`lib/api/hooks.ts`'s `useRunEventStream`) — so a page refresh mid-run or a reconnect still reconstructs full state from the server-replayed snapshot rather than local state. `components/workflows/translate.ts` is the one place that converts between the backend's `WorkflowDefinition` JSON and React Flow's node/edge shapes (including resolving edges through user-renamed node IDs) — go there first for any node/edge shape bug.
+
+The storefront (`storefront/`) and in-product frontend (`frontend/`) are separate Next.js apps with separate `package.json`s and no shared component code; both call the same FastAPI backend.
 
 ## Conventions
 
@@ -106,6 +136,9 @@ docker compose up -d
 - Default ports without updating `.env.example`, README, and any compose file that references them.
 - Stripe webhook signature verification logic — never disable signature checks even temporarily; tests use Stripe's test fixtures.
 - License-key validation logic — must remain centralised in `backend/app/licensing/`.
+- Anything key-related — `frontend/.env.local`, `frontend/src/lib/env.ts`, `frontend/src/lib/api/client.ts` (the `NEXT_PUBLIC_API_KEY` / Authorization plumbing), backend `Settings.api_key`, and per-provider `api_key` handling in `backend/app/llm/` — never modify unless the operator explicitly asks for a key-related change.
+- The agents loading path — `GET /api/v1/agents`, `useAgents()` in `frontend/src/lib/api/hooks.ts`, and the pages/components that render the agent lists — do not refactor or "clean up" this path as a side effect of other work; it must stay working at all times. Note that editing any backend file restarts `uvicorn --reload`, and every restart is a brief window where the frontend shows "Failed to load agents: Failed to fetch" — batch backend edits and re-verify the frontend afterwards instead of leaving it mid-restart.
+- Working UI surfaces — do not restructure existing UI (layout, dialog structure, styling) beyond the specific change the operator asked for, and check new elements against globally-positioned ones (e.g. `DialogContent`'s absolute close button at `right-4 top-4`) before calling a UI change done.
 
 ## Glossary
 
@@ -117,7 +150,7 @@ docker compose up -d
 - Tool: a callable exposed to an agent (web_search, http_fetch, file_read, file_write, python_exec, sql_query). Registered in `app.tools`.
 - Trigger: what starts a workflow run — `cron`, `webhook`, or `manual`.
 - Scratchpad: short-lived shared state for a workflow run, kept in Redis.
-- Provider: an LLM backend (`ollama` or `openrouter`).
+- Provider: an LLM backend — `stub` (deterministic, no network, used in tests), `ollama`, `openrouter`, `anthropic`, `openai`, `gemini`, or `groq` (see `app/llm/factory.py`).
 - Workspace dir: sandbox directory for file tools; nothing outside it is reachable.
 - License: a record on the central storefront that authorises a specific install to run with Basic or Pro features. Validated on first launch and periodically.
 - Listing: a marketplace SKU created by a Pro-tier user, representing an agent or workflow template available for sale.
