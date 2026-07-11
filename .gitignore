@@ -35,6 +35,11 @@ infra/desktop/build/
 ruvector.db
 *.db
 backend/ruvector.db
+frontend/ruvector.db
+
+# Tauri desktop shell — build artifacts and generated schemas
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
 
 # Runtime artifacts
 backend/infra/workspace/
@@ -49,5 +54,16 @@ backend/*.json
 *.old-backup
 *.bak
 
-# Local git worktrees created by the agent tooling — transient, never commit
-.claude/worktrees/
+# Tauri build artifacts
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+
+# Claude Code runtime state
+.claude/helpers/*.mjs
+.claude/helpers/*.cjs
+.claude/helpers/.helpers-version
+.claude/helpers/helpers.manifest.json
+
+# Runtime artifacts
+backend/*.log
+backend/infra/workspace/*

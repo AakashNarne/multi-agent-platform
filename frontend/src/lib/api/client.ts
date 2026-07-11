@@ -10,6 +10,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 
 import { env } from "@/lib/env";
+import { apiBase, resolveApiBase } from "@/lib/tauri/api-url";
 import type { paths } from "@/lib/api/generated/schema";
 
 const authMiddleware: Middleware = {
@@ -23,6 +24,9 @@ const authMiddleware: Middleware = {
   },
 };
 
+// Typed client kept for its IntelliSense surface. It captures baseUrl at
+// construction (browser default); it is not on the live request path — every
+// hook goes through rawFetch below, which resolves the Tauri dynamic port.
 export const api = createClient<paths>({
   baseUrl: env.apiUrl,
 });
@@ -35,15 +39,21 @@ export async function rawFetch(
   path: string,
   init: RequestInit = {},
 ): Promise<Response> {
+  // Await port resolution so a Tauri session never fetches the wrong (or a
+  // leftover) backend. Resolves instantly in the browser and after the first
+  // get_backend_port call in Tauri.
+  const base = await resolveApiBase();
   const headers = new Headers(init.headers);
   if (env.apiKey && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${env.apiKey}`);
   }
-  return fetch(`${env.apiUrl}${path}`, { ...init, headers });
+  return fetch(`${base}${path}`, { ...init, headers });
 }
 
 export function wsUrl(path: string): string {
-  const u = new URL(env.apiUrl);
+  // WebSockets open only after startup (user opens the run console), by which
+  // point the base is resolved; apiBase() returns it synchronously.
+  const u = new URL(apiBase());
   u.protocol = u.protocol === "https:" ? "wss:" : "ws:";
   return `${u.origin}${path}`;
 }

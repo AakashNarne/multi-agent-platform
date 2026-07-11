@@ -34,3 +34,30 @@ async def test_draft_agent_fallback(
 async def test_draft_agent_requires_description(client: AsyncClient) -> None:
     resp = await client.post("/api/v1/assistant/draft-agent", json={"description": ""})
     assert resp.status_code == 422  # min_length=1
+
+
+async def test_draft_agent_clarifies_on_vague_input(client: AsyncClient) -> None:
+    # A vague description should return a clarifying question, not a broken spec.
+    resp = await client.post(
+        "/api/v1/assistant/draft-agent", json={"description": "build me an AI"}
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["needs_clarification"] is True
+    assert body["source"] == "clarify"
+    assert body["name"] == ""
+    assert body["tools"] == []
+    assert body["notes"]  # holds the clarifying question
+
+
+async def test_draft_agent_llm_config_is_empty(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Drafts never pin a provider — they defer to the platform default.
+    monkeypatch.setattr(settings, "llm_provider", "stub")
+    resp = await client.post(
+        "/api/v1/assistant/draft-agent",
+        json={"description": "Fetch a webpage and write a short summary to a file."},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["llm_config"] == {}

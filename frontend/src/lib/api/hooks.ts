@@ -11,6 +11,7 @@ import {
 
 import { rawFetch, wsUrl } from "@/lib/api/client";
 import type {
+  AgentConfigDefaults,
   AgentCreateInput,
   AgentRead,
   AgentRunResult,
@@ -107,6 +108,18 @@ export function useTools(): UseQueryResult<ToolDescriptor[], Error> {
   return useQuery({
     queryKey: ["tools"],
     queryFn: () => getJson<ToolDescriptor[]>("/api/v1/tools"),
+    staleTime: 60_000,
+  });
+}
+
+export function useAgentConfigDefaults(): UseQueryResult<
+  AgentConfigDefaults,
+  Error
+> {
+  return useQuery({
+    queryKey: ["agent-config-defaults"],
+    queryFn: () =>
+      getJson<AgentConfigDefaults>("/api/v1/agent-config/defaults"),
     staleTime: 60_000,
   });
 }

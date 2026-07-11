@@ -116,6 +116,44 @@ def get_provider(overrides: dict[str, Any] | None = None) -> LLMProvider:
     return StubLLMProvider()
 
 
+def known_providers() -> list[str]:
+    """Every provider name the factory can instantiate."""
+
+    return list(_provider_defaults().keys())
+
+
+def default_model(provider: str) -> str:
+    """The model that would be used for `provider` with no per-agent override.
+    Empty string for an unknown provider."""
+
+    for name, entry in _provider_defaults().items():
+        if name == provider:
+            return entry["model"]
+    return ""
+
+
+def enabled_providers() -> list[str]:
+    """Providers considered usable in the current install. A provider is enabled
+    when its credentials are present; the platform's active provider and the
+    `stub` provider are always enabled so the platform default always validates.
+    `ollama` needs no key, so it counts as enabled only when it is the active
+    provider (we can't confirm a local model is pulled from here)."""
+
+    enabled: set[str] = {"stub", settings.llm_provider}
+    if settings.openai_api_key:
+        enabled.add("openai")
+    if settings.anthropic_api_key:
+        enabled.add("anthropic")
+    if settings.gemini_api_key:
+        enabled.add("gemini")
+    if settings.openrouter_api_key:
+        enabled.add("openrouter")
+    if settings.groq_api_key:
+        enabled.add("groq")
+        enabled.add("groq_with_ollama_fallback")
+    return [p for p in known_providers() if p in enabled]
+
+
 def _str(value: Any) -> str:
     return value if isinstance(value, str) else ""
 

@@ -45,6 +45,20 @@ class RunResult:
     error: str | None = None
 
 
+def _humanize_llm_error(exc: Exception, provider: str) -> str:
+    """Turn a raw provider/transport exception (e.g. an httpx HTTPStatusError
+    dump) into one line a user can act on. The raw exception still goes to the
+    logs; only this cleaned message reaches the UI."""
+
+    raw = str(exc).strip()
+    first_line = raw.splitlines()[0].strip() if raw else ""
+    clean = (first_line or exc.__class__.__name__)[:280]
+    return (
+        f"The agent's LLM provider ({provider}) returned an error: {clean}. "
+        "Try running again, or check the agent's configuration."
+    )
+
+
 class AgentRuntime:
     def __init__(
         self,
@@ -114,15 +128,24 @@ class AgentRuntime:
         try:
             final_state = await graph.ainvoke(initial)
         except Exception as exc:
-            log.exception("agent_run_failed", run_id=str(run_id), error=str(exc))
+            provider_label = self._provider_label(spec)
+            # Raw exception + traceback stay in the logs; the UI gets the
+            # cleaned, actionable message only.
+            log.exception(
+                "agent_run_failed",
+                run_id=str(run_id),
+                provider=provider_label,
+                error=str(exc),
+            )
+            friendly = _humanize_llm_error(exc, provider_label)
             if manage_run_state:
                 run.status = "failed"
-                run.error = str(exc)
+                run.error = friendly
                 run.completed_at = datetime.now(UTC)
                 await self.session.flush()
-                await self._emit("run.failed", run_id, error=str(exc))
+                await self._emit("run.failed", run_id, error=friendly)
             return RunResult(
-                run_id=run_id, status="failed", output="", error=str(exc),
+                run_id=run_id, status="failed", output="", error=friendly,
             )
 
         final_msg = next(
@@ -152,6 +175,17 @@ class AgentRuntime:
             tokens_in=final_state["tokens_in_total"],
             tokens_out=final_state["tokens_out_total"],
         )
+
+    def _provider_label(self, spec: AgentSpec) -> str:
+        """Name of the provider this run resolves to — for error messages. Uses
+        the injected provider's class when one is set, else the config-resolved
+        provider name (no network call)."""
+
+        if self.provider is not None:
+            return getattr(self.provider, "name", type(self.provider).__name__)
+        from app.llm.factory import resolve_config
+
+        return resolve_config(spec.llm_config).provider
 
     def _build_graph(self, spec: AgentSpec) -> Any:
         tools_schema = [

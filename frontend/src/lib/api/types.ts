@@ -65,7 +65,25 @@ export interface DraftAgentResult {
   tools: string[];
   llm_config: Record<string, unknown>;
   notes: string;
-  source: "llm" | "fallback";
+  source: "llm" | "fallback" | "clarify";
+  needs_clarification: boolean;
+}
+
+export interface ProviderOption {
+  provider: string;
+  model: string;
+}
+
+export interface ToolInfo {
+  name: string;
+  description: string;
+}
+
+export interface AgentConfigDefaults {
+  provider: string;
+  model: string;
+  enabled_providers: ProviderOption[];
+  tools: ToolInfo[];
 }
 
 export interface ChatTurn {

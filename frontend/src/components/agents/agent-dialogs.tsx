@@ -72,6 +72,15 @@ export function CreateAgentDialog({
       { description: text },
       {
         onSuccess: (data) => {
+          if (data.needs_clarification) {
+            // Too vague to design a reliable agent — ask for specifics instead
+            // of populating the form with a broken spec.
+            setDraftNote(
+              data.notes ||
+                "Please describe the task, its inputs/outputs, and any tools it needs.",
+            );
+            return;
+          }
           setState(formStateFromDraft(data));
           setDraftNote(
             data.source === "fallback"
