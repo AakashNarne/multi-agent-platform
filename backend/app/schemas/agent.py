@@ -83,3 +83,10 @@ class AgentConfigDefaults(BaseModel):
     model: str
     enabled_providers: list[ProviderOption]
     tools: list[ToolInfo]
+
+
+class MemoryRead(BaseModel):
+    id: uuid.UUID
+    content: str
+    metadata: dict[str, Any]
+    created_at: datetime
