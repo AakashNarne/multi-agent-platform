@@ -38,7 +38,6 @@ class AgentRead(BaseModel):
     tools: list[str]
     memory_config: dict[str, Any]
     llm_config: dict[str, Any]
-    template_id: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -65,8 +64,22 @@ class AgentRunResponse(BaseModel):
     error: str | None = None
 
 
-class MemoryRead(BaseModel):
-    id: uuid.UUID
-    content: str
-    metadata: dict[str, Any]
-    created_at: datetime
+class ProviderOption(BaseModel):
+    provider: str
+    model: str
+
+
+class ToolInfo(BaseModel):
+    name: str
+    description: str
+
+
+class AgentConfigDefaults(BaseModel):
+    """What the create form needs to render sane defaults: the provider/model a
+    new agent runs with when `llm_config` is left empty, the providers the
+    install can actually use, and the registered tools."""
+
+    provider: str
+    model: str
+    enabled_providers: list[ProviderOption]
+    tools: list[ToolInfo]
