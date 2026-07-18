@@ -71,9 +71,10 @@ async def install_agent_template(template_id: str, session: SessionDep) -> Agent
         instructions=template.instructions,
         tools=_registered_tools(template),
         memory_config={},
-        # Empty llm_config inherits the install's default provider. The
-        # template's model_tier is advisory metadata for the catalog UI.
-        llm_config={},
+        # A template may specify a preferred model; an empty llm_config still
+        # inherits the install's default provider. Defensive copy so later edits
+        # to the installed agent never leak back into the template registry.
+        llm_config=dict(template.llm_config) if template.llm_config else {},
         template_id=template_id,
     )
     session.add(agent)
@@ -106,6 +107,10 @@ async def try_agent_template(
         goals=template.goals,
         instructions=template.instructions,
         tools=_registered_tools(template),
+        # Carry the template's preferred model into the ephemeral spec.
+        # AgentRuntime resolves the provider from spec.llm_config
+        # (get_provider(spec.llm_config)), so no agents row is needed.
+        llm_config=dict(template.llm_config),
         ephemeral=True,
     )
     run = await launch_agent_run(
