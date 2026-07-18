@@ -185,17 +185,35 @@ function BuilderInner({
   const onConnect = React.useCallback(
     (params: Connection) => {
       if (!params.source || !params.target || params.source === params.target) return;
+      const source = params.source;
+      const target = params.target;
       setEdges((eds) => {
-        if (eds.some((e) => e.source === params.source && e.target === params.target)) {
+        if (eds.some((e) => e.source === source && e.target === target)) {
           return eds;
         }
         const newEdge: ConditionEdge = {
-          id: `e_${Date.now()}_${params.source}_${params.target}`,
-          source: params.source!,
-          target: params.target!,
+          id: `e_${Date.now()}_${source}_${target}`,
+          source,
+          target,
           data: { condition: null },
         };
         return addEdge(newEdge, eds) as ConditionEdge[];
+      });
+      // A drawn connection implies data flow: seed the target's Input Template
+      // with the source's output (`{{ scratchpad.<sourceStepId> }}`) so B
+      // actually consumes A instead of re-answering the original question. Only
+      // when B still holds the default `{{ inputs.text }}` (or is empty) — a
+      // custom template the user has written is never clobbered. Uses the
+      // source's saved Step ID (nodeKey), which is what the backend scratchpad
+      // is keyed by and what edges resolve through.
+      setNodeForms((forms) => {
+        const targetForm = forms[target];
+        const sourceForm = forms[source];
+        if (!targetForm || !sourceForm) return forms;
+        if (!isDefaultInput(targetForm.input)) return forms;
+        const ref = `{{ scratchpad.${sourceForm.nodeKey} }}`;
+        if (targetForm.input === ref) return forms;
+        return { ...forms, [target]: { ...targetForm, input: ref } };
       });
     },
     [],
@@ -683,6 +701,13 @@ function BuilderHelp(): React.ReactElement {
 }
 
 // ----- Helpers -----
+
+// The Input Template a fresh step is created with. A template still equal to
+// this (or empty) is "untouched", so auto-seeding it on connect is safe.
+const DEFAULT_INPUT_RE = /^\s*\{\{\s*inputs\.text\s*\}\}\s*$/;
+function isDefaultInput(input: string): boolean {
+  return input.trim() === "" || DEFAULT_INPUT_RE.test(input);
+}
 
 function nextNodeId(nodes: AgentNode[]): string {
   let i = 1;

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { AlertTriangle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -46,7 +47,7 @@ const STATUS_DOT: Record<NodeRunStatus, string> = {
   pending: "bg-muted",
   running: "bg-accent animate-pulse",
   completed: "bg-accent",
-  failed: "bg-destructive",
+  failed: "bg-state-failed",
   skipped: "bg-muted opacity-50",
 };
 
@@ -55,7 +56,7 @@ const STATUS_PILL: Record<NodeRunStatus, string> = {
   pending: "bg-muted/10 text-muted",
   running: "bg-accent/10 text-accent",
   completed: "bg-accent/10 text-accent",
-  failed: "bg-destructive/10 text-destructive",
+  failed: "bg-state-failed/10 text-state-failed",
   skipped: "bg-muted/10 text-muted",
 };
 
@@ -64,7 +65,7 @@ const STATUS_BORDER: Record<NodeRunStatus, string> = {
   pending: "border-faint",
   running: "border-accent",
   completed: "border-accent",
-  failed: "border-destructive",
+  failed: "border-state-failed",
   skipped: "border-faint",
 };
 
@@ -99,7 +100,11 @@ export function AgentNode({
               STATUS_PILL[d.status],
             )}
           >
-            <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[d.status])} />
+            {d.status === "failed" ? (
+              <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden />
+            ) : (
+              <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[d.status])} />
+            )}
             {STATUS_LABEL[d.status]}
           </span>
         ) : null}

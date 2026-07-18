@@ -1,12 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
 
 import { MarkdownContent } from "@/components/agents/markdown-content";
 import { describeEvent, eventTypeColor } from "@/components/runs/event-format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { detectProviderError } from "@/components/workflows/provider-error";
 import type { WorkflowRunState } from "@/components/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -205,15 +206,7 @@ function ResultView({
         </div>
       ))}
       {failedEntries.map(([nodeId, err]) => (
-        <div
-          key={nodeId}
-          className="border border-destructive/30 bg-destructive/10 rounded-md p-3"
-        >
-          <span className="text-xs font-medium text-destructive">
-            {nodeLabels[nodeId] ?? nodeId} failed
-          </span>
-          <div className="text-xs text-destructive mt-1">{err}</div>
-        </div>
+        <NodeError key={nodeId} label={nodeLabels[nodeId] ?? nodeId} err={err} />
       ))}
       {skippedEntries.map(([nodeId, reason]) => (
         <div key={nodeId} className="border border-faint rounded-md p-3 opacity-70">
@@ -227,18 +220,72 @@ function ResultView({
   );
 }
 
+/**
+ * Renders a failed node. Common provider/model errors get a friendly title +
+ * explanation with the raw text tucked into a collapsible "Technical details"
+ * section; anything unrecognized falls back to showing the raw error text so
+ * nothing is ever hidden.
+ */
+function NodeError({
+  label,
+  err,
+}: {
+  label: string;
+  err: string;
+}): React.ReactElement {
+  const provider = detectProviderError(err);
+
+  if (!provider) {
+    return (
+      <div className="border border-state-failed/30 bg-state-failed/10 rounded-md p-3">
+        <div className="flex items-center gap-2">
+          <AlertTriangle className="h-4 w-4 text-state-failed shrink-0" aria-hidden />
+          <span className="text-xs font-medium text-state-failed">
+            {label} failed
+          </span>
+        </div>
+        <div className="text-xs text-state-failed/90 mt-1 whitespace-pre-wrap break-words">
+          {err}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="border border-state-failed/30 bg-state-failed/10 rounded-md p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <AlertTriangle className="h-4 w-4 text-state-failed shrink-0" aria-hidden />
+        <span className="text-sm font-medium text-state-failed">
+          {provider.title}
+        </span>
+      </div>
+      <p className="text-xs text-muted leading-relaxed">{provider.explanation}</p>
+      <div className="text-[11px] text-muted">Step: {label}</div>
+      <details className="text-xs">
+        <summary className="cursor-pointer text-muted hover:text-foreground">
+          Technical details
+        </summary>
+        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-faint bg-canvas p-2 font-mono text-[11px] text-muted">
+          {provider.raw}
+        </pre>
+      </details>
+    </div>
+  );
+}
+
 function StatusBadge({
   status,
 }: {
   status: WorkflowRunState["runStatus"];
 }): React.ReactElement | null {
   if (status === "idle") return null;
+  const label = status === "completed_with_errors" ? "completed with errors" : status;
   return (
     <Badge
       variant={
         status === "completed"
           ? "accent"
-          : status === "failed"
+          : status === "failed" || status === "completed_with_errors"
             ? "destructive"
             : "default"
       }
@@ -249,7 +296,7 @@ function StatusBadge({
           {status}
         </span>
       ) : (
-        status
+        label
       )}
     </Badge>
   );
