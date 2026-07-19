@@ -33,7 +33,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["web_search", "http_fetch"],
         "min_tier": "free",
         "model_tier": "basic",
-        "llm_config": {"model": "kimi-k2.6"},
+        "llm_config": {"model": "gemini-3.5-flash"},
     },
     {
         "id": "page-summarizer",
@@ -105,7 +105,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["sql_query", "python_exec"],
         "min_tier": "starter",
         "model_tier": "standard",
-        "llm_config": {"model": "kimi-k2.7-code"},
+        "llm_config": {"model": "qwen3-next-80b"},
     },
     {
         "id": "seo-brief",
@@ -178,7 +178,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["file_read", "python_exec", "file_write"],
         "min_tier": "pro",
         "model_tier": "premium",
-        "llm_config": {"model": "kimi-k2.7-code"},
+        "llm_config": {"model": "qwen3-next-80b"},
     },
 ]
 
