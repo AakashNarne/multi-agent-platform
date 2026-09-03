@@ -1,0 +1,49 @@
+/*
+ * elevation.css — elevation singleton (THEME.md §Themes).
+ *
+ * Shadows and modal scrims. Split out from the palette because these are the
+ * tokens that decide whether stacked surfaces read as one continuous material
+ * or as unrelated panels stapled together — the web equivalent of Ryoku's
+ * "single continuous surface" rule.
+ *
+ * Two levers make that work:
+ *   --shadow-tint   one hue for every shadow in the theme, so a warm theme
+ *                   never casts a cool shadow. Previously hardcoded twice per
+ *                   mode inside the shadow definitions.
+ *   --overlay       one scrim COLOUR for every modal surface. Components keep
+ *                   their own alpha (dialog 0.70, sheet 0.80) so this change
+ *                   is purely a re-hue, with no shift in scrim weight.
+ */
+
+:root,
+:root[data-theme="phthalo-green"] {
+  /* Warm pigment-black. Shadows under a bone theme lean green-black rather
+     than the blue-black the dark theme uses. */
+  --shadow-tint: 152 24% 10%;
+  --overlay: 150 30% 8%; /* #0e1a14 — the theme's own ink, not pure black */
+
+  --shadow-sm: 0 1px 2px 0 hsl(var(--shadow-tint) / 0.05),
+    0 4px 16px -4px hsl(var(--shadow-tint) / 0.12);
+  --shadow-md: 0 2px 8px 0 hsl(var(--shadow-tint) / 0.08),
+    0 16px 40px -12px hsl(var(--shadow-tint) / 0.2);
+  --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.35),
+    0 12px 32px -10px hsl(var(--accent) / 0.18);
+}
+
+/*
+ * Dark: the tint is the same 220 40% 2% that was inlined at fdc3074, and the
+ * alphas are unchanged, so every resolved shadow value is byte-identical to
+ * the previous .dark block. --overlay is pure black, which is what
+ * dialog/sheet used before tokenisation.
+ */
+:root[data-theme="dark"] {
+  --shadow-tint: 220 40% 2%;
+  --overlay: 0 0% 0%;
+
+  --shadow-sm: 0 1px 2px 0 hsl(var(--shadow-tint) / 0.4),
+    0 4px 16px -4px hsl(var(--shadow-tint) / 0.5);
+  --shadow-md: 0 2px 8px 0 hsl(var(--shadow-tint) / 0.45),
+    0 16px 40px -12px hsl(var(--shadow-tint) / 0.6);
+  --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.4),
+    0 14px 40px -12px hsl(var(--accent) / 0.22);
+}

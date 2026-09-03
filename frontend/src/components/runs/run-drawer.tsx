@@ -19,6 +19,12 @@ import {
 } from "@/lib/api/hooks";
 import type { RunRead } from "@/lib/api/types";
 
+const TERMINAL_EVENT_TYPES = new Set([
+  "run.completed",
+  "run.failed",
+  "run.cancelled",
+]);
+
 interface RunDrawerProps {
   run: RunRead | null;
   onClose: () => void;
@@ -33,6 +39,23 @@ export function RunDrawer({ run, onClose }: RunDrawerProps): React.ReactElement 
   const stream = useRunEventStream(run !== null && !isTerminal ? run.id : null);
   const messages = useRunMessages(run?.id ?? null);
   const cost = useRunCostSummary(run?.id ?? null);
+
+  // Messages and cost are fetched once when the drawer opens. If the run was
+  // still live at that point, its final messages and token totals only land
+  // after the stream reports a terminal event — refetch them once there.
+  const { refetch: refetchMessages } = messages;
+  const { refetch: refetchCost } = cost;
+  const settledRef = React.useRef(false);
+  React.useEffect(() => {
+    settledRef.current = false;
+  }, [run?.id]);
+  React.useEffect(() => {
+    if (settledRef.current) return;
+    if (!stream.events.some((e) => TERMINAL_EVENT_TYPES.has(e.type))) return;
+    settledRef.current = true;
+    void refetchMessages();
+    void refetchCost();
+  }, [stream.events, refetchMessages, refetchCost]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
@@ -126,9 +149,9 @@ export function RunDrawer({ run, onClose }: RunDrawerProps): React.ReactElement 
                         (m.role === "assistant"
                           ? "text-accent"
                           : m.role === "user"
-                            ? "text-blue-300"
+                            ? "text-state-running"
                             : m.role === "tool"
-                              ? "text-purple-300"
+                              ? "text-state-thinking"
                               : "text-muted")
                       }
                     >

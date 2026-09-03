@@ -56,13 +56,28 @@ function tripletFor(l: number, chroma: number, hue: number | undefined): string 
   return `${h} ${s}% ${lightness}%`;
 }
 
+/** Luminance above which a colour needs dark text rather than white. */
+const FG_FLIP_LUMINANCE = 0.35;
+
 /** White or near-black, whichever contrasts better with the given accent step. */
 function fgFor(l: number, chroma: number, hue: number | undefined): string {
   const clamped = clampChroma(
     { mode: "oklch" as const, l, c: chroma, h: hue },
     "oklch",
   );
-  return wcagLuminance(clamped) > 0.35 ? "228 16% 9%" : "0 0% 100%";
+  return wcagLuminance(clamped) > FG_FLIP_LUMINANCE ? "228 16% 9%" : "0 0% 100%";
+}
+
+/**
+ * On-colour for an arbitrary hex, as a ready-to-use CSS colour. Same rule and
+ * same threshold the generator uses for --accent-*-fg, so a swatch's check mark
+ * and a button's label on the same colour never disagree. Falls back to white
+ * for an unparseable hex.
+ */
+export function contrastTextFor(hex: string): string {
+  const parsed = parse(hex);
+  if (parsed === undefined) return "#ffffff";
+  return wcagLuminance(parsed) > FG_FLIP_LUMINANCE ? "hsl(228 16% 9%)" : "#ffffff";
 }
 
 /** Returns null when the hex can't be parsed. */
@@ -84,10 +99,11 @@ export function generateAccentScales(baseHex: string): AccentScales | null {
     );
     dark[step] = tripletFor(DARK_L[i] ?? 0.5, baseChroma * (DARK_C[i] ?? 1), hue);
   });
-  // Contrast text against the active step per mode (light uses 600, dark 500 —
-  // keep in sync with the --accent definitions in globals.css).
-  light.fg = fgFor(LIGHT_L[6] ?? 0.55, baseChroma, hue);
-  dark.fg = fgFor(DARK_L[5] ?? 0.6, baseChroma, hue);
+  // Contrast text against whichever step each theme points --accent at:
+  // phthalo-green uses 700, dark uses 600. Keep in sync with the --accent
+  // definitions in styles/theme/palette.css.
+  light.fg = fgFor(LIGHT_L[7] ?? 0.49, baseChroma, hue);
+  dark.fg = fgFor(DARK_L[6] ?? 0.55, baseChroma, hue);
   return { light, dark };
 }
 
@@ -100,7 +116,7 @@ export function applyAccentScales(scales: AccentScales): void {
   }
 }
 
-/** Remove runtime overrides so the stylesheet defaults (amber) apply again. */
+/** Remove runtime overrides so the stylesheet defaults (phthalo) apply again. */
 export function clearAccentScales(): void {
   const root = document.documentElement;
   for (const step of [...ACCENT_STEPS, "fg" as const]) {

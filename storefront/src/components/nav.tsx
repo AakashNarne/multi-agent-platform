@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { CartLink } from "@/components/cart-link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { getAdminSession } from "@/lib/admin";
 
 const LINKS = [
@@ -38,6 +39,7 @@ export async function Nav(): Promise<React.ReactElement> {
               Admin
             </Link>
           )}
+          <ThemeToggle />
           <CartLink />
           <Link
             href="/sign-in"

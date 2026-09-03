@@ -1,7 +1,9 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: ["class"],
+  // Dark is selected by an explicit [data-theme="dark"] stamp, never by the OS.
+  // Keeps the existing `dark:` variants working unchanged (THEME.md §Themes).
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     container: {
@@ -23,7 +25,11 @@ const config: Config = {
         secondary: "hsl(var(--text-secondary) / <alpha-value>)",
         accent: {
           DEFAULT: "hsl(var(--accent) / <alpha-value>)",
-          foreground: "hsl(var(--accent-contrast) / <alpha-value>)",
+          // --accent-fg, not --accent-contrast: it resolves to the on-colour
+          // the accent generator computed for the user's own accent, falling
+          // back to --accent-contrast when no custom accent is set. A pale
+          // picked accent therefore gets dark ink instead of unreadable white.
+          foreground: "hsl(var(--accent-fg) / <alpha-value>)",
         },
         "accent-text": "hsl(var(--text-accent) / <alpha-value>)",
         foreground: "hsl(var(--text-primary) / <alpha-value>)",
@@ -78,12 +84,18 @@ const config: Config = {
         apple: "var(--ease-apple-web)",
         out: "var(--ease-out)",
         jarvis: "var(--ease-jarvis)",
+        morph: "var(--ease-morph)",
       },
       transitionDuration: {
         short: "var(--duration-short)",
         medium: "var(--duration-medium)",
         long: "var(--duration-long)",
         state: "var(--duration-state)",
+        // Motion tiers (styles/theme/motion.css). Preferred vocabulary for new
+        // work: pick a tier, never a literal duration.
+        fast: "var(--motion-fast)",
+        "motion-standard": "var(--motion-standard)",
+        morph: "var(--motion-morph)",
       },
       keyframes: {
         "fade-up": {
@@ -107,8 +119,12 @@ const config: Config = {
         },
       },
       animation: {
-        "fade-up": "fade-up 0.5s cubic-bezier(0.16,1,0.3,1) both",
-        "ping-soft": "ping-soft 2s cubic-bezier(0,0,0.2,1) infinite",
+        // Durations and curves are read from the motion singleton, never
+        // restated here. The two drift animations are ambient background
+        // motion an order of magnitude slower than any UI tier, so they keep
+        // their own duration and the plain ease-in-out keyword.
+        "fade-up": "fade-up var(--motion-morph) var(--ease-morph) both",
+        "ping-soft": "ping-soft 2s var(--ease-out) infinite",
         "drift-a": "drift-a 22s ease-in-out infinite",
         "drift-b": "drift-b 28s ease-in-out infinite",
       },

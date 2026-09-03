@@ -66,7 +66,7 @@ export default async function AdminListingsPage({
       </div>
 
       {error && (
-        <div className="rounded border border-red-500/30 bg-red-500/5 p-4 text-sm">
+        <div className="rounded border border-destructive/30 bg-destructive/5 p-4 text-sm">
           Couldn&apos;t load listings: {error}
         </div>
       )}

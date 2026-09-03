@@ -60,4 +60,9 @@ async def test_draft_agent_llm_config_is_empty(
         json={"description": "Fetch a webpage and write a short summary to a file."},
     )
     assert resp.status_code == 200
-    assert resp.json()["llm_config"] == {}
+    llm_config = resp.json()["llm_config"]
+    assert "provider" not in llm_config
+    assert "model" not in llm_config
+    # A suggested temperature is fine — it tunes the platform default rather
+    # than redirecting the agent at a provider this install may not have.
+    assert set(llm_config) <= {"temperature"}

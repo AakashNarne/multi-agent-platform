@@ -31,8 +31,9 @@ async def list_listings(
     limit: int = Query(default=50, ge=1, le=200),
 ) -> list[ListingRead]:
     """Public catalog. Defaults to status=approved so the marketplace can hit
-    this endpoint unauthenticated and only see live listings. Pass
-    ?status=any (or any other value) to bypass — Phase 12 will add a real
+    this endpoint unauthenticated and only see live listings. Pass an explicit
+    ?status= from the allowed set to filter differently, or ?status= (empty) to
+    list every status — any other value is a 422. Phase 12 will add a real
     creator-only view that returns the seller's drafts."""
 
     stmt = select(Listing).order_by(Listing.created_at.desc()).limit(limit)

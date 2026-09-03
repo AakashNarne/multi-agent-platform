@@ -287,17 +287,21 @@ function BuilderInner({
     [],
   );
 
-  // Cmd/Ctrl+S saves.
+  // Cmd/Ctrl+S saves. `save` is a fresh closure every render, so it goes
+  // through a ref — otherwise the listener would be torn down and re-added on
+  // every keystroke, drag frame, and run event.
+  const saveRef = React.useRef(save);
+  saveRef.current = save;
   React.useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && e.key === "s") {
         e.preventDefault();
-        void save();
+        void saveRef.current();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  });
+  }, []);
 
   const run = async (): Promise<void> => {
     setSaveError(null);
@@ -518,12 +522,16 @@ function BuilderInner({
             defaultEdgeOptions={{
               type: "smoothstep",
               markerEnd: { type: MarkerType.ArrowClosed },
-              style: { stroke: "hsl(var(--muted))", strokeWidth: 1.5 },
+              style: { stroke: "hsl(var(--text-muted))", strokeWidth: 1.5 },
             }}
             connectionLineStyle={{ stroke: "hsl(var(--accent))", strokeWidth: 2 }}
             proOptions={{ hideAttribution: true }}
-            colorMode="dark"
           >
+            {/*
+              No colorMode prop: the canvas follows the document theme through
+              the --xy-* overrides in globals.css. Setting it would re-enable
+              the vendor's hardcoded palette, which outranks those overrides.
+            */}
             <Background gap={16} />
             <Controls />
             <MiniMap
@@ -597,7 +605,7 @@ function BuilderInner({
                           ...e,
                           label: cond ?? undefined,
                           style: {
-                            stroke: cond ? "hsl(var(--accent))" : "hsl(var(--muted))",
+                            stroke: cond ? "hsl(var(--accent))" : "hsl(var(--text-muted))",
                             strokeWidth: 1.5,
                           },
                           data: { condition: cond },

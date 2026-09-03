@@ -59,7 +59,7 @@ export function RefundButton({
       >
         Refund
       </Button>
-      {err && <p className="text-xs text-red-500">{err}</p>}
+      {err && <p className="text-xs text-destructive">{err}</p>}
     </div>
   );
 }

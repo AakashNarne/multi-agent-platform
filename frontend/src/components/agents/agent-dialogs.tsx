@@ -265,6 +265,7 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
   const memories = useAgentMemories(agentId);
   const deleteOne = useDeleteAgentMemory();
   const clearAll = useClearAgentMemories();
+  const [error, setError] = React.useState<string | null>(null);
 
   return (
     <details className="rounded-md border p-3">
@@ -272,6 +273,9 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
         Memory{memories.data ? ` (${memories.data.length})` : ""}
       </summary>
       <div className="mt-3 space-y-2">
+        {error !== null ? (
+          <p className="text-xs text-destructive">{error}</p>
+        ) : null}
         {memories.isPending ? (
           <div className="text-xs text-muted">loading…</div>
         ) : memories.data === undefined || memories.data.length === 0 ? (
@@ -284,7 +288,12 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => clearAll.mutate(agentId)}
+                onClick={() => {
+                  setError(null);
+                  clearAll.mutate(agentId, {
+                    onError: (err) => setError(err.message),
+                  });
+                }}
                 disabled={clearAll.isPending}
               >
                 {clearAll.isPending ? "Clearing..." : "Clear all"}
@@ -306,7 +315,13 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
                   </div>
                   <button
                     type="button"
-                    onClick={() => deleteOne.mutate({ agentId, memoryId: m.id })}
+                    onClick={() => {
+                      setError(null);
+                      deleteOne.mutate(
+                        { agentId, memoryId: m.id },
+                        { onError: (err) => setError(err.message) },
+                      );
+                    }}
                     aria-label="Delete memory"
                     title="Delete"
                     className="shrink-0 rounded p-1 text-muted hover:bg-elevated hover:text-destructive"

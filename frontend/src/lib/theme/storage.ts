@@ -7,8 +7,8 @@
 export const THEME_STORAGE_KEY = "map:theme";
 export const ACCENT_STORAGE_KEY = "map:accent";
 export const ACCENT_SCALE_STORAGE_KEY = "map:accent-scale";
-/** The stylesheet's amber accent (globals.css --accent, light mode). */
-export const DEFAULT_ACCENT_HEX = "#ed9907";
+/** Phthalo Green — the product accent (styles/theme/palette.css, --accent). */
+export const DEFAULT_ACCENT_HEX = "#123524";
 
 export function storageGet(key: string): string | null {
   try {

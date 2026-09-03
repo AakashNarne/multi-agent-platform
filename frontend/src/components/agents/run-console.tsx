@@ -384,7 +384,21 @@ export function RunConsole({
                 <Button
                   size="icon"
                   variant="outline"
-                  onClick={() => cancelRun.mutate(activeRunId)}
+                  onClick={() =>
+                    cancelRun.mutate(activeRunId, {
+                      // A cancel can legitimately fail (409 run_not_cancellable
+                      // for a run owned by a previous backend process). Say so
+                      // on the pending turn instead of silently doing nothing.
+                      onError: (err) =>
+                        setTurns((prev) =>
+                          prev.map((t) =>
+                            t.status === "pending"
+                              ? { ...t, status: "error", content: err.message, activity: null }
+                              : t,
+                          ),
+                        ),
+                    })
+                  }
                   disabled={cancelRun.isPending}
                   aria-label="Stop generating"
                   title="Stop"

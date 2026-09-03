@@ -64,10 +64,10 @@ export function defToFlow(
     type: "smoothstep",
     markerEnd: { type: MarkerType.ArrowClosed },
     label: e.condition ?? undefined,
-    labelStyle: { fill: "hsl(var(--muted))", fontSize: 10 },
-    labelBgStyle: { fill: "hsl(var(--panel))" },
+    labelStyle: { fill: "hsl(var(--text-muted))", fontSize: 10 },
+    labelBgStyle: { fill: "hsl(var(--bg-wash))" },
     style: {
-      stroke: e.condition ? "hsl(var(--accent))" : "hsl(var(--muted))",
+      stroke: e.condition ? "hsl(var(--accent))" : "hsl(var(--text-muted))",
       strokeWidth: 1.5,
     },
     data: { condition: e.condition ?? null },

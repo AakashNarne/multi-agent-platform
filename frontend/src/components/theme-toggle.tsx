@@ -6,9 +6,13 @@ import { useTheme } from "next-themes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
+import { DEFAULT_THEME, THEME_LABELS } from "@/lib/theme/themes";
 
 export function ThemeToggle(): React.ReactElement {
-  const { resolvedTheme, setTheme } = useTheme();
+  // `theme`, not `resolvedTheme`: with enableSystem off the two are equivalent,
+  // and the preferences drawer reads `theme`, so both controls stay in sync off
+  // one value.
+  const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
   const reduce = useReducedMotion();
 
@@ -16,15 +20,16 @@ export function ThemeToggle(): React.ReactElement {
     setMounted(true);
   }, []);
 
-  const isDark = mounted && resolvedTheme === "dark";
+  const isDark = mounted && theme === "dark";
+  const next = isDark ? DEFAULT_THEME : "dark";
 
   return (
     <Button
       variant="outline"
       size="icon"
-      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-label={`Switch to ${THEME_LABELS[next]} theme`}
       className="size-9 overflow-hidden"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      onClick={() => setTheme(next)}
     >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span

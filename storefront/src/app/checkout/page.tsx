@@ -238,9 +238,18 @@ function PaymentStep({
 }): React.ReactElement {
   const [idx, setIdx] = React.useState(0);
   const stripePromise = React.useMemo(() => getStripe(), []);
+  const done = idx >= intents.length;
 
-  if (idx >= intents.length) {
-    onAllPaid();
+  // onAllPaid clears the cart store and navigates. Calling it from the render
+  // body updates another component mid-render, and StrictMode's double render
+  // fired both the clear and the navigation twice.
+  const onAllPaidRef = React.useRef(onAllPaid);
+  onAllPaidRef.current = onAllPaid;
+  React.useEffect(() => {
+    if (done) onAllPaidRef.current();
+  }, [done]);
+
+  if (done) {
     return <p className="text-sm">Finalising…</p>;
   }
 

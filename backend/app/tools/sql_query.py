@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any, ClassVar
@@ -21,6 +22,14 @@ _WRITE_KEYWORDS: frozenset[str] = frozenset({
     "ALTER", "GRANT", "REVOKE", "CREATE", "REPLACE",
     "ATTACH", "DETACH", "PRAGMA",
 })
+
+# Quoted string literals are stripped before the keyword scan, and the scan
+# matches whole words only. A plain substring scan rejected every query
+# touching `created_at` / `updated_at` / `deleted_at` — i.e. every column this
+# project's own TimestampMixin emits — and any row whose text happened to
+# contain "delete".
+_STRING_LITERAL_RE = re.compile(r"'(?:''|[^'])*'")
+_WRITE_KEYWORD_RE = re.compile(r"\b(" + "|".join(sorted(_WRITE_KEYWORDS)) + r")\b")
 
 
 class SqlQueryTool(ToolBase):
@@ -83,10 +92,10 @@ class SqlQueryTool(ToolBase):
 
 def _check_readonly(query: str) -> str | None:
     """Return an error string if *query* is not purely read-only, else None."""
-    upper = query.upper()
-    for kw in _WRITE_KEYWORDS:
-        if kw in upper:
-            return f"only SELECT / WITH...SELECT is allowed; found: {kw}"
+    scanned = _STRING_LITERAL_RE.sub("''", query.upper())
+    found = _WRITE_KEYWORD_RE.search(scanned)
+    if found:
+        return f"only SELECT / WITH...SELECT is allowed; found: {found.group(1)}"
 
     try:
         parsed = sqlglot.parse(query, read="sqlite")

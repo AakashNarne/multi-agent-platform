@@ -2,27 +2,39 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Theme tokens. The storefront keeps its own flat token set (one name per
+ * Tailwind alias) rather than importing the app's two-tier palette — the two
+ * apps share no code, and the storefront needs eight roles, not thirty. The
+ * values are lifted from frontend/src/styles/theme/palette.css so a buyer sees
+ * the same product identity before and after purchase (THEME.md §Themes).
+ *
+ * Selection is by [data-theme], stamped pre-paint from the map_theme cookie in
+ * layout.tsx. The bare :root carries Phthalo Green as the default and the
+ * no-JS fallback.
+ */
 @layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 4%;
-    --muted: 0 0% 40%;
-    --border: 0 0% 90%;
-    --accent: 48 100% 52%;
-    --accent-foreground: 0 0% 4%;
-    --destructive: 0 84% 52%;
-    --ring: 0 0% 4%;
+  :root,
+  :root[data-theme="phthalo-green"] {
+    --background: 40 30% 96%; /* #f8f6f2 bone */
+    --foreground: 150 30% 8%; /* #0e1a14 — 16.54:1 on background */
+    --muted: 150 4% 41%; /* #646c68 — 5.01:1 */
+    --border: 42 16% 84%; /* #dcd8cf hairline */
+    --accent: 147 20% 34%; /* #466a56 phthalo step 700 — 5.63:1 */
+    --accent-foreground: 0 0% 100%; /* white on accent — 6.08:1 */
+    --destructive: 4 71% 45%; /* #c22b21 — 5.31:1 */
+    --ring: 147 20% 34%;
   }
 
-  .dark {
-    --background: 0 0% 4%;
-    --foreground: 0 0% 100%;
-    --muted: 220 9% 65%;
-    --border: 0 0% 14%;
-    --accent: 48 100% 52%;
-    --accent-foreground: 0 0% 4%;
-    --destructive: 0 70% 60%;
-    --ring: 0 0% 90%;
+  :root[data-theme="dark"] {
+    --background: 216 16% 6%; /* #0d0f12 */
+    --foreground: 213 18% 88%; /* #dbe0e6 — 14.46:1 */
+    --muted: 212 8% 52%; /* #7c858f — 5.13:1 */
+    --border: 214 14% 19%; /* #2a3038 */
+    --accent: 211 100% 45%; /* #0071e3 — constant across modes */
+    --accent-foreground: 0 0% 100%;
+    --destructive: 3 100% 61%; /* #ff453a */
+    --ring: 209 100% 58%; /* #2997ff — brighter on dark */
   }
 
   * {

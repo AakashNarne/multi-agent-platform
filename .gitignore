@@ -67,3 +67,7 @@ frontend/src-tauri/gen/
 # Runtime artifacts
 backend/*.log
 backend/infra/workspace/*
+
+# graphify knowledge-graph output (regenerate with graphify_drift.py)
+graphify-out/
+.graphify-drift/

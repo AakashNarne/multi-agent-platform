@@ -148,7 +148,7 @@ function Kpi({
 }
 
 const AXIS_STYLE = {
-  stroke: "hsl(var(--muted))",
+  stroke: "hsl(var(--text-muted))",
   fontSize: 10,
   tickLine: false,
 };
@@ -192,26 +192,26 @@ function RunsOverTimeChart({ stats }: { stats: RunStats }): React.ReactElement {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
-        <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--faint))" />
+        <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border-default))" />
         <XAxis dataKey="bucketLabel" {...AXIS_STYLE} />
         <YAxis allowDecimals={false} {...AXIS_STYLE} />
         <Tooltip
           contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--muted))" }}
+          labelStyle={{ color: "hsl(var(--text-muted))" }}
         />
         <Legend wrapperStyle={{ fontSize: 10 }} />
         <Bar dataKey="completed" stackId="s" fill="hsl(var(--accent))" name="completed" />
-        <Bar dataKey="failed" stackId="s" fill="hsl(var(--destructive))" name="failed" />
+        <Bar dataKey="failed" stackId="s" fill="hsl(var(--status-destructive))" name="failed" />
         <Bar
           dataKey="running"
           stackId="s"
-          fill="hsl(var(--muted))"
+          fill="hsl(var(--text-muted))"
           name="running"
         />
         <Bar
           dataKey="pending"
           stackId="s"
-          fill="hsl(var(--faint))"
+          fill="hsl(var(--border-default))"
           name="pending"
         />
       </BarChart>
@@ -222,10 +222,10 @@ function RunsOverTimeChart({ stats }: { stats: RunStats }): React.ReactElement {
 function StatusPie({ stats }: { stats: RunStats }): React.ReactElement {
   const entries: Array<{ name: string; value: number; color: string }> = [
     { name: "completed", value: stats.status.completed, color: "hsl(var(--accent))" },
-    { name: "failed", value: stats.status.failed, color: "hsl(var(--destructive))" },
-    { name: "running", value: stats.status.running, color: "hsl(var(--muted))" },
-    { name: "pending", value: stats.status.pending, color: "hsl(var(--faint))" },
-    { name: "cancelled", value: stats.status.cancelled, color: "hsl(var(--muted))" },
+    { name: "failed", value: stats.status.failed, color: "hsl(var(--status-destructive))" },
+    { name: "running", value: stats.status.running, color: "hsl(var(--text-muted))" },
+    { name: "pending", value: stats.status.pending, color: "hsl(var(--border-default))" },
+    { name: "cancelled", value: stats.status.cancelled, color: "hsl(var(--text-muted))" },
   ].filter((e) => e.value > 0);
 
   if (entries.length === 0) {
@@ -241,7 +241,7 @@ function StatusPie({ stats }: { stats: RunStats }): React.ReactElement {
       <PieChart>
         <Tooltip
           contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--muted))" }}
+          labelStyle={{ color: "hsl(var(--text-muted))" }}
         />
         <Legend wrapperStyle={{ fontSize: 10 }} />
         <Pie
@@ -253,7 +253,7 @@ function StatusPie({ stats }: { stats: RunStats }): React.ReactElement {
           paddingAngle={2}
         >
           {entries.map((e) => (
-            <Cell key={e.name} fill={e.color} stroke="hsl(var(--panel))" />
+            <Cell key={e.name} fill={e.color} stroke="hsl(var(--bg-wash))" />
           ))}
         </Pie>
       </PieChart>
@@ -266,12 +266,12 @@ function LatencyChart({ stats }: { stats: RunStats }): React.ReactElement {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data}>
-        <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--faint))" />
+        <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border-default))" />
         <XAxis dataKey="bucketLabel" {...AXIS_STYLE} />
         <YAxis allowDecimals={false} {...AXIS_STYLE} />
         <Tooltip
           contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--muted))" }}
+          labelStyle={{ color: "hsl(var(--text-muted))" }}
           formatter={(value: number) => `${value}ms`}
         />
         <Legend wrapperStyle={{ fontSize: 10 }} />
@@ -285,14 +285,14 @@ function LatencyChart({ stats }: { stats: RunStats }): React.ReactElement {
         <Line
           type="monotone"
           dataKey="p95"
-          stroke="hsl(var(--destructive))"
+          stroke="hsl(var(--status-destructive))"
           strokeWidth={1.5}
           dot={false}
         />
         <Line
           type="monotone"
           dataKey="max"
-          stroke="hsl(var(--muted))"
+          stroke="hsl(var(--text-muted))"
           strokeWidth={1}
           strokeDasharray="3 3"
           dot={false}
@@ -307,19 +307,19 @@ function TokensChart({ stats }: { stats: RunStats }): React.ReactElement {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data}>
-        <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--faint))" />
+        <CartesianGrid strokeDasharray="2 4" stroke="hsl(var(--border-default))" />
         <XAxis dataKey="bucketLabel" {...AXIS_STYLE} />
         <YAxis {...AXIS_STYLE} />
         <Tooltip
           contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--muted))" }}
+          labelStyle={{ color: "hsl(var(--text-muted))" }}
           formatter={(value: number) => value.toLocaleString()}
         />
         <Legend wrapperStyle={{ fontSize: 10 }} />
         <Bar
           dataKey="tokensIn"
           stackId="t"
-          fill="hsl(var(--muted))"
+          fill="hsl(var(--text-muted))"
           name="tokens in"
         />
         <Bar
@@ -335,10 +335,10 @@ function TokensChart({ stats }: { stats: RunStats }): React.ReactElement {
 
 function tooltipStyle(): React.CSSProperties {
   return {
-    background: "hsl(var(--panel))",
-    border: "1px solid hsl(var(--faint))",
+    background: "hsl(var(--bg-wash))",
+    border: "1px solid hsl(var(--border-default))",
     fontSize: 11,
-    color: "hsl(var(--foreground))",
+    color: "hsl(var(--text-primary))",
   };
 }
 

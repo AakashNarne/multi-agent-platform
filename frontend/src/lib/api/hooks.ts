@@ -402,6 +402,14 @@ interface UseRunEventStreamResult {
  *
  * Pass runId=null to no-op (useful when the dialog isn't open yet).
  */
+const TERMINAL_EVENT_TYPES = new Set([
+  "run.completed",
+  "run.failed",
+  "run.cancelled",
+  "run.terminal",
+]);
+const MAX_RECONNECT_ATTEMPTS = 5;
+
 export function useRunEventStream(runId: string | null): UseRunEventStreamResult {
   const [events, setEvents] = React.useState<RunEvent[]>([]);
   const [connected, setConnected] = React.useState(false);
@@ -418,27 +426,92 @@ export function useRunEventStream(runId: string | null): UseRunEventStreamResult
     setConnected(false);
     setError(null);
 
-    const url = wsUrl(`/api/v1/runs/${runId}/events`);
-    const ws = new WebSocket(url);
+    let cancelled = false;
+    let sawTerminal = false;
+    let attempts = 0;
+    let socket: WebSocket | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    ws.onopen = () => setConnected(true);
-    ws.onmessage = (e: MessageEvent<string>) => {
+    // Consumers clear their busy/running state only when a terminal event
+    // arrives, so a socket that dies mid-run leaves them stuck forever. Last
+    // resort once retries are spent: ask the REST API what actually happened
+    // and synthesise the terminal event from it.
+    const reconcile = async (): Promise<void> => {
       try {
-        const parsed = JSON.parse(e.data) as RunEvent;
-        setEvents((prev) => [...prev, parsed]);
-        if (parsed.type === "run.completed" || parsed.type === "run.failed") {
-          // Server closes after these; let onclose run too.
+        const run = await getJson<RunRead>(`/api/v1/runs/${runId}`);
+        if (cancelled) return;
+        if (run.status === "pending" || run.status === "running") {
+          setError("lost connection to the run event stream");
+          return;
         }
+        setEvents((prev) => [
+          ...prev,
+          {
+            type: `run.${run.status}`,
+            run_id: runId,
+            payload: { status: run.status, error: run.error },
+          },
+        ]);
       } catch {
-        // Ignore malformed frames.
+        if (!cancelled) setError("lost connection to the run event stream");
       }
     };
-    ws.onerror = () => setError("websocket error");
-    ws.onclose = () => setConnected(false);
+
+    const connect = (): void => {
+      if (cancelled) return;
+      // The server replays a run.snapshot plus the full message history on
+      // every connect, so dropping the log first rebuilds state exactly
+      // rather than double-appending the replay.
+      if (attempts > 0) setEvents([]);
+
+      const ws = new WebSocket(wsUrl(`/api/v1/runs/${runId}/events`));
+      socket = ws;
+
+      ws.onopen = () => {
+        if (cancelled) return;
+        attempts = 0;
+        setConnected(true);
+        setError(null);
+      };
+      ws.onmessage = (e: MessageEvent<string>) => {
+        if (cancelled) return;
+        try {
+          const parsed = JSON.parse(e.data) as RunEvent;
+          if (TERMINAL_EVENT_TYPES.has(parsed.type)) sawTerminal = true;
+          setEvents((prev) => [...prev, parsed]);
+        } catch {
+          // Ignore malformed frames.
+        }
+      };
+      ws.onerror = () => {
+        if (!cancelled) setError("websocket error");
+      };
+      ws.onclose = () => {
+        if (cancelled) return;
+        setConnected(false);
+        // The server closes right after a terminal event — that's a normal end.
+        if (sawTerminal) return;
+        if (attempts >= MAX_RECONNECT_ATTEMPTS) {
+          void reconcile();
+          return;
+        }
+        const delay = Math.min(1000 * 2 ** attempts, 10_000);
+        attempts += 1;
+        retryTimer = setTimeout(connect, delay);
+      };
+    };
+
+    connect();
 
     return () => {
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close();
+      cancelled = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      if (
+        socket !== null &&
+        (socket.readyState === WebSocket.OPEN ||
+          socket.readyState === WebSocket.CONNECTING)
+      ) {
+        socket.close();
       }
     };
   }, [runId]);

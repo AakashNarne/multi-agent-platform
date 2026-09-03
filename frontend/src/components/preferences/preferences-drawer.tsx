@@ -18,13 +18,16 @@ import { CustomPicker } from "@/components/preferences/custom-picker";
 import { HexInput } from "@/components/preferences/hex-input";
 import { ModeSelector } from "@/components/preferences/mode-selector";
 import { SwatchGrid, type Swatch } from "@/components/preferences/swatch-grid";
+import { DEFAULT_THEME } from "@/lib/theme/themes";
+import { DEFAULT_ACCENT_HEX } from "@/lib/theme/storage";
 
 /**
- * Preset accents. Amber is the product default; the rest are Apple HIG
- * system colors (light values — the OKLCH generator derives both mode
- * scales from one base).
+ * Preset accents. Phthalo Green is the product default and leads the row; the
+ * rest are Apple HIG system colors (light values — the OKLCH generator derives
+ * both mode scales from one base).
  */
 const PRESETS: Swatch[] = [
+  { name: "Phthalo", hex: DEFAULT_ACCENT_HEX },
   { name: "Amber", hex: "#ed9907" },
   { name: "Blue", hex: "#0071e3" },
   { name: "Teal", hex: "#30b0c7" },
@@ -43,7 +46,7 @@ export function PreferencesDrawer(): React.ReactElement {
 
   const reset = (): void => {
     resetAccent();
-    setTheme("system");
+    setTheme(DEFAULT_THEME);
   };
 
   return (
@@ -65,7 +68,7 @@ export function PreferencesDrawer(): React.ReactElement {
 
         <section className="space-y-2.5">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
-            Appearance
+            Theme
           </h3>
           <ModeSelector />
         </section>

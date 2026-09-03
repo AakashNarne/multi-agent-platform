@@ -225,3 +225,108 @@ higher alpha. `--shadow-glow` = accent-tinted ring + ambient.
 - Applying `--text-metadata` + mono micro-labels to signature elements.
 - Two-tone / italic heading emphasis.
 - Any per-screen density or layout changes.
+
+---
+
+## Themes
+
+### The two-theme model
+
+The product ships two themes and no more:
+
+| `data-theme` | Role |
+|---|---|
+| `phthalo-green` | Default. Warm bone canvas (`#f8f6f2`) under a phthalo-green accent (`#123524` base). What a fresh install boots into. |
+| `dark` | Opt-in. The previous default, unchanged in appearance. |
+
+The old cool-slate **light** theme was retired. It existed as the passive
+counterpart to dark and communicated nothing about the product; Phthalo Green
+replaces it outright rather than sitting beside it, so there is exactly one
+light-ground theme to maintain and it is the one with a point of view.
+
+`enableSystem` is off. With two named themes there is nothing for a `system`
+value to resolve to, and the theme is a product decision the user may override
+rather than something the OS picks for them.
+
+### Selection mechanism
+
+Themes are selected by a `data-theme` attribute on `<html>`, written by
+`next-themes` (`attribute="data-theme"`). Tailwind's `dark:` variant is wired to
+the same stamp — `darkMode: ["selector", '[data-theme="dark"]']` — so existing
+`dark:` utilities keep working without change.
+
+Token blocks live in `frontend/src/styles/theme/`:
+
+- `palette.css` — the accent ladders, plus one block of semantic tokens per
+  theme. A bare `:root` carries the Phthalo values as the pre-hydration and
+  no-JS fallback.
+- `motion.css` — eases, durations, and the `--motion-*` tiers. Theme-independent,
+  declared once.
+- `elevation.css` — `--shadow-tint`, `--overlay`, and the shadow definitions.
+
+`globals.css` imports all three ahead of the `@tailwind` directives, then holds
+base element rules, the React Flow `--xy-*` bridge, utilities, and the
+reduced-motion block.
+
+The value the user picked is persisted twice: `localStorage["map:theme"]` (owned
+by `next-themes`) and a `map_theme` cookie (written by `theme-cookie-sync.tsx`),
+which lets the storefront and the app agree when both are served from the same
+host. In production they are not — the storefront is public while the app runs
+on the customer's machine — so each remembers its own choice there.
+
+### Migration
+
+An inline `<head>` script in `layout.tsx` normalises the stored value before
+`next-themes` reads it. It never writes `data-theme` itself; there is one place
+that stamps the attribute.
+
+| Stored value | Result |
+|---|---|
+| `light` | rewritten to `phthalo-green` |
+| `system` | rewritten to `phthalo-green` |
+| any other unknown value | rewritten to `phthalo-green` |
+| `dark` | left alone |
+| absent | adopts the `map_theme` cookie if it holds a valid theme, else the default |
+
+### Adding a third theme
+
+1. Add a `[data-theme="<name>"]` block to `palette.css` defining **every**
+   semantic token the existing blocks define. A partial block leaves the rest of
+   the document on whichever theme's values happen to be inherited.
+2. Add the name to `THEME_NAMES` and a label to `THEME_LABELS` in
+   `frontend/src/lib/theme/themes.ts`.
+3. Add a preview entry to `PREVIEWS` in
+   `frontend/src/components/preferences/mode-selector.tsx`.
+4. Run the contrast check below before shipping it.
+
+The binary top-nav toggle flips between the default and `dark` only; anything
+past two themes is chosen from the preferences drawer.
+
+### Contrast targets
+
+Every theme must clear these, measured with `culori`'s `wcagContrast`:
+
+- Body text on canvas, wash and elevated: **AAA, ≥7:1**.
+- Secondary, muted, metadata and accent text: **AA, ≥4.5:1**.
+- Focus ring against all four surfaces: **≥3:1**.
+- State and status colours used as non-text marks (dots, strokes): **≥3:1**;
+  ≥4.5:1 wherever the same token also carries text.
+
+### Rules
+
+- **No hex, `rgb()` or `hsl()` literals in components.** Colour comes from a
+  semantic token, always. The one sanctioned exception is a swatch that must
+  render a theme it is not currently inside — the preview dots in
+  `mode-selector.tsx` — and it carries a comment saying so.
+- **No stock Tailwind palette classes** (`text-blue-300`, `bg-red-500`, …). They
+  are fixed values that ignore the theme; use the semantic alias.
+- **No `hsl(var(--<tailwind-alias>))` in JS style objects.** `--muted`,
+  `--panel`, `--faint` and friends are Tailwind alias *names*, not custom
+  properties — they resolve to nothing at runtime. Inline styles must name the
+  real property: `--text-muted`, `--bg-wash`, `--border-default`.
+- **Scrims come from `--overlay`,** never `bg-black/N`. The token carries the
+  colour; the component keeps its own alpha.
+- **Primitives stay out of JSX.** `--gray-*` and `--accent-light/dark-*` are
+  inputs to the semantic layer only.
+- **Durations and easing come from the motion tiers,** not literals — pick
+  `--motion-fast`, `--motion-standard` or `--motion-morph`.

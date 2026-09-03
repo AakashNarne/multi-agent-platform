@@ -10,6 +10,7 @@ from app.tools.file_read import FileReadTool
 from app.tools.file_write import FileWriteTool
 from app.tools.http_fetch import HttpFetchTool
 from app.tools.python_exec import PythonExecTool
+from app.tools.sql_query import _check_readonly
 
 
 def test_registry_has_builtins() -> None:
@@ -87,3 +88,38 @@ async def test_python_exec_timeout() -> None:
     result = await exec_tool.call(code="import time; time.sleep(5)", timeout_seconds=1)
     assert not result.ok
     assert "timeout" in (result.error or "")
+
+
+# --- sql_query read-only guard --------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        # Every column TimestampMixin emits used to trip a substring scan for
+        # CREATE / UPDATE / DELETE.
+        "SELECT created_at FROM t",
+        "SELECT updated_at, deleted_at FROM t",
+        # ...as did a write keyword sitting inside quoted data.
+        "SELECT * FROM t WHERE note = 'please delete'",
+        "WITH x AS (SELECT 1) SELECT * FROM x",
+    ],
+)
+def test_check_readonly_allows_selects(query: str) -> None:
+    assert _check_readonly(query) is None
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "DELETE FROM t",
+        "DROP TABLE t",
+        "INSERT INTO t VALUES (1)",
+        "UPDATE t SET a = 1",
+        "PRAGMA table_info(t)",
+        "ATTACH DATABASE 'x' AS y",
+        "SELECT 1; DROP TABLE t",
+    ],
+)
+def test_check_readonly_rejects_writes(query: str) -> None:
+    assert _check_readonly(query) is not None

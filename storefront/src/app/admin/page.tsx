@@ -18,7 +18,7 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
 
   if (error || !stats) {
     return (
-      <div className="rounded border border-red-500/30 bg-red-500/5 p-4 text-sm">
+      <div className="rounded border border-destructive/30 bg-destructive/5 p-4 text-sm">
         Couldn&apos;t load admin stats: {error}
       </div>
     );

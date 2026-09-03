@@ -133,6 +133,7 @@ The storefront (`storefront/`) and in-product frontend (`frontend/`) are separat
 - `frontend/src/lib/api/generated/*` — generated from OpenAPI; regenerate, do not hand-edit.
 - `storefront/src/lib/api/generated/*` — generated from OpenAPI; regenerate, do not hand-edit.
 - `docker-compose.yml` service names, network names, and volume names — referenced by other configs and docs.
+- `infra/docker-compose.prod.yml` is the canonical, hardened production compose overlay (Phase 15: read-only FS, non-root UID, cap_drop, nginx front, resource limits). A superseded root-level draft was archived to `archive/docker-compose.prod.yml.old` — do not resurrect it or create a second prod overlay at repo root.
 - Default ports without updating `.env.example`, README, and any compose file that references them.
 - Stripe webhook signature verification logic — never disable signature checks even temporarily; tests use Stripe's test fixtures.
 - License-key validation logic — must remain centralised in `backend/app/licensing/`.
