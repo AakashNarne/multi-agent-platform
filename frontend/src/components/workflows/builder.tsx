@@ -20,14 +20,14 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Check, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Blanking } from "@/components/panel/blanking";
+import { PaneSection, PaneTitle } from "@/components/panel/pane";
+import { StatusReadout } from "@/components/panel/status-mark";
+import { ToolButton } from "@/components/panel/toolbar";
 import { Input } from "@/components/ui/input";
-import {
-  EdgeInspector,
-  NodeInspector,
-} from "@/components/workflows/inspector";
+import { EdgeInspector, NodeInspector } from "@/components/workflows/inspector";
 import {
   nodeTypes,
   type NodeRunStatus,
@@ -83,16 +83,21 @@ function BuilderInner({
   const [description, setDescription] = React.useState("");
   const [nodes, setNodes] = React.useState<AgentNode[]>([]);
   const [edges, setEdges] = React.useState<ConditionEdge[]>([]);
-  const [nodeForms, setNodeForms] = React.useState<Record<string, NodeFormState>>({});
+  const [nodeForms, setNodeForms] = React.useState<
+    Record<string, NodeFormState>
+  >({});
   const [selectedNode, setSelectedNode] = React.useState<string | null>(null);
   const [selectedEdge, setSelectedEdge] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [activeRunId, setActiveRunId] = React.useState<string | null>(null);
 
   // Composer state
-  const [composerMode, setComposerMode] = React.useState<ComposerMode>("simple");
+  const [composerMode, setComposerMode] =
+    React.useState<ComposerMode>("simple");
   const [question, setQuestion] = React.useState("");
-  const [runInputsJson, setRunInputsJson] = React.useState("{\n  \"text\": \"hello\"\n}");
+  const [runInputsJson, setRunInputsJson] = React.useState(
+    '{\n  "text": "hello"\n}',
+  );
   const [jsonError, setJsonError] = React.useState<string | null>(null);
   const [outputExpanded, setOutputExpanded] = React.useState(true);
 
@@ -100,11 +105,16 @@ function BuilderInner({
   // short-lived "saved" flash on the button.
   const [savedSnapshot, setSavedSnapshot] = React.useState<string | null>(null);
   const [justSaved, setJustSaved] = React.useState(false);
-  const savedTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savedTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   const isDirty = React.useMemo(() => {
     if (savedSnapshot === null) return false;
-    return serializeDraft(name, description, nodes, edges, nodeForms) !== savedSnapshot;
+    return (
+      serializeDraft(name, description, nodes, edges, nodeForms) !==
+      savedSnapshot
+    );
   }, [name, description, nodes, edges, nodeForms, savedSnapshot]);
   const isDirtyRef = React.useRef(false);
   React.useEffect(() => {
@@ -175,31 +185,30 @@ function BuilderInner({
     [workflowId],
   );
 
-  const onEdgesChange = React.useCallback(
-    (changes: EdgeChange[]) => {
-      setEdges((eds) => applyEdgeChanges(changes, eds) as ConditionEdge[]);
-    },
-    [],
-  );
+  const onEdgesChange = React.useCallback((changes: EdgeChange[]) => {
+    setEdges((eds) => applyEdgeChanges(changes, eds) as ConditionEdge[]);
+  }, []);
 
-  const onConnect = React.useCallback(
-    (params: Connection) => {
-      if (!params.source || !params.target || params.source === params.target) return;
-      setEdges((eds) => {
-        if (eds.some((e) => e.source === params.source && e.target === params.target)) {
-          return eds;
-        }
-        const newEdge: ConditionEdge = {
-          id: `e_${Date.now()}_${params.source}_${params.target}`,
-          source: params.source!,
-          target: params.target!,
-          data: { condition: null },
-        };
-        return addEdge(newEdge, eds) as ConditionEdge[];
-      });
-    },
-    [],
-  );
+  const onConnect = React.useCallback((params: Connection) => {
+    if (!params.source || !params.target || params.source === params.target)
+      return;
+    setEdges((eds) => {
+      if (
+        eds.some(
+          (e) => e.source === params.source && e.target === params.target,
+        )
+      ) {
+        return eds;
+      }
+      const newEdge: ConditionEdge = {
+        id: `e_${Date.now()}_${params.source}_${params.target}`,
+        source: params.source!,
+        target: params.target!,
+        data: { condition: null },
+      };
+      return addEdge(newEdge, eds) as ConditionEdge[];
+    });
+  }, []);
 
   // Live feedback during a connection drag: invalid targets don't light up.
   const edgesRef = React.useRef(edges);
@@ -209,7 +218,9 @@ function BuilderInner({
   const isValidConnection = React.useCallback(
     (c: Connection | Edge): boolean =>
       c.source !== c.target &&
-      !edgesRef.current.some((e) => e.source === c.source && e.target === c.target),
+      !edgesRef.current.some(
+        (e) => e.source === c.source && e.target === c.target,
+      ),
     [],
   );
 
@@ -219,7 +230,8 @@ function BuilderInner({
     const id = nextNodeId(nodes);
     const center = rf.screenToFlowPosition({ x: 320, y: 200 });
     const agentId = agents.data?.[0]?.id ?? null;
-    const agentName = agents.data?.[0]?.name ?? "(no agents yet, create one first)";
+    const agentName =
+      agents.data?.[0]?.name ?? "(no agents yet, create one first)";
     const newNode: AgentNode = {
       id,
       type: "agentNode",
@@ -254,7 +266,9 @@ function BuilderInner({
         return false;
       }
       if (seenNodeKeys.has(form.nodeKey)) {
-        setSaveError(`Step ID "${form.nodeKey}" is used by more than one step. Rename one to save.`);
+        setSaveError(
+          `Step ID "${form.nodeKey}" is used by more than one step. Rename one to save.`,
+        );
         return false;
       }
       seenNodeKeys.add(form.nodeKey);
@@ -270,7 +284,9 @@ function BuilderInner({
           edges: def.edges,
         },
       });
-      setSavedSnapshot(serializeDraft(name, description, nodes, edges, nodeForms));
+      setSavedSnapshot(
+        serializeDraft(name, description, nodes, edges, nodeForms),
+      );
       setJustSaved(true);
       if (savedTimerRef.current !== null) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => setJustSaved(false), 2000);
@@ -312,7 +328,11 @@ function BuilderInner({
     } else {
       try {
         const parsed = JSON.parse(runInputsJson || "{}") as unknown;
-        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
           setJsonError("Run inputs must be a JSON object.");
           return;
         }
@@ -345,7 +365,11 @@ function BuilderInner({
   };
 
   const deleteWf = async (): Promise<void> => {
-    if (!confirm(`Delete workflow "${name}"? Triggers pointing at it will also be deleted.`)) {
+    if (
+      !confirm(
+        `Delete workflow "${name}"? Triggers pointing at it will also be deleted.`,
+      )
+    ) {
       return;
     }
     try {
@@ -359,7 +383,10 @@ function BuilderInner({
 
   // ----- Live event stream → run state -----
   const stream = useRunEventStream(activeRunId);
-  const runState = React.useMemo(() => deriveRunState(stream.events), [stream.events]);
+  const runState = React.useMemo(
+    () => deriveRunState(stream.events),
+    [stream.events],
+  );
 
   // ----- Selection handling -----
   const onNodeClick = React.useCallback((_: unknown, node: Node) => {
@@ -390,7 +417,9 @@ function BuilderInner({
             nodeKey: form.nodeKey,
             agentName: agent?.name ?? "(unbound)",
             inputPreview:
-              form.input.length > 60 ? `${form.input.slice(0, 60)}…` : form.input,
+              form.input.length > 60
+                ? `${form.input.slice(0, 60)}…`
+                : form.input,
             bound: agent !== undefined,
           },
         };
@@ -427,59 +456,51 @@ function BuilderInner({
   const showConnectHint = nodes.length >= 2 && edges.length === 0;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem-4rem)] -mx-6 -my-8">
-      {/* Toolbar */}
-      <div className="flex items-center gap-2 px-6 py-3 border-b border-faint bg-panel">
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Toolbar. A 32px strip, not a form row: the shell above it is 24px of
+          chrome and a 40px toolbar here made the canvas start a third of the
+          way down the viewport. */}
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-faint bg-panel px-2.5">
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="max-w-xs"
+          className="h-6 w-56 border-faint bg-canvas px-2 font-mono text-[11px]"
           placeholder="workflow name"
+          aria-label="Workflow name"
         />
         <Input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="max-w-md"
+          className="h-6 max-w-md flex-1 border-faint bg-canvas px-2 font-mono text-[11px]"
           placeholder="description (optional)"
+          aria-label="Workflow description"
         />
         <div className="flex-1" />
-        {isDirty ? (
-          <span className="text-xs text-muted">Unsaved changes</span>
-        ) : null}
-        <Button variant="outline" onClick={addNode} disabled={!agents.data?.length}>
-          Add step
-        </Button>
-        <Button
-          variant={isDirty ? "default" : "outline"}
+        <StatusReadout status={isDirty ? "queued" : "ok"}>
+          {isDirty ? "unsaved" : justSaved ? "saved" : "in sync"}
+        </StatusReadout>
+        <ToolButton onClick={addNode} disabled={!agents.data?.length}>
+          <Plus className="size-2.5" strokeWidth={1.75} /> step
+        </ToolButton>
+        <ToolButton
           onClick={() => void save()}
           disabled={updateMutation.isPending || !isDirty}
+          className={isDirty ? "border-accent/50 text-accent-text" : undefined}
         >
-          {updateMutation.isPending ? (
-            "Saving…"
-          ) : justSaved ? (
-            <span className="flex items-center gap-1">
-              <Check className="h-3.5 w-3.5" /> Saved
-            </span>
-          ) : isDirty ? (
-            "Save"
-          ) : (
-            <span className="flex items-center gap-1">
-              <Check className="h-3.5 w-3.5" /> Saved
-            </span>
-          )}
-        </Button>
-        <Button
-          variant="ghost"
+          <Check className="size-2.5" strokeWidth={1.75} />
+          {updateMutation.isPending ? "saving" : "save"}
+        </ToolButton>
+        <ToolButton
           onClick={deleteWf}
-          className="text-destructive hover:text-destructive"
           aria-label="delete workflow"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+          <Trash2 className="size-2.5" strokeWidth={1.75} /> delete
+        </ToolButton>
       </div>
 
       {saveError !== null ? (
-        <div className="px-6 py-2 border-b border-faint bg-destructive/10 text-xs text-destructive">
+        <div className="shrink-0 border-b border-faint bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] text-destructive">
           {saveError}
         </div>
       ) : null}
@@ -524,53 +545,69 @@ function BuilderInner({
               markerEnd: { type: MarkerType.ArrowClosed },
               style: { stroke: "hsl(var(--text-muted))", strokeWidth: 1.5 },
             }}
-            connectionLineStyle={{ stroke: "hsl(var(--accent))", strokeWidth: 2 }}
+            connectionLineStyle={{
+              stroke: "hsl(var(--accent))",
+              strokeWidth: 2,
+            }}
             proOptions={{ hideAttribution: true }}
           >
             {/*
-              No colorMode prop: the canvas follows the document theme through
-              the --xy-* overrides in globals.css. Setting it would re-enable
-              the vendor's hardcoded palette, which outranks those overrides.
-            */}
+ No colorMode prop: the canvas follows the document theme through
+ the --xy-* overrides in globals.css. Setting it would re-enable
+ the vendor's hardcoded palette, which outranks those overrides.
+ */}
             <Background gap={16} />
-            <Controls />
+            <Controls className="border border-faint bg-panel" showInteractive={false} />
             <MiniMap
+              className="!border !border-faint !bg-panel"
               maskColor="hsl(var(--bg-canvas) / 0.6)"
               nodeColor="hsl(var(--accent))"
               pannable
             />
             {nodes.length === 0 ? (
               <Panel position="top-center">
-                <div className="border border-faint bg-panel rounded-md px-4 py-3 text-center space-y-2 shadow-sm">
-                  <div className="text-sm">Add your first step to get started</div>
-                  <Button
-                    size="sm"
-                    onClick={addNode}
-                    disabled={!agents.data?.length}
-                  >
-                    Add step
-                  </Button>
+                <div className="flex flex-col items-center gap-2 border border-faint bg-panel px-4 py-3 text-center">
+                  <span className="font-mono text-[11px] text-secondary">
+                    this workflow has no steps
+                  </span>
+                  <ToolButton onClick={addNode} disabled={!agents.data?.length}>
+                    <Plus className="size-2.5" strokeWidth={1.75} /> add the
+                    first step
+                  </ToolButton>
                   {!agents.data?.length ? (
-                    <div className="text-xs text-muted">
-                      You need at least one agent first — create one on the
-                      Agents page.
-                    </div>
+                    <span className="font-mono text-[10px] text-metadata">
+                      configure an agent first — My agents
+                    </span>
                   ) : null}
                 </div>
               </Panel>
             ) : showConnectHint ? (
               <Panel position="top-center">
-                <div className="border border-faint bg-panel rounded-md px-3 py-2 text-xs text-muted shadow-sm">
-                  Drag from the dot at the <span className="text-foreground">bottom</span>{" "}
-                  of a step to the dot on <span className="text-foreground">top</span> of
-                  the next step to connect them.
+                <div className="border border-faint bg-panel px-2.5 py-1.5 font-mono text-[11px] text-metadata">
+                  drag from the handle at the{" "}
+                  <span className="text-foreground">bottom</span> of a step to
+                  the one at the <span className="text-foreground">top</span> of
+                  the next
                 </div>
               </Panel>
             ) : null}
           </ReactFlow>
         </div>
 
-        <aside className="w-80 shrink-0 border-l border-faint bg-panel p-4 overflow-y-auto">
+        <aside className="flex w-72 shrink-0 flex-col border-l border-faint bg-panel">
+          <div className="flex h-6 shrink-0 items-center justify-between border-b border-faint px-2.5">
+            <PaneTitle>
+              {selectedNode !== null && selectedNodeForm !== undefined
+                ? "step"
+                : selectedEdgeObj
+                  ? "connection"
+                  : "builder"}
+            </PaneTitle>
+            <span className="font-mono text-[10px] tabular-nums text-metadata">
+              {nodes.length}n · {edges.length}e
+            </span>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
           {selectedNode && selectedNodeForm ? (
             <NodeInspector
               nodeId={selectedNode}
@@ -583,7 +620,10 @@ function BuilderInner({
               onDelete={() => {
                 setNodes((nds) => nds.filter((n) => n.id !== selectedNode));
                 setEdges((eds) =>
-                  eds.filter((e) => e.source !== selectedNode && e.target !== selectedNode),
+                  eds.filter(
+                    (e) =>
+                      e.source !== selectedNode && e.target !== selectedNode,
+                  ),
                 );
                 setNodeForms((f) => {
                   const { [selectedNode]: _drop, ...rest } = f;
@@ -605,7 +645,9 @@ function BuilderInner({
                           ...e,
                           label: cond ?? undefined,
                           style: {
-                            stroke: cond ? "hsl(var(--accent))" : "hsl(var(--text-muted))",
+                            stroke: cond
+                              ? "hsl(var(--accent))"
+                              : "hsl(var(--text-muted))",
                             strokeWidth: 1.5,
                           },
                           data: { condition: cond },
@@ -615,13 +657,17 @@ function BuilderInner({
                 )
               }
               onDelete={() => {
-                setEdges((eds) => eds.filter((e) => e.id !== selectedEdgeObj.id));
+                setEdges((eds) =>
+                  eds.filter((e) => e.id !== selectedEdgeObj.id),
+                );
                 setSelectedEdge(null);
               }}
             />
           ) : (
             <BuilderHelp />
           )}
+          <Blanking />
+          </div>
         </aside>
       </div>
 
@@ -660,32 +706,36 @@ function BuilderInner({
 function BuilderHelp(): React.ReactElement {
   return (
     <div className="space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold mb-1">How it works</h3>
-        <ol className="text-xs text-muted leading-relaxed list-decimal pl-4 space-y-1">
+      <PaneSection label="how it works">
+        <ol className="list-decimal space-y-1 pl-4 pt-0.5 text-[11px] leading-relaxed text-secondary">
           <li>Add steps and pick an agent for each one.</li>
           <li>
-            Connect steps by dragging between the dots — the output of one step
-            flows into the next.
+            Connect steps by dragging between the handles — the output of one
+            step flows into the next.
           </li>
-          <li>Type your question in the box below the canvas and press Run.</li>
+          <li>Type your question under the canvas and press run.</li>
         </ol>
-      </div>
-      <p className="text-xs text-muted leading-snug">
-        Click a step or connection to edit it. Click the canvas to deselect.
+      </PaneSection>
+
+      <p className="text-[11px] leading-relaxed text-metadata">
+        Click a step or connection to edit it here. Click the canvas to
+        deselect.
       </p>
-      <details className="text-xs text-muted">
-        <summary className="cursor-pointer hover:text-foreground font-medium">
-          For advanced users
-        </summary>
-        <p className="mt-1 leading-snug">
-          Step input templates support{" "}
-          <span className="font-mono">{"{{ inputs.<key> }}"}</span> and{" "}
-          <span className="font-mono">{"{{ scratchpad.<stepId> }}"}</span>{" "}
-          tokens. Connections can carry conditions (click one to edit).
-          Use the composer's JSON mode to pass multiple input keys.
+
+      <PaneSection label="templates">
+        <p className="pt-0.5 text-[11px] leading-relaxed text-secondary">
+          Step input templates read{" "}
+          <span className="font-mono text-accent-text">
+            {"{{ inputs.<key> }}"}
+          </span>{" "}
+          and{" "}
+          <span className="font-mono text-accent-text">
+            {"{{ scratchpad.<stepId> }}"}
+          </span>
+          . Connections can carry conditions — click one to edit. The composer's
+          JSON mode passes multiple input keys.
         </p>
-      </details>
+      </PaneSection>
     </div>
   );
 }
@@ -707,7 +757,7 @@ function previewOf(output: string | undefined): string | undefined {
 
 /**
  * Canonical string form of everything the Save button persists — name,
- * description, and the definition (which includes rounded node positions).
+ * description, and the definition (which includes node positions).
  * Compared against the last-saved snapshot to drive the dirty indicator.
  */
 function serializeDraft(
@@ -738,7 +788,8 @@ function readStore(): PositionStore {
     const raw = window.localStorage.getItem(POSITIONS_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+      return {};
     return parsed as PositionStore;
   } catch {
     return {};

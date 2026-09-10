@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Multi-Agent Platform</title>
+    <!--
+      What the window shows while the host process starts the Next server and
+      then navigates here away. It is also what `frontendDist` points at: Next
+      is an app-router application and cannot be exported to static files, so
+      there is nothing else for Tauri to bundle.
+
+      Deliberately self-contained — no fonts, no scripts, no tokens imported
+      from the app. It renders before anything else exists.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #efeae6;
+        --ink: #28241f;
+        --muted: #6b635b;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #181411;
+          --ink: #e3ded9;
+          --muted: #948b81;
+        }
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.25rem;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      h1 {
+        margin: 0;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0;
+        font-size: 0.8125rem;
+        color: var(--muted);
+      }
+      .rule {
+        width: 12rem;
+        height: 1px;
+        background: currentColor;
+        color: var(--muted);
+        opacity: 0.35;
+        transform-origin: left center;
+        animation: sweep 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      @keyframes sweep {
+        0% {
+          transform: scaleX(0);
+        }
+        50% {
+          transform: scaleX(1);
+        }
+        100% {
+          transform: scaleX(0);
+          transform-origin: right center;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .rule {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Multi-Agent Platform</h1>
+    <div class="rule"></div>
+    <p>Starting the local stack…</p>
+  </body>
+</html>

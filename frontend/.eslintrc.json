@@ -1,9 +1,42 @@
 {
-  "extends": ["next/core-web-vitals", "next/typescript"],
+  "extends": [
+    "next/core-web-vitals",
+    "next/typescript"
+  ],
   "rules": {
     "@typescript-eslint/no-explicit-any": "error",
-    "@typescript-eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
-    "@typescript-eslint/consistent-type-imports": ["warn", { "prefer": "type-imports" }],
-    "react/no-unescaped-entities": "off"
+    "@typescript-eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_"
+      }
+    ],
+    "@typescript-eslint/consistent-type-imports": [
+      "warn",
+      {
+        "prefer": "type-imports"
+      }
+    ],
+    "react/no-unescaped-entities": "off",
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='duration'] > Literal",
+        "message": "Motion: use a tier, not a literal duration \u2014 animate(el, { ...tier('morph') }). Durations live in styles/theme/motion.css so reduced motion can collapse them; see lib/motion/tiers.ts."
+      },
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='ease'] > Literal",
+        "message": "Motion: use a tier, not a literal easing \u2014 animate(el, { ...tier('morph') }). Curves live in styles/theme/motion.css; see lib/motion/tiers.ts."
+      },
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='ease'] > ArrayExpression",
+        "message": "Motion: use a tier, not an inline bezier array \u2014 animate(el, { ...tier('morph') }). See lib/motion/tiers.ts."
+      },
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='delay'] > Literal",
+        "message": "Motion: use staggerDelay()/staggered() from lib/motion/stagger.ts, not a literal delay. A hardcoded stagger step survives motion level \"off\" and makes the app slower for the people who asked for less."
+      }
+    ]
   }
 }

@@ -187,7 +187,9 @@ interface RunsFilter {
   limit?: number;
 }
 
-export function useRuns(filter: RunsFilter = {}): UseQueryResult<RunRead[], Error> {
+export function useRuns(
+  filter: RunsFilter = {},
+): UseQueryResult<RunRead[], Error> {
   const { type, status, hours = 24, limit = 100 } = filter;
   const since = React.useMemo(
     () => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString(),
@@ -225,7 +227,8 @@ export function useRunCostSummary(
 ): UseQueryResult<RunCostSummary, Error> {
   return useQuery({
     queryKey: ["run-cost", runId],
-    queryFn: () => getJson<RunCostSummary>(`/api/v1/runs/${runId}/cost-summary`),
+    queryFn: () =>
+      getJson<RunCostSummary>(`/api/v1/runs/${runId}/cost-summary`),
     enabled: runId !== null,
   });
 }
@@ -249,7 +252,8 @@ export function useCreateAgent(): UseMutationResult<
 > {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload) => sendJson<AgentRead>("POST", "/api/v1/agents", payload),
+    mutationFn: (payload) =>
+      sendJson<AgentRead>("POST", "/api/v1/agents", payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["agents"] });
     },
@@ -275,11 +279,18 @@ export function useAgentTemplates(): UseQueryResult<AgentTemplate[], Error> {
   });
 }
 
-export function useInstallTemplate(): UseMutationResult<AgentRead, Error, string> {
+export function useInstallTemplate(): UseMutationResult<
+  AgentRead,
+  Error,
+  string
+> {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (templateId) =>
-      sendJson<AgentRead>("POST", `/api/v1/agent-templates/${templateId}/install`),
+      sendJson<AgentRead>(
+        "POST",
+        `/api/v1/agent-templates/${templateId}/install`,
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["agents"] });
     },
@@ -343,17 +354,25 @@ export function useDeleteAgentMemory(): UseMutationResult<
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ agentId, memoryId }) =>
-      sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories/${memoryId}`),
+      sendJson<void>(
+        "DELETE",
+        `/api/v1/agents/${agentId}/memories/${memoryId}`,
+      ),
     onSuccess: (_data, { agentId }) => {
       void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
     },
   });
 }
 
-export function useClearAgentMemories(): UseMutationResult<void, Error, string> {
+export function useClearAgentMemories(): UseMutationResult<
+  void,
+  Error,
+  string
+> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (agentId) => sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories`),
+    mutationFn: (agentId) =>
+      sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories`),
     onSuccess: (_data, agentId) => {
       void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
     },
@@ -362,7 +381,8 @@ export function useClearAgentMemories(): UseMutationResult<void, Error, string> 
 
 export function useCancelRun(): UseMutationResult<void, Error, string> {
   return useMutation({
-    mutationFn: (runId) => sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
+    mutationFn: (runId) =>
+      sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
   });
 }
 
@@ -410,7 +430,9 @@ const TERMINAL_EVENT_TYPES = new Set([
 ]);
 const MAX_RECONNECT_ATTEMPTS = 5;
 
-export function useRunEventStream(runId: string | null): UseRunEventStreamResult {
+export function useRunEventStream(
+  runId: string | null,
+): UseRunEventStreamResult {
   const [events, setEvents] = React.useState<RunEvent[]>([]);
   const [connected, setConnected] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -576,7 +598,9 @@ export function useRunWorkflow(): UseMutationResult<
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, inputs }) =>
-      sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, { inputs }),
+      sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, {
+        inputs,
+      }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["runs"] });
     },

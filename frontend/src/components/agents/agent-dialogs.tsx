@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Magnetic } from "@/components/motion/magnetic";
 import {
   AgentForm,
   blankFormState,
@@ -117,10 +116,10 @@ export function CreateAgentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-lg border border-accent/30 bg-accent/[0.06] p-3">
+        <div className=" border border-accent/30 bg-accent/[0.06] p-3">
           <Label
             htmlFor="agent-describe"
-            className="flex items-center gap-1.5 text-accent"
+            className="flex items-center gap-1.5 text-accent-text"
           >
             <Sparkles className="size-3.5" strokeWidth={1.75} />
             Draft with AI
@@ -135,20 +134,19 @@ export function CreateAgentDialog({
           />
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className="min-w-0 flex-1 truncate text-xs text-muted">
-              {draftNote ?? "The assistant picks a role, tools, and instructions for you."}
+              {draftNote ??
+                "The assistant picks a role, tools, and instructions for you."}
             </p>
-            <Magnetic strength={0.3}>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={runDraft}
-                disabled={draft.isPending || description.trim().length === 0}
-              >
-                <Sparkles strokeWidth={1.75} />
-                {draft.isPending ? "Drafting..." : "Draft"}
-              </Button>
-            </Magnetic>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={runDraft}
+              disabled={draft.isPending || description.trim().length === 0}
+            >
+              <Sparkles strokeWidth={1.75} />
+              {draft.isPending ? "Drafting..." : "Draft"}
+            </Button>
           </div>
         </div>
 
@@ -169,11 +167,9 @@ export function CreateAgentDialog({
           >
             Cancel
           </Button>
-          <Magnetic strength={0.3}>
-            <Button onClick={submit} disabled={mutation.isPending}>
-              {mutation.isPending ? "Creating..." : "Create agent"}
-            </Button>
-          </Magnetic>
+          <Button onClick={submit} disabled={mutation.isPending}>
+            {mutation.isPending ? "Creating..." : "Create agent"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -248,11 +244,9 @@ export function EditAgentDialog({
           >
             Cancel
           </Button>
-          <Magnetic strength={0.3}>
-            <Button onClick={submit} disabled={mutation.isPending}>
-              {mutation.isPending ? "Saving..." : "Save changes"}
-            </Button>
-          </Magnetic>
+          <Button onClick={submit} disabled={mutation.isPending}>
+            {mutation.isPending ? "Saving..." : "Save changes"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -268,7 +262,7 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
   const [error, setError] = React.useState<string | null>(null);
 
   return (
-    <details className="rounded-md border p-3">
+    <details className=" border p-3">
       <summary className="cursor-pointer text-sm font-medium">
         Memory{memories.data ? ` (${memories.data.length})` : ""}
       </summary>
@@ -303,7 +297,7 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
               {memories.data.map((m) => (
                 <li
                   key={m.id}
-                  className="flex items-start justify-between gap-2 rounded-md border border-faint bg-canvas p-2 text-xs"
+                  className="flex items-start justify-between gap-2 border border-faint bg-canvas p-2 text-xs"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-3 whitespace-pre-wrap break-words text-foreground">
@@ -324,7 +318,7 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
                     }}
                     aria-label="Delete memory"
                     title="Delete"
-                    className="shrink-0 rounded p-1 text-muted hover:bg-elevated hover:text-destructive"
+                    className="shrink-0 p-1 text-muted hover:bg-elevated hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" strokeWidth={1.75} />
                   </button>
@@ -372,8 +366,8 @@ export function DeleteAgentDialog({
             {agent === null ? null : (
               <>
                 <span className="font-mono">{agent.name}</span> will be removed.
-                Past runs stay in the database (they only carry the agent&apos;s id
-                as a UUID, not a foreign key) so history is preserved. This
+                Past runs stay in the database (they only carry the agent&apos;s
+                id as a UUID, not a foreign key) so history is preserved. This
                 action cannot be undone.
               </>
             )}

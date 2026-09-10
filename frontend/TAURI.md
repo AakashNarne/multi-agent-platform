@@ -6,13 +6,16 @@ The Rust host process (`src-tauri/`) owns the infra lifecycle:
 ```
 launch → reap orphan backend from a previous unclean quit (pidfile heuristic)
        → pick a free port (bind 127.0.0.1:0)
-       → docker info → not installed? → docker:missing  (stop; needs install)
-                     → installed but down → (open -a Docker, wait ≤30s) → docker:unavailable on timeout
-       → docker compose up -d postgres redis ollama (wait healthy ≤60s)  → docker:ready
-                     → on failure: docker:failed  (payload = docker stderr, ≤400 chars)
+       → TCP-probe 127.0.0.1 on 5432 / 6379 / 11434
+                     → all required ports open → infra:ready (fast path)
+                     → brew not found → infra:missing  (stop; needs install)
+       → brew services start <formula> for each closed required service
+         (wait ≤30s for the ports)                                        → infra:ready
+                     → brew failed      → infra:failed      (payload = brew stderr, ≤400 chars)
+                     → ports never open → infra:unavailable
        → uv run uvicorn app.main:app --port <auto> (health-poll ≤30s)     → backend:ready
                      → on failure: backend:failed  (payload = last 20 log lines)
-quit   → SIGTERM backend (SIGKILL after 10s) → docker compose down (≤20s) → exit
+quit   → SIGTERM backend (SIGKILL after 10s) → exit  (services left running)
 ```
 
 The backend port is **OS-assigned at launch**, not hardcoded 8000 — a leftover
@@ -21,8 +24,10 @@ the `get_backend_port` command and points its API base at
 `http://127.0.0.1:<port>`; browser mode (`pnpm dev`) keeps using
 `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`).
 
-Volumes are never deleted on quit — `compose down` keeps data. Shutdown steps and
-any errors are appended to `~/Library/Logs/multi-agent-platform/shutdown.log`;
+Quitting does **not** stop PostgreSQL, Redis or Ollama. They are machine-wide
+Homebrew services that other projects may be using, so the app starts what it
+needs and leaves it running — a deliberate behaviour change from the old
+`compose down` on quit. Shutdown steps and any errors are appended to `~/Library/Logs/multi-agent-platform/shutdown.log`;
 the backend PID is tracked there too (`backend.pid`) so a force-quit orphan can be
 reaped on the next launch.
 
@@ -30,8 +35,9 @@ reaped on the next launch.
 
 The Rust host starts emitting ~10ms into `setup()` — before the webview has
 loaded, hydrated, and attached its `listen()` handlers. Tauri does **not** replay
-events, so a fast event (e.g. `docker:missing` on a machine without Docker) would
-otherwise be lost and the splash would hang on "Starting Docker…". To close this:
+events, so a fast event (e.g. `infra:missing` on a machine without Homebrew)
+would otherwise be lost and the splash would hang on "Starting services…". To
+close this:
 
 - `emit()` caches the **latest payload per event type** in an in-memory map,
   cleared at the start of each run (so a Retry can't replay a prior run's stale
@@ -51,58 +57,71 @@ the *failure* races the probe can't distinguish.
 
 | Command | Use for |
 |---|---|
-| `pnpm tauri dev` (from `frontend/`) | Full desktop experience: Docker + backend managed for you, native window, splash lifecycle. **Requires the Rust toolchain.** |
-| `pnpm dev` (from `frontend/`) | Browser-only UI work. You manage Docker/backend yourself (`docker compose up -d postgres redis ollama`, `cd backend && uvicorn app.main:app --reload`). No splash, no Tauri code paths — `isTauri()` is false. |
+| `pnpm tauri dev` (from `frontend/`) | Full desktop experience: services + backend managed for you, native window, splash lifecycle. **Requires the Rust toolchain.** |
+| `pnpm dev` (from `frontend/`) | Browser-only UI work. You manage the services and backend yourself (`brew services start postgresql@17 redis ollama`, `cd backend && uvicorn app.main:app --reload`). No splash, no Tauri code paths — `isTauri()` is false. |
 
 Both coexist: `pnpm tauri dev` runs `pnpm dev` internally as its
 `beforeDevCommand`, so don't run both simultaneously (port 3000 conflict).
 
 ## Logs
 
-- **Rust host logs** (docker/compose/uvicorn spawn errors): printed to the
+- **Rust host logs** (brew/uvicorn spawn errors): printed to the
   terminal where you ran `pnpm tauri dev`. Uvicorn's own stdout/stderr also
   land there (the child inherits the terminal).
 - **Webview logs**: right-click → Inspect Element (dev builds include the
   WebKit inspector).
-- **Lifecycle events**: watch for `docker:*` / `backend:*` in the console via
-  the splash overlay state, or add a temporary `listen("docker:ready", ...)`.
+- **Lifecycle events**: watch for `infra:*` / `backend:*` in the console via
+  the splash overlay state, or add a temporary `listen("infra:ready", ...)`.
 
-## Tauri-managed Docker vs manual Docker
+## Tauri-managed services vs manual
 
-The host runs plain `docker compose` against the repo-root
-`docker-compose.yml` — the same project (`multi-agent-platform`) you use
-manually. `docker compose ps` in a terminal shows the containers regardless of
-who started them. Consequences:
+The host manages the same Homebrew services you would start by hand; `brew
+services list` shows them regardless of who started them. Consequences:
 
-- If containers are already up when the app launches, `compose up -d` is a
-  no-op and the splash advances quickly.
-- **Quitting the app runs `compose down`** — it will stop containers even if
-  you originally started them manually. Restart them by hand afterward if you
-  were mid-session in the browser workflow.
+- If the services are already running when the app launches, the port probe
+  succeeds immediately and the splash advances without shelling out to brew.
+- **Quitting the app leaves them running.** Stop them yourself with
+  `brew services stop postgresql@17 redis ollama` if you want the RAM back.
+- Ollama is treated as optional: a closed port on 11434 does not block startup,
+  since an install can be configured to use only hosted providers.
 
 ## Gotchas
 
 - **Rust toolchain**: `rustup update` occasionally needed after Tauri crate
   bumps; a stale toolchain shows up as `cargo check` errors mentioning
   `edition2021`/feature gates.
-- **Docker Desktop not running**: the app tries `open -a "Docker"` and waits
-  30s. First-ever Docker Desktop launch (license prompt) takes longer — hit
-  Retry in the splash once Docker settles.
+- **Services installed but not started**: the app runs `brew services start`
+  and waits 30s for the ports. A first-ever PostgreSQL start (initdb) can take
+  longer — hit Retry in the splash once it settles.
+- **Homebrew not on PATH**: a GUI-launched app inherits launchd's minimal PATH,
+  so the host resolves `brew` by absolute path (`/opt/homebrew/bin/brew`, then
+  `/usr/local/bin/brew`). A Homebrew installed anywhere else reports
+  `infra:missing`.
 - **Port already in use**: the backend port is now auto-selected, so a
   manually-started uvicorn on :8000 no longer collides — the sidecar just picks
   a different free port and ignores the leftover. (A stray `next dev` on :3000
   still breaks `beforeDevCommand`, since that port is fixed — kill it and Retry.)
 - **Force-quit orphans**: Cmd+Q and closing the window both run the full
   shutdown. A Force Quit (SIGKILL) can't be intercepted and may leave the
-  uvicorn child running; the next launch detects it via the tracked PID (only
-  if it still looks like our backend) and terminates it before starting fresh.
-- **Startup failure messages**: the splash shows the real cause — "Docker
-  Desktop is required" with a download button (not installed), the docker
-  compose stderr (compose failure), or the last 20 lines of the backend log
-  (sidecar crash) — each with a Retry button where retrying can help.
-- **`frontendDist` caveat**: `tauri build` currently points at `../.next`,
-  which is NOT a servable static export — packaging (future task) must switch
-  to `output: "export"` or ship the standalone server. `tauri dev` is
-  unaffected (uses `devUrl`).
+  uvicorn or node child running; the next launch detects each via its tracked
+  PID (only if the command line still matches what we spawned) and terminates
+  it before starting fresh.
+- **Startup failure messages**: the splash shows the real cause — "Homebrew is
+  required" with an install link (brew absent), the brew stderr (service failed
+  to start), "PostgreSQL or Redis didn't start" (ports never opened), or the
+  last 20 lines of the backend log (sidecar crash) — each with a Retry button
+  where retrying can help.
+- **How the UI is served**: Next is an app-router application, so there is no
+  static export for `frontendDist` to point at. It points at `src-tauri/splash/`
+  instead — the page the window shows while the host starts `node server.js`
+  from Next's standalone output on its own free port, then navigates the window
+  there. `tauri dev` skips all of that: `beforeDevCommand` runs `pnpm dev` and
+  `devUrl` loads it directly, which is why the release path is behind
+  `#[cfg(not(debug_assertions))]` — two servers competing for one `.next`
+  directory corrupts it.
+- **`node` not on PATH**: same launchd problem as Homebrew, same fix — the host
+  resolves `node` by absolute path (`/opt/homebrew/bin/node`, `/usr/local/bin/node`,
+  `/usr/bin/node`). If none exists the window shows a native dialog and quits,
+  since the splash has no listeners to report through.
 - **Icons**: `bundle.icon` is empty; fine for dev, must be filled before any
   `tauri build` bundling.

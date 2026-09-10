@@ -48,7 +48,11 @@ export function AccentProvider({
   // (corrupt/missing scale) edge by regenerating from the stored hex.
   React.useEffect(() => {
     const stored = storageGet(ACCENT_STORAGE_KEY);
-    if (stored !== null && isValidHex(stored) && stored !== DEFAULT_ACCENT_HEX) {
+    if (
+      stored !== null &&
+      isValidHex(stored) &&
+      stored !== DEFAULT_ACCENT_HEX
+    ) {
       const scales = generateAccentScales(stored);
       if (scales !== null) {
         applyAccentScales(scales);
@@ -80,5 +84,7 @@ export function AccentProvider({
     [accent, setAccent, resetAccent],
   );
 
-  return <AccentContext.Provider value={value}>{children}</AccentContext.Provider>;
+  return (
+    <AccentContext.Provider value={value}>{children}</AccentContext.Provider>
+  );
 }

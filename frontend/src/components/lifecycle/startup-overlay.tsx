@@ -7,31 +7,32 @@ import { Button } from "@/components/ui/button";
 import { useAppLifecycle } from "@/lib/tauri/use-app-lifecycle";
 import { cn } from "@/lib/utils";
 
-/** Where "Get Docker Desktop" sends the user (opened via the Rust command). */
-const DOCKER_URL = "https://www.docker.com/products/docker-desktop/";
+/** Where "Install Homebrew" sends the user (opened via the Rust command). */
+const HOMEBREW_URL = "https://brew.sh";
 
 type ErrorKind =
-  | "docker-missing"
-  | "docker-unavailable"
-  | "docker-failed"
+  | "infra-missing"
+  | "infra-unavailable"
+  | "infra-failed"
   | "backend-failed"
   | null;
 
 const HEADLINE: Record<Exclude<ErrorKind, null>, string> = {
-  "docker-missing": "Docker Desktop is required",
-  "docker-unavailable": "Docker Desktop isn’t running",
-  "docker-failed": "Couldn’t start the infrastructure",
+  "infra-missing": "Homebrew is required",
+  "infra-unavailable": "PostgreSQL or Redis didn’t start",
+  "infra-failed": "Couldn’t start the local services",
   "backend-failed": "The backend failed to start",
 };
 
 /**
- * Desktop-shell splash: covers the app while the Rust host brings Docker and
- * the backend up, then fades out (motion tokens from DESIGN.md §6). Renders
- * nothing at all in a plain browser session. On failure it surfaces the real
- * cause per failure path (docker missing / compose stderr / backend log tail).
+ * Desktop-shell splash: covers the app while the Rust host brings the local
+ * services (PostgreSQL, Redis) and the backend up, then fades out (motion
+ * tokens from DESIGN.md §6). Renders nothing at all in a plain browser
+ * session. On failure it surfaces the real cause per failure path (Homebrew
+ * missing / brew stderr / backend log tail).
  */
 export function StartupOverlay(): React.ReactElement | null {
-  const { dockerStatus, backendStatus, dockerError, backendError, retry } =
+  const { infraStatus, backendStatus, infraError, backendError, retry } =
     useAppLifecycle();
   const [gone, setGone] = React.useState(false);
 
@@ -46,7 +47,7 @@ export function StartupOverlay(): React.ReactElement | null {
     setMounted(true);
   }, []);
 
-  const ready = dockerStatus === "ready" && backendStatus === "ready";
+  const ready = infraStatus === "ready" && backendStatus === "ready";
 
   // Unmount after the fade completes (--duration-long = 450ms).
   React.useEffect(() => {
@@ -55,22 +56,22 @@ export function StartupOverlay(): React.ReactElement | null {
     return () => window.clearTimeout(t);
   }, [ready]);
 
-  if (!mounted || dockerStatus === "browser" || gone) return null;
+  if (!mounted || infraStatus === "browser" || gone) return null;
 
   const errorKind: ErrorKind =
-    dockerStatus === "missing"
-      ? "docker-missing"
-      : dockerStatus === "unavailable"
-        ? "docker-unavailable"
-        : dockerStatus === "failed"
-          ? "docker-failed"
+    infraStatus === "missing"
+      ? "infra-missing"
+      : infraStatus === "unavailable"
+        ? "infra-unavailable"
+        : infraStatus === "failed"
+          ? "infra-failed"
           : backendStatus === "failed"
             ? "backend-failed"
             : null;
 
   const label =
-    dockerStatus !== "ready"
-      ? "Starting Docker…"
+    infraStatus !== "ready"
+      ? "Starting services…"
       : backendStatus !== "ready"
         ? "Starting backend…"
         : "Ready";
@@ -91,14 +92,14 @@ export function StartupOverlay(): React.ReactElement | null {
       {errorKind ? (
         <StartupError
           kind={errorKind}
-          detail={errorKind === "backend-failed" ? backendError : dockerError}
+          detail={errorKind === "backend-failed" ? backendError : infraError}
           onRetry={retry}
         />
       ) : (
         <div className="flex items-center gap-2 text-xs text-muted">
           {!ready ? (
             <span
-              className="size-3 animate-spin rounded-full border border-faint border-t-accent"
+              className="size-3 animate-spin border border-faint border-t-accent"
               aria-hidden
             />
           ) : null}
@@ -118,9 +119,9 @@ function StartupError({
   detail: string | null;
   onRetry: () => void;
 }): React.ReactElement {
-  // docker/backend failures carry raw stderr / a log tail — show it in a
+  // infra/backend failures carry raw stderr / a log tail — show it in a
   // scrollable monospace block. Missing/unavailable carry a friendly sentence.
-  const isLogDetail = kind === "docker-failed" || kind === "backend-failed";
+  const isLogDetail = kind === "infra-failed" || kind === "backend-failed";
 
   return (
     <div className="flex max-w-md flex-col items-center gap-3 px-6 text-center">
@@ -128,7 +129,7 @@ function StartupError({
 
       {detail ? (
         isLogDetail ? (
-          <pre className="max-h-40 w-full overflow-auto whitespace-pre-wrap break-words rounded-md border border-faint bg-panel/60 p-3 text-left font-mono text-[11px] leading-relaxed text-muted">
+          <pre className="max-h-40 w-full overflow-auto whitespace-pre-wrap break-words border border-faint bg-panel/60 p-3 text-left font-mono text-[11px] leading-relaxed text-muted">
             {detail}
           </pre>
         ) : (
@@ -137,13 +138,13 @@ function StartupError({
       ) : null}
 
       <div className="flex items-center gap-2">
-        {kind === "docker-missing" ? (
+        {kind === "infra-missing" ? (
           <Button
             variant="outline"
             size="sm"
-            onClick={() => void invoke("open_external", { url: DOCKER_URL })}
+            onClick={() => void invoke("open_external", { url: HOMEBREW_URL })}
           >
-            Get Docker Desktop
+            Install Homebrew
           </Button>
         ) : null}
         <Button size="sm" onClick={onRetry}>

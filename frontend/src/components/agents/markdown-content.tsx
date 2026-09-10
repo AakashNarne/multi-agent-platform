@@ -13,7 +13,7 @@ import remarkMath from "remark-math";
  * app/layout.tsx, since Next.js only allows global CSS imports there).
  * Links open in a new tab. All styling stays inside the bubble's text-sm
  * scale and the dark-theme tokens (border-faint / bg-canvas / bg-elevated /
- * text-accent) used elsewhere.
+ * text-accent-text) used elsewhere.
  */
 
 const components: Components = {
@@ -50,7 +50,7 @@ const components: Components = {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-accent underline underline-offset-2 hover:opacity-80"
+      className="text-accent-text underline underline-offset-2 hover:opacity-80"
     >
       {children}
     </a>
@@ -68,12 +68,12 @@ const components: Components = {
   // Block code: the wrapping <pre> gets the panel styling and neutralises the
   // inline-code chip styling on its inner <code>.
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto rounded-md border border-faint bg-canvas p-3 font-mono text-xs leading-relaxed [&_code]:rounded-none [&_code]:bg-transparent [&_code]:p-0">
+    <pre className="my-2 overflow-x-auto border border-faint bg-canvas p-3 font-mono text-xs leading-relaxed [&_code]: [&_code]:bg-transparent [&_code]:p-0">
       {children}
     </pre>
   ),
   code: ({ children }) => (
-    <code className="rounded bg-canvas px-1 py-0.5 font-mono text-[0.85em]">
+    <code className=" bg-canvas px-1 py-0.5 font-mono text-[0.85em]">
       {children}
     </code>
   ),

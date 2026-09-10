@@ -4,6 +4,21 @@
     "@typescript-eslint/no-explicit-any": "error",
     "@typescript-eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
     "@typescript-eslint/consistent-type-imports": ["warn", { "prefer": "type-imports" }],
-    "react/no-unescaped-entities": "off"
+    "react/no-unescaped-entities": "off",
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='duration'] > Literal",
+        "message": "Motion: use a tier, not a literal duration — animate(el, { ...tier('morph') }). Durations live in app/globals.css so reduced motion can collapse them; see lib/motion/tiers.ts."
+      },
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='ease'] > Literal",
+        "message": "Motion: use a tier, not a literal easing — animate(el, { ...tier('morph') }). Curves live in app/globals.css; see lib/motion/tiers.ts."
+      },
+      {
+        "selector": "CallExpression[callee.name=/^(animate|createTimeline|createTimer|createAnimatable|createDraggable)$/] Property[key.name='ease'] > ArrayExpression",
+        "message": "Motion: use a tier, not an inline bezier array — animate(el, { ...tier('morph') }). See lib/motion/tiers.ts."
+      }
+    ]
   }
 }

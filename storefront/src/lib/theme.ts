@@ -4,18 +4,27 @@
  * dependency between them would only exist for eight lines of constants. Both
  * copies must agree on the names and the cookie key or the cross-app handoff
  * silently stops working; see THEME.md §Themes.
+ *
+ * The underscore in the cookie key is deliberate: ":" is a separator in the
+ * RFC 6265 cookie grammar.
+ *
+ * The block below is GENERATED from design/tokens.json, which is what keeps
+ * this copy and the frontend's in agreement. Edit design/tokens.json and run
+ * `node design/build-tokens.mjs`; `node design/check-tokens.mjs` fails the
+ * build if they drift.
  */
 
-export const THEME_NAMES = ["phthalo-green", "dark"] as const;
+// @tokens:begin roster
+export const THEME_NAMES = ["graphite", "dark"] as const;
 
 export type ThemeName = (typeof THEME_NAMES)[number];
 
-export const DEFAULT_THEME: ThemeName = "phthalo-green";
+export const DEFAULT_THEME: ThemeName = "graphite";
 
-/** Underscore, not a colon: ":" is a separator in the RFC 6265 cookie grammar. */
 export const THEME_COOKIE_KEY = "map_theme";
 
-export const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+export const THEME_COOKIE_MAX_AGE = 31536000;
+// @tokens:end roster
 
 export function isThemeName(value: string | null | undefined): value is ThemeName {
   return (

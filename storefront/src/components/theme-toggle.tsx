@@ -38,7 +38,7 @@ export function ThemeToggle(): React.ReactElement {
     <button
       type="button"
       onClick={toggle}
-      aria-label={`Switch to ${next === "dark" ? "dark" : "Phthalo"} theme`}
+      aria-label={`Switch to ${next === "dark" ? "dark" : "graphite"} theme`}
       className="text-foreground/70 hover:text-foreground transition-colors"
     >
       {theme === "dark" ? (

@@ -13,7 +13,10 @@ interface HexInputProps {
   onValidHex: (hex: string) => void;
 }
 
-export function HexInput({ value, onValidHex }: HexInputProps): React.ReactElement {
+export function HexInput({
+  value,
+  onValidHex,
+}: HexInputProps): React.ReactElement {
   const [draft, setDraft] = React.useState(value);
   const [invalid, setInvalid] = React.useState(false);
 

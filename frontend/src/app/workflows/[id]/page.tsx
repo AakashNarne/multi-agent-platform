@@ -10,5 +10,7 @@ export default function WorkflowBuilderPage(): React.ReactElement {
   const params = useParams<{ id: string }>();
   const id = params.id;
   if (!id) return <div className="text-sm text-muted">missing workflow id</div>;
-  return <Builder workflowId={id} onDeleted={() => router.push("/workflows")} />;
+  return (
+    <Builder workflowId={id} onDeleted={() => router.push("/workflows")} />
+  );
 }

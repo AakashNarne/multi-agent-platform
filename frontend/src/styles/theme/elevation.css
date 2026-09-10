@@ -1,49 +1,102 @@
 /*
- * elevation.css — elevation singleton (THEME.md §Themes).
+ * elevation.css — geometry + elevation singleton (THEME.md §Themes).
  *
- * Shadows and modal scrims. Split out from the palette because these are the
- * tokens that decide whether stacked surfaces read as one continuous material
- * or as unrelated panels stapled together — the web equivalent of Ryoku's
- * "single continuous surface" rule.
+ * Depth used to be expressed only as a 1px hairline and a step along the
+ * surface ramp. That reads as a machine face, and it is honest about an opaque
+ * material, but it also means nothing on any screen ever looks like it is
+ * above the page — a dialog, a dropdown and a resting card all sat in the same
+ * plane. The revamp keeps the hairline as the default and adds a four-step
+ * shadow ladder for the things that genuinely float.
  *
- * Two levers make that work:
- *   --shadow-tint   one hue for every shadow in the theme, so a warm theme
- *                   never casts a cool shadow. Previously hardcoded twice per
- *                   mode inside the shadow definitions.
- *   --overlay       one scrim COLOUR for every modal surface. Components keep
- *                   their own alpha (dialog 0.70, sheet 0.80) so this change
- *                   is purely a re-hue, with no shift in scrim weight.
+ * The ladder is not decoration and there is no fifth step for emphasis:
+ *
+ *   --shadow-contact   a card at rest. One pixel of contact, barely visible.
+ *   --shadow-lift      that same card under the pointer, with a 1px translate.
+ *   --shadow-float     popovers, menus, dropdowns, toasts, the command palette.
+ *   --shadow-overlay   dialogs, sheets, a workflow node being dragged.
+ *
+ * A static panel that is part of the page takes no shadow at all; it still
+ * steps through the surface ramp and wears a hairline. If a surface is not
+ * above the page, it does not get a shadow — that rule is what keeps the soft
+ * direction from turning into the generic card dashboard.
+ *
+ * Both themes need their own values, not one set with the alpha nudged. On the
+ * bone ground a shadow is the theme's own warm ink at low alpha. On the warm
+ * off-black ground a blurred dark shadow is nearly invisible, so the dark
+ * ladder leans on pure black at higher alpha for the cast and adds a 1px
+ * top-edge highlight — light catching the near edge is what actually separates
+ * a surface from a dark ground.
+ *
+ * Also here:
+ *   --radius-control / -surface / -grid, --radius, --hairline
+ *                           generated from design/tokens.json, because these
+ *                           are the values that silently drifted between the
+ *                           two apps (see design/README.md).
+ *   --overlay               one scrim COLOUR for every modal surface.
+ *                           Components keep their own alpha (dialog 0.70,
+ *                           sheet 0.80), so this is a hue, not a weight.
+ *
+ * Surfaces still step through the palette: --bg-canvas (the deepest ground)
+ * → --bg-wash → --bg-elevated → --bg-hover, each separated from its neighbour
+ * by --border-default.
  */
 
-:root,
-:root[data-theme="phthalo-green"] {
-  /* Warm pigment-black. Shadows under a bone theme lean green-black rather
-     than the blue-black the dark theme uses. */
-  --shadow-tint: 152 24% 10%;
-  --overlay: 150 30% 8%; /* #0e1a14 — the theme's own ink, not pure black */
-
-  --shadow-sm: 0 1px 2px 0 hsl(var(--shadow-tint) / 0.05),
-    0 4px 16px -4px hsl(var(--shadow-tint) / 0.12);
-  --shadow-md: 0 2px 8px 0 hsl(var(--shadow-tint) / 0.08),
-    0 16px 40px -12px hsl(var(--shadow-tint) / 0.2);
-  --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.35),
-    0 12px 32px -10px hsl(var(--accent) / 0.18);
+:root {
+/* @tokens:begin geometry */
+  /* Three radii, one per kind of thing. A control is pressed or typed into,
+     a surface floats above the page, and a data grid stays square because
+     rounding one is the clearest tell of a generic dashboard template. */
+  --radius-control: 8px;
+  --radius-surface: 12px;
+  --radius-grid: 0px;
+  /* Alias kept so third-party components that read --radius still work. */
+  --radius: var(--radius-control);
+  --hairline: 1px;
+/* @tokens:end geometry */
 }
 
-/*
- * Dark: the tint is the same 220 40% 2% that was inlined at fdc3074, and the
- * alphas are unchanged, so every resolved shadow value is byte-identical to
- * the previous .dark block. --overlay is pure black, which is what
- * dialog/sheet used before tokenisation.
- */
+:root,
+:root[data-theme="graphite"] {
+  /* The theme's own ink, not pure black — a bone-ground theme scrimmed with
+     pure black reads as a hole cut in the page rather than as dimmed panel. */
+  --overlay: 30 13% 14%; /* #28241f */
+
+  /* Cast in the theme's own ink for the same reason the scrim is. Two layers
+     per step from --shadow-lift up: a tight one that reads as contact and a
+     wide one that reads as distance. */
+  --shadow-color: 30 13% 14%; /* #28241f */
+  --shadow-contact: 0 1px 2px hsl(var(--shadow-color) / 0.07);
+  --shadow-lift:
+    0 1px 2px hsl(var(--shadow-color) / 0.08),
+    0 4px 12px hsl(var(--shadow-color) / 0.1);
+  --shadow-float:
+    0 2px 4px hsl(var(--shadow-color) / 0.08),
+    0 12px 28px hsl(var(--shadow-color) / 0.14);
+  --shadow-overlay:
+    0 4px 8px hsl(var(--shadow-color) / 0.1),
+    0 24px 56px hsl(var(--shadow-color) / 0.2);
+}
+
 :root[data-theme="dark"] {
-  --shadow-tint: 220 40% 2%;
   --overlay: 0 0% 0%;
 
-  --shadow-sm: 0 1px 2px 0 hsl(var(--shadow-tint) / 0.4),
-    0 4px 16px -4px hsl(var(--shadow-tint) / 0.5);
-  --shadow-md: 0 2px 8px 0 hsl(var(--shadow-tint) / 0.45),
-    0 16px 40px -12px hsl(var(--shadow-tint) / 0.6);
-  --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.4),
-    0 14px 40px -12px hsl(var(--accent) / 0.22);
+  /* Pure black at higher alpha: the ground is already #181411, so a warm
+     shadow on it is invisible. The inset hairline of white on the top edge is
+     doing most of the separating — it is the near edge catching light. */
+  --shadow-color: 0 0% 0%;
+  --shadow-contact:
+    0 1px 2px hsl(var(--shadow-color) / 0.4),
+    inset 0 1px 0 hsl(0 0% 100% / 0.03);
+  --shadow-lift:
+    0 1px 2px hsl(var(--shadow-color) / 0.45),
+    0 4px 12px hsl(var(--shadow-color) / 0.4),
+    inset 0 1px 0 hsl(0 0% 100% / 0.05);
+  --shadow-float:
+    0 2px 4px hsl(var(--shadow-color) / 0.5),
+    0 12px 28px hsl(var(--shadow-color) / 0.5),
+    inset 0 1px 0 hsl(0 0% 100% / 0.06);
+  --shadow-overlay:
+    0 4px 8px hsl(var(--shadow-color) / 0.55),
+    0 24px 56px hsl(var(--shadow-color) / 0.6),
+    inset 0 1px 0 hsl(0 0% 100% / 0.07);
 }

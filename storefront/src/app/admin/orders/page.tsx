@@ -1,7 +1,8 @@
-import Link from "next/link";
-
+import { FilterPills } from "@/components/admin/filter-pills";
 import { RefundButton } from "@/components/admin/refund-button";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { adminFetch, type AdminOrder } from "@/lib/admin";
 
 interface PageProps {
@@ -21,9 +22,9 @@ export default async function AdminOrdersPage({
   searchParams,
 }: PageProps): Promise<React.ReactElement> {
   const status = (FILTERS as readonly string[]).includes(searchParams.status ?? "")
-    ? searchParams.status
+    ? (searchParams.status ?? "all")
     : "all";
-  const query = status && status !== "all" ? `?status=${status}` : "";
+  const query = status !== "all" ? `?status=${status}` : "";
 
   let orders: AdminOrder[] = [];
   let error: string | null = null;
@@ -35,71 +36,54 @@ export default async function AdminOrdersPage({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs uppercase tracking-widest text-foreground/50 mr-2">
-          Filter
-        </span>
-        {FILTERS.map((f) => {
-          const active = (status ?? "all") === f;
-          return (
-            <Link
-              key={f}
-              href={f === "all" ? "/admin/orders" : `/admin/orders?status=${f}`}
-              className={`px-3 py-1 text-xs rounded-full border ${
-                active
-                  ? "bg-foreground text-background border-foreground"
-                  : "border-foreground/20 text-foreground/70 hover:border-foreground/50"
-              }`}
-            >
-              {f}
-            </Link>
-          );
-        })}
-      </div>
+      <FilterPills basePath="/admin/orders" filters={FILTERS} active={status} />
 
-      {error && (
-        <div className="rounded border border-destructive/30 bg-destructive/5 p-4 text-sm">
+      {error ? (
+        <div
+          role="alert"
+          className="border border-destructive/30 bg-destructive/5 p-4 text-sm"
+        >
           Couldn&apos;t load orders: {error}
         </div>
-      )}
+      ) : null}
 
-      <div className="rounded-lg border border-foreground/10 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-foreground/5 text-xs uppercase tracking-widest text-foreground/50">
-            <tr>
-              <th className="text-left px-4 py-3">Order</th>
-              <th className="text-left px-4 py-3">Kind</th>
-              <th className="text-left px-4 py-3">Status</th>
-              <th className="text-right px-4 py-3">Amount</th>
-              <th className="text-right px-4 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Card padding="none">
+        <Table>
+          <THead>
+            <TR>
+              <TH>Order</TH>
+              <TH>Kind</TH>
+              <TH>Status</TH>
+              <TH numeric>Amount</TH>
+              <TH numeric>Action</TH>
+            </TR>
+          </THead>
+          <TBody>
             {orders.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-foreground/50">
+              <TR>
+                <TD colSpan={5} className="py-10 text-center text-muted">
                   No orders.
-                </td>
-              </tr>
+                </TD>
+              </TR>
             ) : (
               orders.map((o) => (
-                <tr
+                <TR
                   key={o.id}
-                  className="border-t border-foreground/10 hover:bg-foreground/[.02]"
+                  className="transition-colors duration-standard ease-morph hover:bg-foreground/[.02]"
                 >
-                  <td className="px-4 py-3">
+                  <TD>
                     <div className="font-mono text-xs">{o.id.slice(0, 8)}…</div>
-                    <div className="text-xs text-foreground/50">
+                    <div className="text-xs text-muted">
                       {new Date(o.created_at).toLocaleString()}
                     </div>
-                    {o.stripe_payment_intent_id && (
-                      <div className="text-[10px] text-foreground/40 font-mono">
+                    {o.stripe_payment_intent_id ? (
+                      <div className="font-mono text-[10px] text-muted">
                         {o.stripe_payment_intent_id}
                       </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-xs">{o.kind}</td>
-                  <td className="px-4 py-3">
+                    ) : null}
+                  </TD>
+                  <TD className="text-xs">{o.kind}</TD>
+                  <TD>
                     <Badge
                       variant={
                         o.status === "paid"
@@ -111,23 +95,21 @@ export default async function AdminOrdersPage({
                     >
                       {o.status}
                     </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {dollars(o.amount_cents)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
+                  </TD>
+                  <TD numeric>{dollars(o.amount_cents)}</TD>
+                  <TD numeric>
                     <RefundButton
                       orderId={o.id}
                       status={o.status}
                       hasPaymentIntent={Boolean(o.stripe_payment_intent_id)}
                     />
-                  </td>
-                </tr>
+                  </TD>
+                </TR>
               ))
             )}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </Table>
+      </Card>
     </div>
   );
 }

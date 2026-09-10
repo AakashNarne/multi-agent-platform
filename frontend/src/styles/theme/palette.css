@@ -14,9 +14,16 @@
  * (bg-canvas/70 etc.) keep working. Source hex in the trailing comment.
  *
  * Theme selection is by data-attribute (next-themes attribute="data-theme").
- * `:root` on its own repeats the phthalo-green values as the no-JS and
- * pre-hydration fallback; the :root[data-theme=…] blocks that follow win by
- * specificity, so a stamped document is never ambiguous.
+ * `:root` on its own repeats the graphite values as the no-JS and pre-hydration
+ * fallback; the :root[data-theme=…] blocks that follow win by specificity, so a
+ * stamped document is never ambiguous.
+ *
+ * IDENTITY. "Graphite & Cobalt", picked from the /lab direction demo. The
+ * ground is a warm bone off-white and the neutral ramp is warm graphite (hue
+ * 28–32, low saturation) at both ends — one pigment, not two unrelated greys.
+ * The one saturated colour is a deep drafting cobalt, never a gradient and
+ * never a glow. This replaces the phthalo-green identity wholesale; the
+ * two-tier architecture and the cross-app map_theme contract are unchanged.
  *
  * Contrast measured with culori wcagContrast against the surface each token
  * actually sits on — see THEME.md §Themes for the full table.
@@ -30,67 +37,69 @@
    and are overwritten at runtime by lib/theme/accent-scale.ts when the user
    picks a custom accent (which regenerates BOTH ladders from one hex).
 
-   The light ladder is the Phthalo Green scale, generated with the exact
-   LIGHT_L / LIGHT_C ladders in accent-scale.ts from base #123524, so the
-   stylesheet default and a user explicitly re-picking Phthalo agree to the
-   digit. The dark ladder stays Apple Action Blue, unchanged from fdc3074 —
-   the dark theme is a fixed visual reference.
+   Both ladders are generated with the exact LIGHT_L / LIGHT_C / DARK_L /
+   DARK_C ladders in accent-scale.ts from base #2757cc, so the stylesheet
+   default and a user explicitly re-picking Cobalt agree to the digit. Under
+   phthalo the dark ladder was a different pigment (Apple Action Blue) from the
+   light one, which meant the two halves of the default could drift apart
+   unnoticed; one base hex for both removes that.
    ========================================================================== */
 
 :root {
-  /* Phthalo Green — OKLCH L 0.298 / C 0.051 / H 159.7 (base #123524). */
-  --accent-light-50: 144 31% 96%; /* #f3f8f5 */
-  --accent-light-100: 144 28% 92%; /* #e5f0e9 */
-  --accent-light-200: 144 24% 84%; /* #cde0d5 */
-  --accent-light-300: 145 20% 73%; /* #aec8b9 */
-  --accent-light-400: 145 17% 60%; /* #89ab97 */
-  --accent-light-500: 146 15% 49%; /* #6b907b */
-  --accent-light-600: 147 17% 41%; /* #577b67 */
-  --accent-light-700: 147 20% 34%; /* #466a56 — --accent, 5.63:1 on canvas */
-  --accent-light-800: 147 23% 26%; /* #345242 — --text-accent, 8.00:1 */
-  --accent-light-900: 148 27% 19%; /* #243f30 */
-  --accent-light-950: 148 33% 12%; /* #15291e */
+  /* Cobalt — OKLCH C 0.189 / H 263.9 (base #2757cc). */
+  --accent-light-50: 220 100% 98%; /* #f3f7ff */
+  --accent-light-100: 220 100% 95%; /* #e4edff */
+  --accent-light-200: 220 100% 89%; /* #c9dbff */
+  --accent-light-300: 220 100% 82%; /* #a2c1ff */
+  --accent-light-400: 221 100% 72%; /* #709eff */
+  --accent-light-500: 222 91% 63%; /* #497ef6 */
+  --accent-light-600: 222 72% 54%; /* #3568de — --accent, 4.20:1 on canvas */
+  --accent-light-700: 223 69% 47%; /* #2555c9 */
+  --accent-light-800: 223 76% 37%; /* #173fa5 — --text-accent, 7.68:1 */
+  --accent-light-900: 223 84% 28%; /* #0b2d84 */
+  --accent-light-950: 225 93% 19%; /* #041b5e */
 
-  /* Apple Action Blue — unchanged from fdc3074. */
-  --accent-dark-50: 210 100% 93%;
-  --accent-dark-100: 210 100% 88%;
-  --accent-dark-200: 210 100% 82%;
-  --accent-dark-300: 209 100% 70%;
-  --accent-dark-400: 209 100% 58%; /* #2997ff signal blue */
-  --accent-dark-500: 210 100% 52%;
-  --accent-dark-600: 210 100% 45%; /* #0071e3 action blue */
-  --accent-dark-700: 210 100% 38%;
-  --accent-dark-800: 210 100% 30%;
-  --accent-dark-900: 210 100% 22%;
-  --accent-dark-950: 210 100% 14%;
+  /* Same pigment, dark ladder: mids run brighter against the black canvas. */
+  --accent-dark-50: 220 100% 93%; /* #dde8ff */
+  --accent-dark-100: 220 100% 88%; /* #c4d8ff */
+  --accent-dark-200: 220 100% 83%; /* #a7c4ff */
+  --accent-dark-300: 221 100% 74%; /* #7aa5ff */
+  --accent-dark-400: 221 100% 67%; /* #588cff — --text-accent, 5.76:1 */
+  --accent-dark-500: 222 85% 60%; /* #4377ef */
+  --accent-dark-600: 222 72% 54%; /* #3568de — --accent, white on it 5.02:1 */
+  --accent-dark-700: 223 71% 46%; /* #2251c6 */
+  --accent-dark-800: 223 78% 36%; /* #143ca1 */
+  --accent-dark-900: 224 87% 27%; /* #092a81 */
+  --accent-dark-950: 225 93% 19%; /* #041b5e */
 }
 
 /* ==========================================================================
-   PHTHALO GREEN — the default theme.
+   GRAPHITE — the default theme.
 
-   Ground is a warm bone off-white (hue ~40, OKLCH L 0.974); ink is
-   phthalo-tinted rather than neutral, so headings and body sit in the same
-   hue family as the accent instead of fighting it. Neutral ramp runs warm at
-   the light end and turns green as it darkens — the two ends of one pigment,
-   not two unrelated greys.
+   Ground is bone (#efeae6), deliberately several steps below the near-white
+   canvas the earlier palette used: a near-white page under near-black ink is
+   the harshest pairing available and is most of what reads as unfinished.
+   Ink is softened to match (#28241f, still AAA at 12.96:1). Surfaces keep the
+   light-theme convention — elevated is *lighter* than canvas, hover is the one
+   step that darkens.
    ========================================================================== */
 
 :root,
-:root[data-theme="phthalo-green"] {
+:root[data-theme="graphite"] {
   color-scheme: light;
 
-  /* ---- PRIMITIVES: bone neutral ramp. gray-50 lightest, gray-950 ink. ---- */
-  --gray-50: 40 30% 96%; /* #f8f6f2 Bone */
-  --gray-100: 43 23% 94%; /* #f3f1ec */
-  --gray-200: 42 19% 90%; /* #eae7e0 */
-  --gray-300: 42 16% 84%; /* #dcd8cf hairline */
-  --gray-400: 42 14% 76%; /* #cbc6ba */
-  --gray-500: 42 10% 62%; /* #a8a294 */
-  --gray-600: 60 4% 50%; /* #83837a */
-  --gray-700: 142 7% 33%; /* #4f5a53 */
-  --gray-800: 147 9% 25%; /* #39443e */
-  --gray-900: 152 16% 16%; /* #23302a */
-  --gray-950: 150 30% 8%; /* #0e1a14 Pigment — 16.54:1 on canvas */
+  /* ---- PRIMITIVES: warm graphite ramp. gray-50 lightest, gray-950 ink. ---- */
+  --gray-50: 28 24% 92%; /* #efeae6 Bone */
+  --gray-100: 28 20% 89%; /* #e9e3dd */
+  --gray-200: 28 18% 85%; /* #e0d8d2 */
+  --gray-300: 28 17% 79%; /* #d3c9c0 hairline */
+  --gray-400: 28 14% 71%; /* #beb3a9 */
+  --gray-500: 30 10% 58%; /* #9c9188 */
+  --gray-600: 30 8% 46%; /* #7f766e */
+  --gray-700: 30 9% 33%; /* #5c544d */
+  --gray-800: 30 10% 25%; /* #47403a */
+  --gray-900: 30 11% 19%; /* #36302b */
+  --gray-950: 30 13% 14%; /* #28241f Ink — 12.96:1 on canvas */
 
   --accent-50: var(--accent-light-50);
   --accent-100: var(--accent-light-100);
@@ -107,84 +116,130 @@
   /* ---- SEMANTIC: surfaces. Ladder monotonic canvas < wash < elevated, with
      hover the one step that darkens (a light theme elevates toward white and
      presses toward shadow). ---- */
-  --bg-canvas: var(--gray-50); /* #f8f6f2 */
-  --bg-elevated: 45 100% 99%; /* #fffefb — warm white, not pure */
-  --bg-wash: var(--gray-100); /* #f3f1ec */
-  --bg-hover: var(--gray-200); /* #eae7e0 */
-  --bg-fill: 43 19% 86%; /* #e2ded4 */
+  --bg-canvas: var(--gray-50); /* #efeae6 */
+  --bg-elevated: 30 28% 95%; /* #f6f2ef — warm, deliberately not white */
+  --bg-wash: var(--gray-100); /* #e9e3dd */
+  --bg-hover: var(--gray-200); /* #e0d8d2 */
+  --bg-fill: 28 16% 83%; /* #dbd3cd */
 
   /* ---- SEMANTIC: ink. Ratios below are against canvas / elevated. ---- */
-  --text-primary: var(--gray-950); /* #0e1a14 — 16.54 / 17.70 (AAA) */
-  --text-secondary: var(--gray-700); /* #4f5a53 — 6.66 / 7.13 */
-  --text-muted: 150 4% 41%; /* #646c68 — 5.01 / 5.36 */
-  --text-metadata: 148 7% 39%; /* #5d6a63 — 5.25 / 5.62, mono micro-labels */
+  --text-primary: var(--gray-950); /* #28241f — 12.96 / 13.88 (AAA) */
+  --text-secondary: var(--gray-700); /* #5c544d — 6.23 / 6.67 */
+  --text-muted: 30 6% 40%; /* #6c6660 — 4.75 / 5.09 */
+  --text-metadata: 30 7% 38%; /* #68615a — 5.13 / 5.49, mono micro-labels */
 
-  /* --accent points at step 700, not 600: on this ground step 600 measures
-     4.39:1 and misses AA. 700 gives 5.63:1, and white on it gives 6.08:1 so
-     accent-filled buttons stay legible. Holds for any user-picked accent
-     too — the generator's step 700 sits at a fixed OKLCH L of 0.49. */
-  --text-accent: var(--accent-800); /* #345242 — 8.00:1, links */
-  --accent: var(--accent-700); /* #466a56 — 5.63:1 */
-  --accent-contrast: 0 0% 100%; /* white on --accent = 6.08:1 */
+  /* --accent points at step 600, not 700. Step 600 measures 4.20:1 on this
+     ground — under the 4.5:1 text floor but comfortably over the 3:1 floor for
+     a fill, which is all --accent is now: every place that rendered it as text
+     was migrated to --text-accent (step 800, 7.68:1). White on step 600 is
+     5.02:1, so accent-filled buttons keep their labels. Both figures hold for
+     any user-picked accent because accent-scale.ts fixes lightness per step.
+     If --accent ever moves off 600, update the LIGHT_L index in
+     accent-scale.ts#generateAccentScales or the on-accent colour breaks
+     silently for custom accents. ---- */
+  --text-accent: var(--accent-800); /* #173fa5 — 7.68:1, links and accent text */
+  --accent: var(--accent-600); /* #3568de — 4.20:1, fill only */
+  --accent-contrast: 0 0% 100%; /* white on --accent = 5.02:1 */
   --accent-fg: var(--accent-light-fg, var(--accent-contrast));
 
-  --border-default: var(--gray-300); /* #dcd8cf */
-  --border-strong: 42 10% 55%; /* #9a9382 */
-  --ring-focus: var(--accent-700); /* 5.63 / 6.02 / 5.38 / 4.92 — all ≥3 */
+  --border-default: var(--gray-300); /* #d3c9c0 */
+  --border-strong: 30 9% 55%; /* #978c82 */
+  --ring-focus: var(--accent-600); /* 4.20 canvas / 4.51 elevated — both ≥3 */
 
-  /* ---- STATUS (destructive / success / warning UI). Retuned from the Apple
-     HIG values, which were drawn for a white ground and go pale on bone. The
-     success hue is deliberately pulled to leaf (H 93) so a success badge is
-     never mistaken for accent chrome. ---- */
-  --status-success: 93 65% 27%; /* #3f7018 — 5.49:1 */
-  --status-warning: 35 100% 29%; /* #945700 — 5.37:1 */
-  --status-destructive: 4 71% 45%; /* #c22b21 — 5.31:1 */
+  /* ---- STATUS (destructive / success / warning UI). Retuned for the bone
+     ground, which is darker than the near-white these were originally drawn
+     for. Success returns to a true green (hue 145): under phthalo it had to be
+     pushed to leaf so a success badge was not mistaken for accent chrome, and
+     a cobalt accent removes that constraint. ---- */
+  --status-success: 145 63% 26%; /* #196c3b — 5.42:1 */
+  --status-warning: 33 100% 28%; /* #8f4f00 — 5.39:1 */
+  --status-destructive: 4 74% 40%; /* #b1251b — 5.59:1 */
 
   /* ---- AGENT STATE PALETTE. Same six roles as dark, reinterpreted for a
-     light ground: lightness pulled down until each clears AA as text (idle
-     is a dot-only neutral and clears the 3:1 non-text floor at 4.32).
+     light ground: lightness pulled down until each clears AA as text (idle is
+     a dot-only neutral and clears the 3:1 non-text floor at 3.95).
 
-     success moved off the accent hue. The fdc3074 value #1f9d57 sits at
-     HSL hue 147 — the same hue as Phthalo — so on this theme it read as
-     "accent" rather than "succeeded". It is now leaf green at hue 90, 57°
-     clear of the accent while still unambiguously green. ---- */
-  --state-idle: 137 3% 45%; /* #6f7671 — 4.32:1 (dot) */
-  --state-thinking: 250 40% 49%; /* #5b4bb0 — 6.32:1 */
-  --state-awaiting: 35 100% 32%; /* #a35f00 — 4.64:1 */
-  --state-running: 210 89% 38%; /* #0b62b8 — 5.63:1 */
-  --state-success: 90 60% 30%; /* #4e7c1f — 4.60:1, 57° off accent */
-  --state-failed: 0 63% 46%; /* #bf2b2b — 5.41:1 */
+     running moved off blue. Its previous value #0b62b8 sits at hue 210, ~10°
+     from the cobalt accent — on this theme a "running" dot read as accent
+     chrome rather than as a state. It is now teal at hue 187, 33° clear of the
+     accent and unambiguously not a brand colour. ---- */
+  --state-idle: 30 5% 45%; /* #78736d — 3.95:1 (dot) */
+  --state-thinking: 268 45% 46%; /* #7241aa — 5.80:1 */
+  --state-awaiting: 33 100% 30%; /* #995400 — 4.86:1 */
+  --state-running: 187 100% 26%; /* #007585 — 4.53:1, 33° off accent */
+  --state-success: 145 63% 26%; /* #196c3b — 5.42:1 */
+  --state-failed: 4 74% 40%; /* #b1251b — 5.59:1 */
+
+  /* ---- CATEGORICAL CHART RAMP. Deliberately borrows neither the brand accent
+     nor any status colour: monitoring/page.tsx previously drew "completed" in
+     --accent and "failed" in --status-destructive inside one stacked bar, so a
+     palette change could silently put two adjacent series in the same hue
+     family. No blue appears here at all, which makes that class of collision
+     impossible rather than merely unlikely. Five hues, ≥50° apart, all AA on
+     canvas and elevated. ---- */
+  --chart-1: 187 90% 25%; /* #066c79 teal — 5.16:1 */
+  --chart-2: 33 92% 31%; /* #985606 amber — 4.80:1 */
+  --chart-3: 280 48% 45%; /* #853caa violet — 5.48:1 */
+  --chart-4: 330 62% 40%; /* #a52766 rose — 5.72:1 */
+  --chart-5: 120 40% 30%; /* #2e6b2e moss — 5.40:1 */
+
+  /* ---- DISPLAY SIBLINGS. The ramp above is muted so it passes AA as text.
+     Saturation and AA pull in opposite directions, so rather than compromise
+     one ramp, there are two: --chart-N stays the readable one and is what any
+     label, legend or small mark uses; --chart-N-display is the saturated
+     sibling, and is only ever spent on large graphics — the instrument's
+     strokes and fills, an accent bar, a display-size headline — where the
+     3:1 large-text threshold applies instead of 4.5:1. Ratios below are
+     against canvas; the lowest is 3.19:1. ---- */
+  --chart-1-display: 187 100% 32%; /* #0090a3 — 3.19:1 */
+  --chart-2-display: 30 100% 40%; /* #cc6600 — 3.22:1 */
+  --chart-3-display: 280 70% 52%; /* #a12fda — 4.47:1 */
+  --chart-4-display: 330 85% 48%; /* #e2127a — 3.82:1 */
+  --chart-5-display: 128 60% 34%; /* #238b31 — 3.68:1 */
+
+  /* Glow. Consumed only as hsl(var(--chart-N-glow) / a) inside a drop-shadow
+     or box-shadow, never as a foreground colour — nothing here is required to
+     pass any contrast threshold. On a bone ground a glow reads as a soft
+     tinted halo rather than as light, so these match the display hue —
+     written out rather than aliased with var(), because these are read from
+     getComputedStyle in canvas code that needs a real triplet back. */
+  --chart-1-glow: 187 100% 32%;
+  --chart-2-glow: 30 100% 40%;
+  --chart-3-glow: 280 70% 52%;
+  --chart-4-glow: 330 85% 48%;
+  --chart-5-glow: 128 60% 34%;
 
   /* Backdrop grid line colour (consumed as hsl(var(--grid) / a)). */
-  --grid: 150 30% 8%;
-  --radius: 0.375rem;
+  --grid: 30 13% 14%;
 }
 
 /* ==========================================================================
    DARK — opt-in.
 
-   Every value below is carried over verbatim from the .dark block at
-   fdc3074. This theme is a fixed reference: a diff in its rendered
-   appearance is a bug, not an improvement. Only the selector changed.
+   Warmed to match the new identity: the ramp was a cool slate (hue ≈ 213–216)
+   inherited from the phthalo palette, which put the dark theme in a different
+   pigment family from the light one. It is now the same warm graphite hue,
+   inverted. Structure is unchanged — off-black canvas rather than pure #000,
+   which precludes surface elevation and strains OLED, and the same monotonic
+   canvas < wash < elevated < hover ladder.
    ========================================================================== */
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* ---- PRIMITIVES: neutral ramp, dark (USEJARVIS cool-tinted slate,
-     hue ≈ 213–216. Inverse role ladder: gray-50 is the deepest surface,
-     gray-950 the strongest ink). ---- */
-  --gray-50: 216 16% 6%; /* #0d0f12 canvas-tone */
-  --gray-100: 214 15% 9%; /* #14171b */
-  --gray-200: 216 16% 13%; /* #1b1f25 */
-  --gray-300: 214 14% 19%; /* #2a3038 hairline */
-  --gray-400: 215 14% 26%; /* #3a424d */
-  --gray-500: 213 12% 34%; /* #4c5661 */
-  --gray-600: 212 8% 52%; /* #7c858f */
-  --gray-700: 216 10% 71%; /* #aeb4bd */
-  --gray-800: 213 15% 80%; /* #c4ccd4 */
-  --gray-900: 213 18% 88%; /* #dbe0e6 */
-  --gray-950: 216 20% 93%; /* #e9ecf1 Pearl */
+  /* ---- PRIMITIVES: warm graphite ramp, dark. Inverse role ladder: gray-50 is
+     the deepest surface, gray-950 the strongest ink. ---- */
+  --gray-50: 30 16% 8%; /* #181411 canvas-tone */
+  --gray-100: 30 15% 10%; /* #1d1a16 */
+  --gray-200: 30 14% 13%; /* #26211d */
+  --gray-300: 32 8% 21%; /* #3a3631 hairline */
+  --gray-400: 30 9% 30%; /* #534d46 */
+  --gray-500: 30 8% 40%; /* #6e675f */
+  --gray-600: 28 6% 54%; /* #918983 */
+  --gray-700: 30 10% 71%; /* #bcb5ae */
+  --gray-800: 30 13% 80%; /* #d3ccc4 */
+  --gray-900: 30 16% 87%; /* #e3ded9 */
+  --gray-950: 30 20% 93%; /* #f1ece7 Pearl */
 
   --accent-50: var(--accent-dark-50);
   --accent-100: var(--accent-dark-100);
@@ -198,39 +253,58 @@
   --accent-900: var(--accent-dark-900);
   --accent-950: var(--accent-dark-950);
 
-  /* ---- SEMANTIC TOKENS, dark (color_defaults_research.md §1.5/§5.4: off-black
-     canvas — pure #000 precludes surface elevation and strains OLED.
-     OKLCH L=0.168. Ladder monotonic: canvas 6% < wash 9% < elevated 13% <
-     hover 18%). ---- */
-  --bg-canvas: 216 16% 6%; /* #0d0f12 (off-black cool) */
-  --bg-elevated: 216 16% 13%; /* #1b1f25 graphite surface */
-  --bg-wash: 214 15% 9%; /* #14171b deep surface */
-  --bg-hover: 215 13% 18%; /* #272c33 elevated surface */
-  --bg-fill: 215 13% 18%; /* #272c33 */
-  --text-primary: 213 18% 88%; /* #dbe0e6 — ~87% white (research §5.4 anti-halation). 14.46:1 vs canvas. */
-  --text-secondary: 216 10% 71%; /* #aeb4bd 9.20:1 */
-  --text-muted: 212 8% 52%; /* #7c858f 5.13:1 */
-  --text-metadata: 213 8% 58%; /* #8a929c mono micro-label ink, 6.10:1 */
-  --text-accent: var(--accent-400); /* #2997ff Signal Blue */
-  --accent: var(--accent-600); /* #0071e3 — constant across modes */
+  /* ---- SEMANTIC TOKENS, dark. Ladder monotonic: canvas 8% < wash 10% <
+     elevated 13% < hover 18%. ---- */
+  --bg-canvas: 30 16% 8%; /* #181411 (off-black warm) */
+  --bg-elevated: 30 14% 13%; /* #26211d graphite surface */
+  --bg-wash: 30 15% 10%; /* #1d1a16 deep surface */
+  --bg-hover: 30 12% 18%; /* #332e28 elevated surface */
+  --bg-fill: 30 12% 18%; /* #332e28 */
+  --text-primary: 30 16% 87%; /* #e3ded9 — ~87% white (anti-halation). 13.66:1 vs canvas. */
+  --text-secondary: 30 10% 71%; /* #bcb5ae — 9.03:1 */
+  --text-muted: 28 6% 54%; /* #918983 — 5.32:1 */
+  --text-metadata: 28 7% 60%; /* #a09992 mono micro-label ink, 6.47:1 */
+  --text-accent: var(--accent-400); /* #588cff — 5.76:1 */
+  --accent: var(--accent-600); /* #3568de — 3.65:1, constant across modes */
   --accent-contrast: 0 0% 100%;
   --accent-fg: var(--accent-dark-fg, var(--accent-contrast));
-  --border-default: 214 14% 19%; /* #2a3038 */
-  --border-strong: 215 14% 26%; /* #3a424d */
-  --ring-focus: var(--accent-400); /* #2997ff brighter on dark */
-  --status-success: 135 64% 50%; /* #30d158 */
-  --status-warning: 36 100% 52%; /* #ff9f0a */
-  --status-destructive: 3 100% 61%; /* #ff453a */
+  --border-default: 32 8% 21%; /* #3a3631 */
+  --border-strong: 30 9% 30%; /* #534d46 */
+  --ring-focus: var(--accent-400); /* #588cff brighter on dark */
+  --status-success: 145 55% 52%; /* #41c879 — 8.49:1 */
+  --status-warning: 36 100% 55%; /* #ffa31a — 9.15:1 */
+  --status-destructive: 3 100% 68%; /* #ff645c — 6.29:1 */
 
-  /* Agent state palette, dark — brightened + desaturated per research §5.4
-     (matches USEJARVIS dark-scene lift: #e63b2e→#ff6a5c etc.). */
-  --state-idle: 214 9% 46%; /* #6b7480 */
-  --state-thinking: 250 100% 76%; /* #9b87ff */
-  --state-awaiting: 39 88% 59%; /* #f2b23a */
-  --state-running: 219 100% 68%; /* #5c95ff */
-  --state-success: 147 49% 51%; /* #46c07d */
-  --state-failed: 5 100% 68%; /* #ff6a5c */
+  /* Agent state palette, dark — brightened and desaturated against the black
+     canvas. running is teal here too, for the same reason as light. */
+  --state-idle: 30 6% 48%; /* #827a73 — 4.35:1 */
+  --state-thinking: 268 100% 78%; /* #c38fff — 7.56:1 */
+  --state-awaiting: 39 88% 59%; /* #f2b23a — 9.77:1 */
+  --state-running: 187 78% 55%; /* #33d1e6 — 9.91:1 */
+  --state-success: 145 55% 52%; /* #41c879 — 8.49:1 */
+  --state-failed: 5 100% 68%; /* #ff695c — 6.48:1 */
 
-  --grid: 214 16% 90%;
-  --radius: 0.375rem;
+  /* Categorical chart ramp, dark. Same five hues, lifted. */
+  --chart-1: 187 70% 52%; /* #2fc6da teal — 8.91:1 */
+  --chart-2: 39 88% 59%; /* #f2b23a amber — 9.77:1 */
+  --chart-3: 278 95% 78%; /* #d592fc violet — 8.12:1 */
+  --chart-4: 330 75% 68%; /* #eb70ad rose — 6.48:1 */
+  --chart-5: 120 40% 58%; /* #69bf69 moss — 8.04:1 */
+
+  /* Display siblings, dark. Contrast is not the constraint on this ground —
+     every one of these clears 7:1 — so they are pushed for saturation, which
+     is what makes a stroke read as lit rather than as drawn. */
+  --chart-1-display: 187 90% 60%; /* #3ddff5 — 11.41:1 */
+  --chart-2-display: 39 100% 64%; /* #ffbf47 — 11.12:1 */
+  --chart-3-display: 278 100% 80%; /* #da99ff — 8.68:1 */
+  --chart-4-display: 330 95% 72%; /* #fb74b8 — 7.22:1 */
+  --chart-5-display: 128 60% 62%; /* #64d873 — 10.13:1 */
+
+  --chart-1-glow: 187 90% 60%;
+  --chart-2-glow: 39 100% 64%;
+  --chart-3-glow: 278 100% 80%;
+  --chart-4-glow: 330 95% 72%;
+  --chart-5-glow: 128 60% 62%;
+
+  --grid: 30 16% 87%;
 }

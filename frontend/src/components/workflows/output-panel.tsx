@@ -5,11 +5,22 @@ import { Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
 
 import { MarkdownContent } from "@/components/agents/markdown-content";
 import { describeEvent, eventTypeColor } from "@/components/runs/event-format";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Blanking } from "@/components/panel/blanking";
+import { StatusReadout, type Status } from "@/components/panel/status-mark";
+import { Tape, TapeRow } from "@/components/panel/tape";
+import { ToolButton } from "@/components/panel/toolbar";
 import type { WorkflowRunState } from "@/components/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
+
+/**
+ * The drawer under the canvas: what the current run produced, and the raw
+ * event stream behind it.
+ *
+ * Same instrument geometry as the run console — a 24px title bar, mono
+ * controls, and an event tape rather than a bulleted list — so the two places
+ * a run is watched from read as one surface.
+ */
 
 interface OutputPanelProps {
   runState: WorkflowRunState;
@@ -26,6 +37,14 @@ interface OutputPanelProps {
 
 type Tab = "result" | "activity";
 
+const RUN_STATUS: Record<WorkflowRunState["runStatus"], Status> = {
+  idle: "idle",
+  pending: "queued",
+  running: "running",
+  completed: "ok",
+  failed: "failed",
+};
+
 export function OutputPanel({
   runState,
   events,
@@ -38,86 +57,96 @@ export function OutputPanel({
   nodeLabels,
 }: OutputPanelProps): React.ReactElement {
   const [tab, setTab] = React.useState<Tab>("result");
-  const activityRef = React.useRef<HTMLDivElement | null>(null);
 
-  React.useEffect(() => {
-    if (tab === "activity" && activityRef.current) {
-      activityRef.current.scrollTop = activityRef.current.scrollHeight;
-    }
-  }, [tab, events.length]);
-
-  const running = runState.runStatus === "running" || runState.runStatus === "pending";
+  const running =
+    runState.runStatus === "running" || runState.runStatus === "pending";
 
   return (
-    <div className="border-t border-faint bg-panel">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-6 h-10">
+    <div className="shrink-0 border-t border-faint bg-panel">
+      <div className="flex h-6 items-center gap-2.5 border-b border-faint px-2.5">
         <button
           type="button"
           onClick={onToggle}
-          className="flex items-center gap-2 text-sm font-medium hover:text-accent transition-colors"
+          className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata transition-colors duration-motion-standard ease-morph hover:text-foreground"
+          aria-expanded={expanded}
         >
-          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-          Output
+          {expanded ? (
+            <ChevronDown className="size-3" strokeWidth={2} />
+          ) : (
+            <ChevronUp className="size-3" strokeWidth={2} />
+          )}
+          output
         </button>
-        <StatusBadge status={runState.runStatus} />
-        <span className="font-mono text-xs text-muted">{activeRunId.slice(0, 8)}</span>
+        {runState.runStatus === "idle" ? null : (
+          <StatusReadout status={RUN_STATUS[runState.runStatus]}>
+            {runState.runStatus}
+          </StatusReadout>
+        )}
+        <span className="font-mono text-[10px] text-metadata">
+          {activeRunId.slice(0, 8)}
+        </span>
         {running ? (
-          <span className="text-xs text-muted">
+          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-metadata">
             {connected ? "live" : "connecting…"}
           </span>
         ) : null}
-        {streamError ? (
-          <span className="text-xs text-destructive">{streamError}</span>
+        {streamError !== null ? (
+          <span className="min-w-0 truncate font-mono text-[10px] text-destructive">
+            {streamError}
+          </span>
         ) : null}
+
         <div className="flex-1" />
-        <div className="flex items-center gap-1 text-xs">
+
+        <div className="flex border border-faint">
           <TabButton active={tab === "result"} onClick={() => setTab("result")}>
-            Result
+            result
           </TabButton>
-          <TabButton active={tab === "activity"} onClick={() => setTab("activity")}>
-            Activity
+          <TabButton
+            active={tab === "activity"}
+            onClick={() => setTab("activity")}
+          >
+            activity {events.length}
           </TabButton>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          onClick={onClose}
-          aria-label="close output panel"
-        >
-          <X className="h-4 w-4" />
-        </Button>
+        <ToolButton onClick={onClose} aria-label="close output panel">
+          <X className="size-2.5" strokeWidth={2} />
+        </ToolButton>
       </div>
 
       {expanded ? (
         tab === "result" ? (
-          <div className="h-72 overflow-y-auto border-t border-faint px-6 py-4">
+          <div className="flex h-64 flex-col overflow-y-auto px-2.5 py-2">
             <ResultView runState={runState} nodeLabels={nodeLabels} />
+            <Blanking />
           </div>
         ) : (
-          <div
-            ref={activityRef}
-            className="h-72 overflow-y-auto border-t border-faint px-6 py-4"
-          >
+          <div className="h-64">
             {events.length === 0 ? (
-              <div className="text-xs text-muted">no events yet</div>
+              <div className="flex h-full flex-col">
+                <div className="px-2.5 py-2 font-mono text-[11px] text-metadata">
+                  no events yet
+                </div>
+                <Blanking />
+              </div>
             ) : (
-              <ul className="space-y-1">
+              <Tape tailKey={events.length}>
                 {events.map((e, i) => (
-                  <li key={i} className="font-mono text-xs flex gap-2">
-                    <span className="text-muted shrink-0">
-                      {e.ts !== undefined
-                        ? new Date(e.ts * 1000).toLocaleTimeString()
-                        : ""}
-                    </span>
-                    <span className={eventTypeColor(e.type)}>{e.type}</span>
-                    <span className="text-muted flex-1 min-w-0 break-words">
-                      {describeEvent(e)}
-                    </span>
-                  </li>
+                  <TapeRow
+                    key={i}
+                    time={
+                      e.ts !== undefined
+                        ? new Date(e.ts * 1000).toLocaleTimeString("en-GB")
+                        : ""
+                    }
+                    phase={family(e.type)}
+                    tone="muted"
+                  >
+                    <span className={eventTypeColor(e.type)}>{e.type}</span>{" "}
+                    {describeEvent(e)}
+                  </TapeRow>
                 ))}
-              </ul>
+              </Tape>
             )}
           </div>
         )
@@ -133,18 +162,26 @@ function ResultView({
   runState: WorkflowRunState;
   nodeLabels: Record<string, string>;
 }): React.ReactElement {
-  const { runStatus, finalOutputs, nodeOutputs, nodeStatuses, skipReasons, nodeErrors, runError } =
-    runState;
+  const {
+    runStatus,
+    finalOutputs,
+    nodeOutputs,
+    nodeStatuses,
+    skipReasons,
+    nodeErrors,
+    runError,
+  } = runState;
 
   if (runStatus === "failed" && runError) {
     return (
-      <div className="text-sm text-destructive bg-destructive/10 border border-destructive/30 p-3 rounded-md">
+      <div className="border border-destructive/30 bg-destructive/10 p-2 font-mono text-[11px] text-destructive">
         {runError}
       </div>
     );
   }
 
-  const outputs = Object.keys(finalOutputs).length > 0 ? finalOutputs : nodeOutputs;
+  const outputs =
+    Object.keys(finalOutputs).length > 0 ? finalOutputs : nodeOutputs;
   const outputEntries = Object.entries(outputs);
   const skippedEntries = Object.entries(skipReasons);
   const failedEntries = Object.entries(nodeErrors);
@@ -155,31 +192,31 @@ function ResultView({
     failedEntries.length === 0
   ) {
     return (
-      <div className="text-sm text-muted">
+      <div className="font-mono text-[11px] text-metadata">
         {runStatus === "running" || runStatus === "pending"
-          ? "Running… results will appear here as each step finishes."
-          : "No output yet."}
+          ? "running — results appear here as each step finishes"
+          : "no output yet"}
       </div>
     );
   }
 
   // A single output is the common "just answer my question" case — show it
-  // full-width as the workflow's answer rather than as a labelled card.
+  // full-width as the workflow's answer rather than as a labelled block.
   const soleEntry =
-    outputEntries.length === 1 && skippedEntries.length === 0 && failedEntries.length === 0
+    outputEntries.length === 1 &&
+    skippedEntries.length === 0 &&
+    failedEntries.length === 0
       ? outputEntries[0]
       : undefined;
   if (soleEntry !== undefined) {
     const [nodeId, text] = soleEntry;
     return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted">
-            {nodeLabels[nodeId] ?? nodeId}
-          </span>
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <OutputLabel>{nodeLabels[nodeId] ?? nodeId}</OutputLabel>
           <CopyButton text={text} />
         </div>
-        <div className="text-sm">
+        <div className="text-[13px]">
           <MarkdownContent content={text} />
         </div>
       </div>
@@ -187,71 +224,70 @@ function ResultView({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-faint border border-faint">
       {outputEntries.map(([nodeId, text]) => (
-        <div key={nodeId} className="border border-faint rounded-md p-3 bg-canvas">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium">
+        <div key={nodeId} className="bg-canvas p-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <OutputLabel>
               {nodeLabels[nodeId] ?? nodeId}
-              {nodeStatuses[nodeId] === "running" ? (
-                <span className="text-muted"> · running…</span>
-              ) : null}
-            </span>
+              {nodeStatuses[nodeId] === "running" ? " · running" : ""}
+            </OutputLabel>
             <CopyButton text={text} />
           </div>
-          <div className="text-sm">
+          <div className="text-[13px]">
             <MarkdownContent content={text} />
           </div>
         </div>
       ))}
       {failedEntries.map(([nodeId, err]) => (
-        <div
-          key={nodeId}
-          className="border border-destructive/30 bg-destructive/10 rounded-md p-3"
-        >
-          <span className="text-xs font-medium text-destructive">
+        <div key={nodeId} className="bg-destructive/10 p-2">
+          <OutputLabel className="text-destructive">
             {nodeLabels[nodeId] ?? nodeId} failed
-          </span>
-          <div className="text-xs text-destructive mt-1">{err}</div>
+          </OutputLabel>
+          <div className="mt-1 font-mono text-[11px] text-destructive">
+            {err}
+          </div>
         </div>
       ))}
       {skippedEntries.map(([nodeId, reason]) => (
-        <div key={nodeId} className="border border-faint rounded-md p-3 opacity-70">
-          <span className="text-xs font-medium text-muted">
-            {nodeLabels[nodeId] ?? nodeId} skipped
-          </span>
-          <div className="text-xs text-muted mt-1">{reason}</div>
+        <div key={nodeId} className="bg-canvas p-2 opacity-70">
+          <OutputLabel>{nodeLabels[nodeId] ?? nodeId} skipped</OutputLabel>
+          <div className="mt-1 font-mono text-[11px] text-metadata">
+            {reason}
+          </div>
         </div>
       ))}
     </div>
   );
 }
 
-function StatusBadge({
-  status,
+/**
+ * The tape's phase column is sized for a short label, and a workflow event
+ * type ("workflow.node.completed") is not one. The family goes in the column
+ * so the rows still scan vertically; the full type stays at the head of the
+ * detail, where it has room.
+ */
+function family(type: string): string {
+  const parts = type.replace(/^workflow\./, "").split(".");
+  return parts[0] ?? type;
+}
+
+function OutputLabel({
+  children,
+  className,
 }: {
-  status: WorkflowRunState["runStatus"];
-}): React.ReactElement | null {
-  if (status === "idle") return null;
+  children: React.ReactNode;
+  className?: string;
+}): React.ReactElement {
   return (
-    <Badge
-      variant={
-        status === "completed"
-          ? "accent"
-          : status === "failed"
-            ? "destructive"
-            : "default"
-      }
-    >
-      {status === "running" || status === "pending" ? (
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-          {status}
-        </span>
-      ) : (
-        status
+    <span
+      className={cn(
+        "min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.08em] text-metadata",
+        className,
       )}
-    </Badge>
+    >
+      {children}
+    </span>
   );
 }
 
@@ -268,9 +304,12 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        "px-2 py-1 rounded transition-colors",
-        active ? "bg-elevated text-foreground" : "text-muted hover:text-foreground",
+        "border-l border-faint px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors duration-motion-standard ease-morph first:border-l-0",
+        active
+          ? "bg-elevated text-foreground"
+          : "text-metadata hover:text-foreground",
       )}
     >
       {children}
@@ -281,10 +320,7 @@ function TabButton({
 function CopyButton({ text }: { text: string }): React.ReactElement {
   const [copied, setCopied] = React.useState(false);
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="h-6 w-6"
+    <ToolButton
       aria-label="copy output"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
@@ -293,7 +329,12 @@ function CopyButton({ text }: { text: string }): React.ReactElement {
         });
       }}
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
-    </Button>
+      {copied ? (
+        <Check className="size-2.5 text-accent-text" strokeWidth={2} />
+      ) : (
+        <Copy className="size-2.5" strokeWidth={2} />
+      )}
+      {copied ? "copied" : "copy"}
+    </ToolButton>
   );
 }

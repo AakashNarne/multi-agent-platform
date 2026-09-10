@@ -1,2 +1,5 @@
 .claude/
 .agents/
+.pnpm-store/
+.mcp.json
+frontend/src-tauri/icons/

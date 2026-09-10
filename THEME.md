@@ -177,10 +177,22 @@ slate (hue ≈ 213–216). Role-stable ("gray-950" is always strongest ink).
 | `border-strong` | `#858585` | `#3a424d` |
 
 ### Accent (interaction)
-Action Blue `#0071e3` (constant across modes). Link/`text-accent` `#0066cc`
-(light) / `#2997ff` (dark). Focus ring `#0071e3` (light) / `#2997ff` (dark).
-User-selectable via Preferences; the OKLCH generator caps chroma at 0.15 (knee)
-/ 0.16 (ceiling) for sRGB cross-platform parity.
+Cobalt, generated from one base hex `#2757cc` (OKLCH C 0.189 / H 263.9) for both
+mode ladders. `--accent` is ladder step 600 `#3568de`, constant across modes.
+
+`--accent` is a **fill token only** — 4.20:1 on the bone canvas, which clears the
+3:1 non-text floor but not the 4.5:1 text floor. White on it is 5.02:1, so
+accent-filled buttons keep their labels. Anything that renders accent as *text*
+uses `--text-accent` / the `accent-text` Tailwind token instead: step 800
+`#173fa5` (7.68:1) on light, step 400 `#588cff` (5.76:1) on dark. Focus ring is
+`#3568de` (light) / `#588cff` (dark).
+
+User-selectable via Preferences. `lib/theme/accent-scale.ts` holds OKLCH
+lightness fixed per step and varies only hue and chroma, so every one of those
+figures is hue-independent and a user-picked accent cannot break AA. The two
+`fgFor(...)` calls at the bottom of `generateAccentScales` hardcode the step
+index `--accent` points at (600 in both modes) — change `--accent`'s step in
+`palette.css` and those indices must move with it.
 
 ### Status (Apple HIG, unchanged)
 success `#34c759`/`#30d158` · warning `#ff9500`/`#ff9f0a` · destructive
@@ -191,24 +203,81 @@ See the New-tokens table above.
 
 ### Typography
 Sans = Inter (`--font-inter`), weights to 600. Mono = SF Mono/system stack.
-`fontFamily.metadata` = mono, reserved for micro-labels. Type scale, tracking,
-and numeral features per DESIGN.md §2 (skeleton, unchanged).
+`fontFamily.metadata` = mono, reserved for micro-labels. Numeral features per
+DESIGN.md §2 (skeleton, unchanged).
+
+The scale itself is five named steps, generated from `design/tokens.json`
+(§typography) into `src/styles/theme/typography.css` and exposed to Tailwind as
+`text-display / text-section / text-body / text-dense / text-label`. Each step
+carries its own `--leading-*` and `--tracking-*`, so a size change never leaves
+a line-height behind:
+
+| step | role |
+|---|---|
+| `display` | the one headline per route, in the route's identity hue |
+| `section` | a band or pane title that needs to outrank its body |
+| `body` | running prose — the lede, descriptions, transcript text |
+| `dense` | table cells, readout figures, log rows: the working text of a panel |
+| `label` | uppercase mono micro-labels on title bars and axis captions |
+
+Anything outside these five is a bug in the same way a literal duration is:
+the value is unfindable when the scale is next tuned. `text-dense` is the
+default for instrument surfaces, not `text-body` — a panel that reads like an
+article is the wrong density for the product.
 
 ### Spacing & radii
-4px base grid; `--radius` `0.375rem` with Tailwind `sm/md/lg`. Full-round pills
-via `9999px`. (Apple skeleton; jarvis notch is deferred to the screen pass.)
+4px base grid. `--radius` is **`0px`** and `--hairline` is `1px`, both generated
+into `src/styles/theme/elevation.css` from `design/tokens.json` (§geometry).
+Nothing in the product is rounded: the instrument-panel direction draws every
+boundary as a 1px rule on the pixel grid, and a 6px corner on a 24px title bar
+is the single clearest tell of the generic card dashboard this UI is not. The
+Tailwind `sm/md/lg` radius ladder is kept — `max(0px, calc(var(--radius) - 2px))`
+and friends — so third-party components that ask for a radius resolve to zero
+instead of breaking, not so that call sites can round something.
+
+Vertical rhythm belongs to a small set of fixed strips rather than to padding:
+a 24px pane title bar, a 32px toolbar, and a 20px node title bar on the canvas.
+A control that cannot fit one of those is the wrong control for the bar — see
+`components/panel/toolbar.tsx` on why `ToolButton` exists instead of a `Button`.
 
 ### Shadows / elevation
-Cool blue-black tint. Light: `--shadow-sm` = `0 1px 2px /.05, 0 4px 16px -4px
-/.12`; `--shadow-md` = `0 2px 8px /.08, 0 16px 40px -12px /.20` (tint
-`hsl(216 38% 13%)`). Dark: same structure, near-black tint `hsl(220 40% 2%)` at
-higher alpha. `--shadow-glow` = accent-tinted ring + ambient.
+There is no shadow ladder. Depth is a 1px hairline plus one step along the
+surface ramp: `--bg-canvas` → `--bg-wash` → `--bg-elevated` → `--bg-hover`,
+each separated from its neighbour by `--border-default`. Four steps is the
+whole vocabulary; anything that must read as "above" takes the next step up
+and a hairline. The only remaining elevation token is `--overlay`, a scrim
+*colour* per theme (components keep their own alpha: dialog 0.70, sheet 0.80).
+Rationale in the header comment of `src/styles/theme/elevation.css`.
 
 ### Motion
-`--ease-standard` `cubic-bezier(.4,0,.6,1)` · `--ease-apple-web`
-`cubic-bezier(.28,.11,.32,1)` · `--ease-out` `cubic-bezier(.25,.1,.25,1)` ·
-**`--ease-jarvis` `cubic-bezier(.2,.7,.2,1)`**. Durations 180/300/450ms +
-**state 220ms**. Opacity/transform only; reduced-motion disables non-essential.
+Three tiers, and nothing else: `--motion-fast: 120ms` · `--motion-standard:
+200ms` · `--motion-morph: 380ms`, with the signature curve `--ease-morph
+cubic-bezier(.32,.94,.28,1)`. The older Apple/usejarvis vocabulary
+(`--ease-standard`, `--ease-apple-web`, `--ease-out`, `--ease-jarvis`, and
+`--duration-short/medium/long/state`) is kept verbatim for the components and
+Tailwind aliases that already consume it, but new work picks a tier.
+
+Presence does not come from longer moves — the 380ms ceiling does not rise.
+It comes from orchestration: many short tokenised animations sequenced against
+each other (`lib/motion/sequences.ts`), with per-item delays from
+`staggerDelay`/`staggered` (`lib/motion/stagger.ts`, step = `standard * 0.18`
+clamped 12–40ms, total reveal capped at 500ms so a long table never crawls).
+Delays are tokenised for the same reason durations are: at motion level `off`
+an untokenised stagger makes the app *slower* than at `standard`, which is the
+exact opposite of what the setting asks for. ESLint's `no-restricted-syntax`
+rejects a literal `duration`, `ease`, or `delay` inside an anime.js call.
+
+**Ambient** — `--ambient-drift: 22s` / `--ambient-sweep: 14s` /
+`--ambient-breathe: 6s` — sits deliberately outside the tier ladder. These are
+idle-surface loops (a scan line crossing a timeline, a slow trace drift): they
+are not responses to an interaction, so capping them at 380ms would be
+meaningless, and scaling them with the tier ladder would make "reduced" mean
+"faster ambient", which is backwards. At motion level `reduced` and under
+`prefers-reduced-motion: reduce` they are **zeroed**, not shortened.
+
+Opacity/transform only. `prefers-reduced-motion: reduce` at the OS level caps
+every level to zero by design — an app that animates when the OS asked for calm
+is the bug, not the reverse.
 
 ### Contrast (culori wcagContrast, 2026-07-08)
 - Body text AAA (≥7:1): light 15.46:1 · dark 14.46:1.
@@ -236,13 +305,22 @@ The product ships two themes and no more:
 
 | `data-theme` | Role |
 |---|---|
-| `phthalo-green` | Default. Warm bone canvas (`#f8f6f2`) under a phthalo-green accent (`#123524` base). What a fresh install boots into. |
-| `dark` | Opt-in. The previous default, unchanged in appearance. |
+| `graphite` | Default. Bone canvas (`#efeae6`) and a warm-graphite neutral ramp under a deep cobalt accent (`#2757cc` base). What a fresh install boots into. |
+| `dark` | Opt-in. Same identity inverted: warm off-black (`#181411`), same cobalt pigment lifted for the dark ground. |
 
-The old cool-slate **light** theme was retired. It existed as the passive
-counterpart to dark and communicated nothing about the product; Phthalo Green
-replaces it outright rather than sitting beside it, so there is exactly one
-light-ground theme to maintain and it is the one with a point of view.
+Two earlier themes were retired. The cool-slate **light** theme went first: it
+existed as the passive counterpart to dark and communicated nothing about the
+product. **`phthalo-green`** replaced it and was itself replaced by `graphite`
+after the /lab direction review — the green identity had been applied as token
+plumbing without the layout, type, and motion work that would have made it read
+as designed. `graphite` is the direction picked from live pixels (direction C,
+"Graphite & Cobalt"), on the deepest of four candidate grounds that still holds
+AA on every accent.
+
+The ground is deliberately several steps below a near-white page. Near-black
+ink on near-white is the harshest pairing available and is most of what reads
+as unfinished; the ink is softened to match (`#28241f`, 12.96:1 on canvas,
+still AAA).
 
 `enableSystem` is off. With two named themes there is nothing for a `system`
 value to resolve to, and the theme is a product decision the user may override
@@ -258,7 +336,7 @@ the same stamp — `darkMode: ["selector", '[data-theme="dark"]']` — so existi
 Token blocks live in `frontend/src/styles/theme/`:
 
 - `palette.css` — the accent ladders, plus one block of semantic tokens per
-  theme. A bare `:root` carries the Phthalo values as the pre-hydration and
+  theme. A bare `:root` carries the Graphite values as the pre-hydration and
   no-JS fallback.
 - `motion.css` — eases, durations, and the `--motion-*` tiers. Theme-independent,
   declared once.
@@ -282,9 +360,10 @@ that stamps the attribute.
 
 | Stored value | Result |
 |---|---|
-| `light` | rewritten to `phthalo-green` |
-| `system` | rewritten to `phthalo-green` |
-| any other unknown value | rewritten to `phthalo-green` |
+| `light` | rewritten to `graphite` |
+| `system` | rewritten to `graphite` |
+| `phthalo-green` | rewritten to `graphite` |
+| any other unknown value | rewritten to `graphite` |
 | `dark` | left alone |
 | absent | adopts the `map_theme` cookie if it holds a valid theme, else the default |
 

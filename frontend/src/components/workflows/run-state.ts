@@ -46,7 +46,10 @@ function asStringMap(v: unknown): Record<string, string> | null {
 }
 
 /** Hydrate terminal state from the run.snapshot replay (a RunRead dump). */
-function applySnapshot(state: WorkflowRunState, payload: Record<string, unknown>): void {
+function applySnapshot(
+  state: WorkflowRunState,
+  payload: Record<string, unknown>,
+): void {
   const status = asString(payload.status);
   if (status === "completed" || status === "failed") {
     state.runStatus = status;
@@ -68,7 +71,8 @@ function applySnapshot(state: WorkflowRunState, payload: Record<string, unknown>
       const arr = o[key];
       if (Array.isArray(arr)) {
         for (const id of arr) {
-          if (typeof id === "string") state.nodeStatuses[id] = key === "skipped" ? "skipped" : "failed";
+          if (typeof id === "string")
+            state.nodeStatuses[id] = key === "skipped" ? "skipped" : "failed";
         }
       }
     }

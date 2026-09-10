@@ -2,7 +2,7 @@
  * globals.css — base layer + utilities.
  *
  * The theme itself lives in three singletons under src/styles/theme/
- * (palette / motion / elevation), imported below. THEME.md §Themes is the
+ * (palette / typography / motion / elevation), imported below. THEME.md §Themes is the
  * ground truth for what they contain and the rules for consuming them.
  *
  * These @import statements come first, before the @tailwind directives, both
@@ -11,6 +11,7 @@
  * @layer — so they need no Tailwind processing to be correct.
  */
 @import "../styles/theme/palette.css";
+@import "../styles/theme/typography.css";
 @import "../styles/theme/motion.css";
 @import "../styles/theme/elevation.css";
 
@@ -33,6 +34,23 @@
     color: hsl(var(--text-primary));
   }
 
+  /*
+   * Animation from-state. The pre-paint script in layout.tsx stamps
+   * data-anim="on" before hydration, so JS-driven reveals can start from
+   * opacity 0 without SSR painting them visible first and flashing on every
+   * navigation. A client with JS disabled never gets the attribute and sees
+   * fully-rendered content, so this needs no <noscript> fallback.
+   */
+  :root[data-anim="on"] [data-reveal] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-anim="on"] [data-reveal] {
+      opacity: 1;
+    }
+  }
+
   /* Thin, surface-tinted scrollbars. */
   * {
     scrollbar-width: thin;
@@ -46,7 +64,7 @@
     background: hsl(var(--border-default));
     border: 3px solid transparent;
     background-clip: padding-box;
-    border-radius: 9999px;
+    border-radius: 0;
   }
   *::-webkit-scrollbar-thumb:hover {
     background: hsl(var(--text-muted) / 0.6);
@@ -81,7 +99,7 @@
   --xy-node-border-default: 1px solid hsl(var(--border-default));
   --xy-node-color-default: hsl(var(--text-primary));
   --xy-node-group-background-color-default: hsl(var(--bg-wash) / 0.7);
-  --xy-node-boxshadow-hover-default: var(--shadow-sm);
+  --xy-node-boxshadow-hover-default: none;
   --xy-node-boxshadow-selected-default: 0 0 0 1px hsl(var(--accent));
 
   --xy-handle-background-color-default: hsl(var(--accent));
@@ -98,7 +116,7 @@
   --xy-controls-button-color-default: hsl(var(--text-secondary));
   --xy-controls-button-color-hover-default: hsl(var(--text-primary));
   --xy-controls-button-border-color-default: hsl(var(--border-default));
-  --xy-controls-box-shadow-default: var(--shadow-sm);
+  --xy-controls-box-shadow-default: none;
 
   --xy-minimap-background-color-default: hsl(var(--bg-wash));
   --xy-minimap-mask-background-color-default: hsl(var(--bg-canvas) / 0.6);

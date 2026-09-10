@@ -1,4 +1,9 @@
-import { MarkerType, type Edge, type Node, type XYPosition } from "@xyflow/react";
+import {
+  MarkerType,
+  type Edge,
+  type Node,
+  type XYPosition,
+} from "@xyflow/react";
 
 import type {
   AgentRead,
@@ -8,7 +13,9 @@ import type {
 } from "@/lib/api/types";
 import type { AgentNodeData } from "@/components/workflows/agent-node";
 
-const DEFAULT_GRID_X = 220;
+// A step frame is 220px wide (`agent-node.tsx`), so the column pitch has to
+// clear it or freshly-laid-out nodes touch edge to edge.
+const DEFAULT_GRID_X = 260;
 const DEFAULT_GRID_Y = 140;
 
 export type AgentNode = Node<AgentNodeData, "agentNode">;
@@ -50,7 +57,8 @@ export function defToFlow(
       data: {
         nodeKey: n.id,
         agentName: agent?.name ?? `(missing: ${n.agent_id.slice(0, 8)}…)`,
-        inputPreview: inputTpl.length > 60 ? `${inputTpl.slice(0, 60)}…` : inputTpl,
+        inputPreview:
+          inputTpl.length > 60 ? `${inputTpl.slice(0, 60)}…` : inputTpl,
         status: "idle",
         bound: agent !== undefined,
       },

@@ -3,38 +3,68 @@
 import * as React from "react";
 import { Check, MessageCircle, Plus } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { InteractiveCard } from "@/components/motion/interactive-card";
-import { Magnetic } from "@/components/motion/magnetic";
-import { Reveal } from "@/components/motion/reveal";
-import { useAgents, useAgentTemplates, useInstallTemplate } from "@/lib/api/hooks";
+import { Blanking } from "@/components/panel/blanking";
+import { DataTable, type Column } from "@/components/panel/data-table";
+import { Matrix, type MatrixAxis } from "@/components/panel/matrix";
+import { InstrumentReadout } from "@/components/panel/instrument";
+import { Meter } from "@/components/panel/meter";
+import { Pane, PaneSection } from "@/components/panel/pane";
+import { Readout, ReadoutGroup } from "@/components/panel/readout";
+import { Band, BandRow, RouteShell } from "@/components/panel/route";
+import { RouteHeader } from "@/components/panel/route-header";
+import { ToolButton } from "@/components/panel/toolbar";
+import {
+  useAgents,
+  useAgentTemplates,
+  useInstallTemplate,
+} from "@/lib/api/hooks";
 import type { AgentTemplate, Tier } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
+
+/**
+ * The first-party catalogue.
+ *
+ * Was a three-column card grid, which meant six agents filled a screen and
+ * comparing two of them on tier or tools was a scrolling exercise. As a table
+ * the whole catalogue is one scan down a column, and the detail pane carries
+ * the prose the cards were spending their area on.
+ *
+ * "Try it" opens a preview chat and saves nothing; "Add" puts an editable copy
+ * in My agents, once per template.
+ *
+ * With nothing selected the detail pane reports on the catalogue itself —
+ * what it covers, what tier gates what, which tools the templates lean on —
+ * rather than asking the operator to click something before it will say
+ * anything at all.
+ */
 
 const TIER_LABEL: Record<Tier, string> = {
-  free: "Free",
-  starter: "Starter",
-  pro: "Pro",
+  free: "free",
+  starter: "starter",
+  pro: "pro",
 };
 
-function TierBadge({ tier }: { tier: Tier }): React.ReactElement {
-  const variant = tier === "free" ? "default" : tier === "starter" ? "outline" : "accent";
-  return <Badge variant={variant}>{TIER_LABEL[tier]}</Badge>;
-}
+const TIER_TONE: Record<Tier, string> = {
+  free: "text-metadata",
+  starter: "text-secondary",
+  pro: "text-accent-text",
+};
 
 interface PrebuiltGalleryProps {
   /** Opens a preview chat with the template — nothing is installed. */
   onTryTemplate: (template: AgentTemplate) => void;
 }
 
-export function PrebuiltGallery({ onTryTemplate }: PrebuiltGalleryProps): React.ReactElement {
+export function PrebuiltGallery({
+  onTryTemplate,
+}: PrebuiltGalleryProps): React.ReactElement {
   const templates = useAgentTemplates();
   const agents = useAgents();
   const install = useInstallTemplate();
   const [pendingId, setPendingId] = React.useState<string | null>(null);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
-  // Templates already added to "Your agents" — each can be added only once.
+  // Templates already added to "My agents" — each can be added only once.
   const installedIds = React.useMemo(() => {
     const ids = new Set<string>();
     for (const a of agents.data ?? []) {
@@ -46,110 +76,387 @@ export function PrebuiltGallery({ onTryTemplate }: PrebuiltGalleryProps): React.
   const onAdd = (t: AgentTemplate): void => {
     if (installedIds.has(t.id)) return;
     setPendingId(t.id);
-    install.mutate(t.id, {
-      onSettled: () => setPendingId(null),
-    });
+    install.mutate(t.id, { onSettled: () => setPendingId(null) });
   };
 
-  return (
-    <section className="space-y-3">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-sm font-semibold tracking-tight">Pre-built agents</h2>
-        <span className="font-mono text-[11px] text-muted">agents by us</span>
-      </div>
-      <p className="max-w-2xl text-xs leading-relaxed text-muted">
-        First-party agents included with the app. <strong>Try it</strong> opens
-        a preview chat without saving anything; <strong>Add</strong> puts an
-        editable copy in My agents (once per template). Free agents run on the
-        local model; Starter and Pro unlock better models.
-      </p>
+  const rows = templates.data ?? [];
+  // Falls back to the first template so the detail pane always describes
+  // something. A catalogue's job is to show you an agent, not to wait.
+  const selected = rows.find((t) => t.id === selectedId) ?? rows[0] ?? null;
 
-      {templates.isPending ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} className="h-44" />
-          ))}
-        </div>
-      ) : templates.isError ? (
-        <div className="text-xs text-destructive">
-          Failed to load pre-built agents: {templates.error.message}
-        </div>
+  const columns: ReadonlyArray<Column<AgentTemplate>> = [
+    {
+      key: "name",
+      header: "agent",
+      width: "28%",
+      render: (t) => (
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-foreground">{t.name}</span>
+          {installedIds.has(t.id) ? (
+            <Check
+              className="size-3 shrink-0 text-accent-text"
+              strokeWidth={2}
+            />
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: "category",
+      header: "category",
+      width: "110px",
+      render: (t) => (
+        <span className="font-mono text-metadata">{t.category}</span>
+      ),
+    },
+    {
+      key: "summary",
+      header: "what it does",
+      render: (t) => <span className="text-secondary">{t.summary}</span>,
+    },
+    {
+      key: "tier",
+      header: "tier",
+      width: "64px",
+      render: (t) => (
+        <span className={cn("font-mono", TIER_TONE[t.min_tier])}>
+          {TIER_LABEL[t.min_tier]}
+        </span>
+      ),
+    },
+    {
+      key: "tools",
+      header: "tools",
+      width: "50px",
+      align: "right",
+      numeric: true,
+      render: (t) => <span className="text-metadata">{t.tools.length}</span>,
+    },
+  ];
+
+  const list = (
+    <Pane
+      flush
+      title="pre-built agents"
+      meta={`${rows.length} available · ${installedIds.size} added`}
+      blank={false}
+    >
+      {templates.isError ? (
+        <p className="p-3 font-mono text-dense text-destructive">
+          failed to load pre-built agents: {templates.error.message}
+        </p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {templates.data.map((t, i) => {
-            const isInstalled = installedIds.has(t.id);
-            const isPending = pendingId === t.id;
-            return (
-              <Reveal key={t.id} index={i}>
-                <InteractiveCard className="flex h-full flex-col gap-3 p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                      {t.category}
-                    </span>
-                    <TierBadge tier={t.min_tier} />
-                  </div>
-
-                  <div>
-                    <div className="font-semibold">{t.name}</div>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">
-                      {t.summary}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {t.tools.length > 0 ? (
-                      t.tools.map((tool) => (
-                        <Badge key={tool} variant="accent" className="font-mono">
-                          {tool}
-                        </Badge>
-                      ))
-                    ) : (
-                      <span className="text-[11px] text-muted">no tools</span>
-                    )}
-                  </div>
-
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-1">
-                    <span className="font-mono text-[10px] text-muted">
-                      model · {t.model_tier}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onTryTemplate(t)}
-                        aria-label={`Try ${t.name}`}
-                      >
-                        <MessageCircle strokeWidth={2} />
-                        Try it
-                      </Button>
-                      <Magnetic strength={0.3}>
-                        <Button
-                          size="sm"
-                          variant={isInstalled ? "ghost" : "default"}
-                          onClick={() => onAdd(t)}
-                          disabled={isInstalled || isPending}
-                          aria-label={
-                            isInstalled
-                              ? `${t.name} already in your agents`
-                              : `Add ${t.name} to your agents`
-                          }
-                        >
-                          {isInstalled ? (
-                            <Check strokeWidth={2} />
-                          ) : (
-                            <Plus strokeWidth={2} />
-                          )}
-                          {isPending ? "Adding..." : isInstalled ? "Added" : "Add"}
-                        </Button>
-                      </Magnetic>
-                    </div>
-                  </div>
-                </InteractiveCard>
-              </Reveal>
-            );
-          })}
-        </div>
+        <DataTable
+          label="Pre-built agents"
+          columns={columns}
+          rows={rows}
+          rowKey={(t) => t.id}
+          selectedKey={selected?.id ?? null}
+          onSelect={(t) => setSelectedId(t.id)}
+          empty={templates.isPending ? "loading" : "no pre-built agents"}
+        />
       )}
-    </section>
+    </Pane>
+  );
+
+  const toolNames = [...new Set(rows.flatMap((t) => t.tools))].sort();
+  const templateAxis: MatrixAxis[] = rows.map((t) => ({
+    key: t.id,
+    label: t.name,
+  }));
+  const toolAxis: MatrixAxis[] = toolNames.map((n) => ({ key: n, label: n }));
+  const requires = new Map(rows.map((t) => [t.id, new Set(t.tools)]));
+
+  const toolDemand = new Map<string, number>();
+  for (const t of rows) {
+    for (const tool of t.tools) {
+      toolDemand.set(tool, (toolDemand.get(tool) ?? 0) + 1);
+    }
+  }
+  const topTool = [...toolDemand.entries()].sort((a, b) => b[1] - a[1])[0];
+  // "Adding this agent means letting it off the machine" is the one thing the
+  // tier column cannot tell you, so it gets a readout of its own.
+  const NETWORK_TOOLS = new Set(["web_search", "http_fetch", "mcp_call"]);
+  const networked = rows.filter((t) =>
+    t.tools.some((tool) => NETWORK_TOOLS.has(tool)),
+  ).length;
+
+  return (
+    <RouteShell>
+      <RouteHeader
+        hue={2}
+        title="Pre-built agents"
+        lede="First-party agents you can try without saving anything, or copy into My agents and edit."
+        stats={[
+          { label: "available", value: rows.length },
+          { label: "added", value: installedIds.size },
+          {
+            label: "categories",
+            value: new Set(rows.map((t) => t.category)).size,
+          },
+          { label: "tools relied on", value: toolNames.length },
+        ]}
+      />
+
+      {/*
+        What each template wants to be able to do. A catalogue has no time
+        axis, so the honest large object is the requirement relation — and it
+        answers the question the tier column cannot: whether adding this agent
+        means granting it the network.
+      */}
+      <Band
+        flush
+        title="tool requirements"
+        meta={`${rows.length} agents × ${toolNames.length} tools`}
+      >
+        <Matrix
+          hue={2}
+          rows={templateAxis}
+          cols={toolAxis}
+          has={(templateId, tool) =>
+            requires.get(templateId)?.has(tool) === true
+          }
+          rowHeader="agent"
+          colHeader="tool"
+          trail={{
+            header: "tools",
+            of: (templateId) =>
+              rows.find((t) => t.id === templateId)?.tools.length ?? 0,
+            max: Math.max(1, ...rows.map((t) => t.tools.length)),
+          }}
+          emptyLabel="catalogue is empty"
+          readouts={
+            <>
+              <InstrumentReadout
+                label="most required"
+                value={topTool?.[0] ?? "—"}
+                hint={topTool === undefined ? undefined : `${topTool[1]} agents`}
+              />
+              <InstrumentReadout
+                label="needs the network"
+                value={networked}
+                hint={`of ${rows.length} agents`}
+              />
+              <InstrumentReadout
+                label="no tools at all"
+                value={rows.filter((t) => t.tools.length === 0).length}
+              />
+            </>
+          }
+        />
+      </Band>
+
+      <BandRow cols="3-2" className="min-h-[30rem]">
+        <div className="flex flex-col gap-px bg-faint">
+          <Band
+            flush
+            className="shrink-0"
+            bodyClassName="max-h-[28rem] overflow-auto"
+          >
+            {list}
+          </Band>
+          <Band
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
+            title="catalogue"
+            meta={`${rows.length} agents`}
+          >
+            <CatalogueSummary
+              templates={rows}
+              installedCount={installedIds.size}
+            />
+          </Band>
+        </div>
+        <Band
+          flush
+          className="flex min-h-0 flex-col"
+          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
+        >
+          <Detail
+            template={selected}
+            installed={selected !== null && installedIds.has(selected.id)}
+            pending={selected !== null && pendingId === selected.id}
+            onTry={onTryTemplate}
+            onAdd={onAdd}
+          />
+        </Band>
+      </BandRow>
+    </RouteShell>
+  );
+}
+
+/**
+ * The catalogue in aggregate. A permanent band: what the catalogue covers and
+ * which tools it leans on stay worth knowing while one agent is selected.
+ */
+function CatalogueSummary({
+  templates,
+  installedCount,
+}: {
+  templates: readonly AgentTemplate[];
+  installedCount: number;
+}): React.ReactElement {
+  const byCategory = new Map<string, number>();
+  const byTool = new Map<string, number>();
+  const byTier = new Map<Tier, number>();
+  for (const t of templates) {
+    byCategory.set(t.category, (byCategory.get(t.category) ?? 0) + 1);
+    byTier.set(t.min_tier, (byTier.get(t.min_tier) ?? 0) + 1);
+    for (const tool of t.tools) {
+      byTool.set(tool, (byTool.get(tool) ?? 0) + 1);
+    }
+  }
+
+  const categories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]);
+  const categoryMax = categories[0]?.[1] ?? 0;
+  const tools = [...byTool.entries()].sort((a, b) => b[1] - a[1]).slice(0, 7);
+  const toolMax = tools[0]?.[1] ?? 0;
+
+  const tiers = ([...byTier.entries()] as Array<[Tier, number]>).sort(
+    (a, b) => b[1] - a[1],
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+      <PaneSection label="by category" meta={`${byCategory.size} groups`}>
+        {categories.length === 0 ? (
+          <p className="py-1 font-mono text-dense text-metadata">
+            catalogue is empty
+          </p>
+        ) : (
+          categories.map(([name, n]) => (
+            <Meter key={name} label={name} value={n} max={categoryMax} />
+          ))
+        )}
+      </PaneSection>
+
+      <PaneSection label="tools relied on" meta={`${byTool.size} distinct`}>
+        {tools.length === 0 ? (
+          <p className="py-1 font-mono text-dense text-metadata">
+            no tools requested
+          </p>
+        ) : (
+          tools.map(([name, n]) => (
+            <Meter key={name} label={name} value={n} max={toolMax} />
+          ))
+        )}
+      </PaneSection>
+
+      </div>
+      <p className="mt-4 border-t border-faint pt-3 text-dense leading-relaxed text-metadata">
+        {installedCount} of {templates.length} added.{" "}
+        {tiers.map(([tier, n]) => `${n} ${TIER_LABEL[tier]}`).join(" · ")}. Try
+        runs a template without saving anything; Add puts an editable copy in My
+        agents — once per template.
+      </p>
+      <Blanking className="mt-4" />
+    </div>
+  );
+}
+
+function Detail({
+  template,
+  installed,
+  pending,
+  onTry,
+  onAdd,
+}: {
+  template: AgentTemplate | null;
+  installed: boolean;
+  pending: boolean;
+  onTry: (t: AgentTemplate) => void;
+  onAdd: (t: AgentTemplate) => void;
+}): React.ReactElement {
+  if (template === null) {
+    return (
+      <Pane title="agent" meta="none">
+        <p className="font-mono text-dense text-metadata">
+          catalogue is empty
+        </p>
+      </Pane>
+    );
+  }
+
+  return (
+    <Pane
+      title={template.name}
+      meta={
+        <>
+          <ToolButton
+            onClick={() => onTry(template)}
+            aria-label={`Try ${template.name}`}
+          >
+            <MessageCircle className="size-3" strokeWidth={1.75} /> try
+          </ToolButton>
+          <ToolButton
+            onClick={() => onAdd(template)}
+            disabled={installed || pending}
+            aria-label={
+              installed
+                ? `${template.name} already in your agents`
+                : `Add ${template.name} to your agents`
+            }
+          >
+            {installed ? (
+              <Check className="size-3" strokeWidth={1.75} />
+            ) : (
+              <Plus className="size-3" strokeWidth={1.75} />
+            )}
+            {pending ? "adding" : installed ? "added" : "add"}
+          </ToolButton>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <p className="text-xs leading-relaxed text-secondary">
+          {template.summary}
+        </p>
+
+        <ReadoutGroup animateKey={template.id}>
+          <Readout label="category">{template.category}</Readout>
+          <Readout label="min tier">{TIER_LABEL[template.min_tier]}</Readout>
+          <Readout label="model tier">{template.model_tier}</Readout>
+          <Readout label="role" mono={false}>
+            {template.role}
+          </Readout>
+        </ReadoutGroup>
+
+        <PaneSection label="tools" meta={String(template.tools.length)}>
+          {template.tools.length === 0 ? (
+            <p className="py-1 font-mono text-dense text-metadata">
+              none granted
+            </p>
+          ) : (
+            <ul className="flex flex-wrap gap-1 pt-0.5">
+              {template.tools.map((t) => (
+                <li
+                  key={t}
+                  className="border border-faint px-1.5 py-0.5 font-mono text-dense text-accent-text"
+                >
+                  {t}
+                </li>
+              ))}
+            </ul>
+          )}
+        </PaneSection>
+
+        {template.goals.trim() !== "" ? (
+          <PaneSection label="goals">
+            <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+              {template.goals}
+            </p>
+          </PaneSection>
+        ) : null}
+
+        {template.instructions.trim() !== "" ? (
+          <PaneSection label="instructions">
+            <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+              {template.instructions}
+            </p>
+          </PaneSection>
+        ) : null}
+      </div>
+    </Pane>
   );
 }

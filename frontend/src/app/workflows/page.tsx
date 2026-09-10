@@ -1,38 +1,344 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, GitFork } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { InteractiveCard } from "@/components/motion/interactive-card";
-import { Magnetic } from "@/components/motion/magnetic";
-import { Reveal } from "@/components/motion/reveal";
+import { Blanking } from "@/components/panel/blanking";
+import { DataTable, type Column } from "@/components/panel/data-table";
+import { Matrix, type MatrixAxis } from "@/components/panel/matrix";
+import { Meter } from "@/components/panel/meter";
+import { Pane, PaneSection } from "@/components/panel/pane";
+import { Readout, ReadoutGroup } from "@/components/panel/readout";
+import { Band, BandRow, RouteShell } from "@/components/panel/route";
+import { RouteHeader } from "@/components/panel/route-header";
+import { Instrument, InstrumentReadout } from "@/components/panel/instrument";
+import { StatusMark } from "@/components/panel/status-mark";
+import { TapeRow } from "@/components/panel/tape";
+import { ToolButton } from "@/components/panel/toolbar";
+import {
+  clockTime,
+  duration,
+  relativeTime,
+  runsPerHour,
+  runStatus,
+} from "@/components/runs/run-status";
 import {
   useAgents,
   useCreateWorkflow,
   useDeleteWorkflow,
+  useRuns,
   useWorkflows,
 } from "@/lib/api/hooks";
+import type { AgentRead, RunRead, WorkflowRead } from "@/lib/api/types";
+
+/**
+ * Workflows as a manifest.
+ *
+ * The graph itself lives in the builder; this page answers the questions you
+ * ask *before* opening one — how big is it, when did it last change, which
+ * agents does it bind. The detail pane lists the node table, so a workflow's
+ * wiring is legible without loading React Flow, and its recent runs, so "did
+ * this thing work last time" does not need a second page.
+ *
+ * With nothing selected the pane reports on every workflow at once rather than
+ * asking the operator to pick one before it will say anything.
+ */
+
+/**
+ * Every workflow in aggregate. A permanent band: "which graph is biggest" and
+ * "what ran lately" stay worth answering while one workflow is selected, so
+ * they are not a placeholder for having clicked nothing.
+ */
+function ManifestSummary({
+  workflows,
+  runs,
+}: {
+  workflows: readonly WorkflowRead[];
+  runs: readonly RunRead[];
+}): React.ReactElement {
+  const nodes = workflows.reduce(
+    (n, w) => n + w.definition.nodes.length,
+    0,
+  );
+  const edges = workflows.reduce((n, w) => n + w.definition.edges.length, 0);
+  const conditional = workflows.reduce(
+    (n, w) =>
+      n +
+      w.definition.edges.filter(
+        (e) => typeof e.condition === "string" && e.condition.trim() !== "",
+      ).length,
+    0,
+  );
+  const failed = runs.filter((r) => r.status === "failed").length;
+
+  const counts = new Map<string, number>();
+  for (const r of runs) counts.set(r.target_id, (counts.get(r.target_id) ?? 0) + 1);
+
+  const bySize = [...workflows]
+    .sort((a, b) => b.definition.nodes.length - a.definition.nodes.length)
+    .slice(0, 7);
+  const sizeMax = bySize[0]?.definition.nodes.length ?? 0;
+
+  const nameOf = new Map(workflows.map((w) => [w.id, w.name]));
+  const recent = [...runs]
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 10);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+      <PaneSection label="largest graphs" meta={`${bySize.length} shown`}>
+        {bySize.length === 0 ? (
+          <p className="py-1 font-mono text-dense text-metadata">
+            nothing built yet
+          </p>
+        ) : (
+          bySize.map((w) => (
+            <Meter
+              key={w.id}
+              label={w.name}
+              value={w.definition.nodes.length}
+              max={sizeMax}
+              figure={`${w.definition.nodes.length}n · ${counts.get(w.id) ?? 0}r`}
+            />
+          ))
+        )}
+      </PaneSection>
+
+      <PaneSection label="recent runs" meta={`${recent.length} shown`}>
+        {recent.length === 0 ? (
+          <p className="py-1 font-mono text-dense text-metadata">
+            no workflow runs in the window
+          </p>
+        ) : (
+          <div className="border-t border-faint/40">
+            {recent.map((r) => (
+              <TapeRow
+                key={r.id}
+                time={clockTime(r.created_at)}
+                phase={r.status}
+                tone={r.status === "failed" ? "danger" : "default"}
+              >
+                {nameOf.get(r.target_id) ?? r.target_id}
+              </TapeRow>
+            ))}
+          </div>
+        )}
+      </PaneSection>
+      </div>
+      <p className="mt-4 border-t border-faint pt-3 text-dense leading-relaxed text-metadata">
+        {nodes} nodes and {edges} edges across {workflows.length} graphs,{" "}
+        {conditional} of those edges conditional. {failed} of the last{" "}
+        {runs.length} runs failed.
+      </p>
+      <Blanking className="mt-4" />
+    </div>
+  );
+}
+
+function Detail({
+  workflow,
+  agents,
+  runs,
+  onOpen,
+  onDelete,
+}: {
+  workflow: WorkflowRead | null;
+  agents: readonly AgentRead[];
+  runs: readonly RunRead[];
+  onOpen: (w: WorkflowRead) => void;
+  onDelete: (w: WorkflowRead) => void;
+}): React.ReactElement {
+  if (workflow === null) {
+    return (
+      <Pane title="workflow" meta="none">
+        <p className="font-mono text-dense text-metadata">
+          nothing built yet — press new to start a graph
+        </p>
+      </Pane>
+    );
+  }
+
+  const history = runs
+    .filter((r) => r.target_id === workflow.id)
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 8);
+
+  const agentName = (id: string): string =>
+    agents.find((a) => a.id === id)?.name ?? `${id.slice(0, 8)}…`;
+
+  const { nodes, edges } = workflow.definition;
+  const conditional = edges.filter(
+    (e) => typeof e.condition === "string" && e.condition.trim() !== "",
+  ).length;
+
+  return (
+    <Pane
+      title={workflow.name}
+      meta={
+        <>
+          <ToolButton onClick={() => onOpen(workflow)}>
+            <Pencil className="size-3" strokeWidth={1.75} /> open
+          </ToolButton>
+          <ToolButton
+            onClick={() => onDelete(workflow)}
+            className="hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="size-3" strokeWidth={1.75} /> delete
+          </ToolButton>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        {workflow.description.trim() !== "" ? (
+          <p className="text-xs leading-relaxed text-secondary">
+            {workflow.description}
+          </p>
+        ) : null}
+
+        <ReadoutGroup animateKey={workflow.id}>
+          <Readout label="id">{workflow.id}</Readout>
+          <Readout label="nodes">{nodes.length}</Readout>
+          <Readout label="edges">{edges.length}</Readout>
+          <Readout label="conditional">{conditional}</Readout>
+          <Readout label="runs · 24h">{history.length}</Readout>
+          <Readout label="updated">{relativeTime(workflow.updated_at)}</Readout>
+        </ReadoutGroup>
+
+        <PaneSection label="nodes" meta={String(nodes.length)}>
+          <DataTable
+            label={`${workflow.name} nodes`}
+            columns={[
+              {
+                key: "id",
+                header: "node",
+                width: "28%",
+                render: (n: { id: string }) => (
+                  <span className="font-mono text-accent-text">{n.id}</span>
+                ),
+              },
+              {
+                key: "agent",
+                header: "agent",
+                render: (n: { agent_id: string }) => (
+                  <span className="text-secondary">
+                    {agentName(n.agent_id)}
+                  </span>
+                ),
+              },
+            ]}
+            rows={nodes}
+            rowKey={(n) => n.id}
+            empty="no nodes"
+          />
+        </PaneSection>
+
+        <PaneSection label="recent runs" meta={`${history.length} shown`}>
+          <DataTable
+            label={`${workflow.name} recent runs`}
+            columns={[
+              {
+                key: "mark",
+                header: "",
+                width: "18px",
+                render: (r: RunRead) => (
+                  <StatusMark status={runStatus(r.status)} />
+                ),
+              },
+              {
+                key: "started",
+                header: "started",
+                width: "84px",
+                numeric: true,
+                render: (r: RunRead) => (
+                  <span className="text-metadata">
+                    {clockTime(r.created_at)}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "status",
+                render: (r: RunRead) => (
+                  <span className="text-secondary">{r.status}</span>
+                ),
+              },
+              {
+                key: "trigger",
+                header: "trigger",
+                width: "70px",
+                render: (r: RunRead) => (
+                  <span className="text-metadata">{r.trigger_type}</span>
+                ),
+              },
+              {
+                key: "took",
+                header: "took",
+                width: "72px",
+                align: "right",
+                numeric: true,
+                render: (r: RunRead) => (
+                  <span className="text-metadata">
+                    {duration(r.started_at, r.completed_at)}
+                  </span>
+                ),
+              },
+            ]}
+            rows={history}
+            rowKey={(r) => r.id}
+            empty="never run"
+          />
+        </PaneSection>
+
+        {edges.length > 0 ? (
+          <PaneSection label="edges" meta={String(edges.length)}>
+            <ul className="space-y-1 pt-0.5 font-mono text-dense">
+              {edges.map((e, i) => (
+                <li
+                  key={`${e.source}-${e.target}-${i}`}
+                  className="flex items-baseline gap-2"
+                >
+                  <span className="text-secondary">
+                    {e.source} ▸ {e.target}
+                  </span>
+                  {typeof e.condition === "string" &&
+                  e.condition.trim() !== "" ? (
+                    <span className="truncate text-accent-text">
+                      when {e.condition}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </PaneSection>
+        ) : null}
+      </div>
+    </Pane>
+  );
+}
 
 export default function WorkflowsPage(): React.ReactElement {
   const router = useRouter();
   const { data, isPending, isError, error } = useWorkflows();
   const agents = useAgents();
+  const runs = useRuns({ type: "workflow", limit: 200 });
   const createMutation = useCreateWorkflow();
   const deleteMutation = useDeleteWorkflow();
   const [creating, setCreating] = React.useState(false);
-  const [createError, setCreateError] = React.useState<string | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+
+  const rows = data ?? [];
+  // Falls back to the first workflow, so the detail pane always has a subject.
+  const selected = rows.find((w) => w.id === selectedId) ?? rows[0] ?? null;
 
   const createBlank = async (): Promise<void> => {
-    setCreateError(null);
+    setNotice(null);
     const firstAgent = agents.data?.[0];
     if (!firstAgent) {
-      setCreateError(
-        "Create an agent first. Every workflow node needs an agent to bind to.",
+      setNotice(
+        "create an agent first — every workflow node needs an agent to bind to",
       );
       return;
     }
@@ -45,126 +351,277 @@ export default function WorkflowsPage(): React.ReactElement {
         // at least one node on create) is satisfied. The user immediately
         // re-edits in the builder.
         nodes: [
-          {
-            id: "n1",
-            agent_id: firstAgent.id,
-            input: "{{ inputs.text }}",
-          },
+          { id: "n1", agent_id: firstAgent.id, input: "{{ inputs.text }}" },
         ],
         edges: [],
       });
       router.push(`/workflows/${wf.id}`);
     } catch (e) {
-      setCreateError((e as Error).message);
+      setNotice((e as Error).message);
     } finally {
       setCreating(false);
     }
   };
 
-  const remove = async (id: string, name: string): Promise<void> => {
-    if (!confirm(`Delete workflow "${name}"? Triggers pointing at it will also be deleted.`)) {
+  const remove = async (w: WorkflowRead): Promise<void> => {
+    if (
+      !confirm(
+        `Delete workflow "${w.name}"? Triggers pointing at it will also be deleted.`,
+      )
+    ) {
       return;
     }
     try {
-      await deleteMutation.mutateAsync(id);
+      await deleteMutation.mutateAsync(w.id);
+      if (selectedId === w.id) setSelectedId(null);
     } catch (e) {
-      alert(`Delete failed: ${(e as Error).message}`);
+      setNotice(`delete failed: ${(e as Error).message}`);
     }
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-sm text-muted leading-relaxed max-w-2xl">
-          Multi-agent workflows. Each workflow is a DAG of agent nodes with
-          optional conditional edges. Click a row to open the visual builder.
+  const columns: ReadonlyArray<Column<WorkflowRead>> = [
+    {
+      key: "name",
+      header: "workflow",
+      width: "30%",
+      render: (w) => <span className="text-foreground">{w.name}</span>,
+    },
+    {
+      key: "description",
+      header: "description",
+      render: (w) => (
+        <span className="text-secondary">{w.description || "—"}</span>
+      ),
+    },
+    {
+      key: "nodes",
+      header: "nodes",
+      width: "52px",
+      align: "right",
+      numeric: true,
+      render: (w) => (
+        <span className="text-metadata">{w.definition.nodes.length}</span>
+      ),
+    },
+    {
+      key: "edges",
+      header: "edges",
+      width: "52px",
+      align: "right",
+      numeric: true,
+      render: (w) => (
+        <span className="text-metadata">{w.definition.edges.length}</span>
+      ),
+    },
+    {
+      key: "updated",
+      header: "updated",
+      width: "70px",
+      align: "right",
+      numeric: true,
+      render: (w) => (
+        <span className="text-metadata">{relativeTime(w.updated_at)}</span>
+      ),
+    },
+  ];
+
+  const list = (
+    <Pane
+      flush
+      title="workflows"
+      meta={`${rows.length} defined`}
+      blank={false}
+    >
+      {notice !== null ? (
+        <p className="shrink-0 border-b border-faint bg-destructive/5 px-2.5 py-1.5 font-mono text-dense text-destructive">
+          {notice}
         </p>
-        <Magnetic strength={0.35}>
-          <Button onClick={createBlank} disabled={creating}>
-            {creating ? "creating..." : "+ new workflow"}
-          </Button>
-        </Magnetic>
-      </div>
-
-      {createError !== null ? (
-        <Card>
-          <CardContent className="pt-6 text-xs text-destructive">
-            {createError}
-          </CardContent>
-        </Card>
       ) : null}
+        {isError ? (
+          <p className="p-3 font-mono text-dense text-destructive">
+            failed to load workflows: {error.message}
+          </p>
+        ) : (
+          <DataTable
+            label="Workflows"
+            columns={columns}
+            rows={rows}
+            rowKey={(w) => w.id}
+            selectedKey={selected?.id ?? null}
+            onSelect={(w) => setSelectedId(w.id)}
+            empty={isPending ? "loading" : "no workflows yet — press new"}
+          />
+        )}
+    </Pane>
+  );
 
-      {isPending ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
+  const wfRuns = runs.data ?? [];
+  const perHour = runsPerHour(wfRuns, 24);
+  const failed24 = wfRuns.filter((r) => r.status === "failed").length;
+  const nodeTotal = rows.reduce((n, w) => n + w.definition.nodes.length, 0);
+  const edgeTotal = rows.reduce((n, w) => n + w.definition.edges.length, 0);
+
+  // Only agents some graph actually binds. Listing the whole roster would make
+  // the matrix mostly empty columns, which is the opposite of the point.
+  const boundIds = new Set(
+    rows.flatMap((w) => w.definition.nodes.map((n) => n.agent_id)),
+  );
+  const wfAxis: MatrixAxis[] = rows.map((w) => ({ key: w.id, label: w.name }));
+  const agentAxis: MatrixAxis[] = (agents.data ?? [])
+    .filter((a) => boundIds.has(a.id))
+    .map((a) => ({ key: a.id, label: a.name }));
+  const binds = new Map(
+    rows.map((w) => [w.id, new Set(w.definition.nodes.map((n) => n.agent_id))]),
+  );
+
+  const graphsPerAgent = new Map<string, number>();
+  for (const [, ids] of binds) {
+    for (const id of ids) {
+      graphsPerAgent.set(id, (graphsPerAgent.get(id) ?? 0) + 1);
+    }
+  }
+  const busiestAgent = [...graphsPerAgent.entries()]
+    .map(
+      ([id, n]) =>
+        [
+          (agents.data ?? []).find((a) => a.id === id)?.name ?? id.slice(0, 8),
+          n,
+        ] as const,
+    )
+    .sort((a, b) => b[1] - a[1])[0];
+
+  return (
+    <RouteShell>
+      <RouteHeader
+        hue={3}
+        title="Workflows"
+        lede="Graphs of agents wired together. Everything here is what you want to know before opening one in the builder."
+        stats={[
+          { label: "defined", value: rows.length },
+          { label: "nodes", value: nodeTotal },
+          { label: "edges", value: edgeTotal },
+          { label: "runs · 24h", value: wfRuns.length },
+        ]}
+        actions={
+          <ToolButton onClick={() => void createBlank()} disabled={creating}>
+            <Plus className="size-3" strokeWidth={1.75} />
+            {creating ? "creating" : "new workflow"}
+          </ToolButton>
+        }
+      />
+
+      <Band flush>
+        <Instrument
+          hue={3}
+          series={{
+            values: perHour,
+            label: "Workflow runs started per hour over the last day",
+          }}
+          caption="workflow runs · last 24h · per hour"
+          readouts={
+            <>
+              <InstrumentReadout label="runs · 24h" value={wfRuns.length} />
+              <InstrumentReadout label="failed · 24h" value={failed24} />
+              <InstrumentReadout
+                label="busiest hour"
+                value={Math.max(0, ...perHour)}
+              />
+            </>
+          }
+        />
+      </Band>
+
+      {/*
+        Which graph binds which agent — the relation the list columns can only
+        summarise as a node count, and the fastest way to see that one agent is
+        load-bearing across four workflows.
+      */}
+      <Band
+        flush
+        title="agent bindings"
+        meta={`${rows.length} graphs × ${agentAxis.length} agents`}
+      >
+        <Matrix
+          hue={3}
+          rows={wfAxis}
+          cols={agentAxis}
+          has={(wfId, agentId) => binds.get(wfId)?.has(agentId) === true}
+          rowHeader="workflow"
+          colHeader="agent"
+          trail={{
+            header: "nodes",
+            of: (wfId) =>
+              rows.find((w) => w.id === wfId)?.definition.nodes.length ?? 0,
+            max: Math.max(1, ...rows.map((w) => w.definition.nodes.length)),
+          }}
+          emptyLabel="no graph binds an agent yet"
+          readouts={
+            <>
+              <InstrumentReadout
+                label="agents bound"
+                value={agentAxis.length}
+                hint={`of ${(agents.data ?? []).length} configured`}
+              />
+              <InstrumentReadout
+                label="busiest agent"
+                value={busiestAgent?.[0] ?? "—"}
+                hint={
+                  busiestAgent === undefined
+                    ? undefined
+                    : `${busiestAgent[1]} graphs`
+                }
+              />
+              <InstrumentReadout
+                label="conditional edges"
+                value={rows.reduce(
+                  (n, w) =>
+                    n +
+                    w.definition.edges.filter(
+                      (e) =>
+                        typeof e.condition === "string" &&
+                        e.condition.trim() !== "",
+                    ).length,
+                  0,
+                )}
+                hint={`of ${edgeTotal}`}
+              />
+            </>
+          }
+        />
+      </Band>
+
+      <BandRow cols="3-2" className="min-h-[30rem]">
+        <div className="flex flex-col gap-px bg-faint">
+          <Band
+            flush
+            className="shrink-0"
+            bodyClassName="max-h-[26rem] overflow-auto"
+          >
+            {list}
+          </Band>
+          <Band
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
+            title="manifest"
+            meta={`${rows.length} workflows`}
+          >
+            <ManifestSummary workflows={rows} runs={wfRuns} />
+          </Band>
         </div>
-      ) : isError ? (
-        <Card>
-          <CardContent className="pt-6 text-sm text-destructive">
-            Failed to load workflows: {error.message}
-          </CardContent>
-        </Card>
-      ) : data.length === 0 ? (
-        <Card>
-          <CardContent className="pt-6 text-sm text-muted">
-            No workflows yet. Click <strong>+ new workflow</strong> above.
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {data.map((w, i) => (
-            <Reveal key={w.id} index={i}>
-              <InteractiveCard>
-                <div className="p-5 flex items-start justify-between gap-4">
-                  <Link
-                    href={`/workflows/${w.id}`}
-                    className="flex-1 min-w-0 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-2">
-                      <GitFork
-                        className="size-4 text-muted shrink-0"
-                        strokeWidth={1.75}
-                      />
-                      <div className="font-semibold">{w.name}</div>
-                    </div>
-                    <div className="text-xs text-muted mt-1">
-                      {w.description || "n/a"}
-                    </div>
-                    <div className="font-mono text-xs text-muted mt-1">{w.id}</div>
-                    <div className="text-xs text-muted mt-2">
-                      {w.definition.nodes.length} node
-                      {w.definition.nodes.length === 1 ? "" : "s"} ·{" "}
-                      {w.definition.edges.length} edge
-                      {w.definition.edges.length === 1 ? "" : "s"}
-                    </div>
-                  </Link>
-                  <div className="flex flex-col gap-2 shrink-0">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => router.push(`/workflows/${w.id}`)}
-                      aria-label="Open workflow builder"
-                    >
-                      <Pencil strokeWidth={1.75} /> open
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => remove(w.id, w.name)}
-                      className="text-destructive hover:text-destructive"
-                      aria-label="Delete workflow"
-                    >
-                      <Trash2 strokeWidth={1.75} /> delete
-                    </Button>
-                  </div>
-                </div>
-              </InteractiveCard>
-            </Reveal>
-          ))}
-        </div>
-      )}
-    </div>
+        <Band
+          flush
+          className="flex min-h-0 flex-col"
+          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
+        >
+          <Detail
+            workflow={selected}
+            agents={agents.data ?? []}
+            runs={wfRuns}
+            onOpen={(w) => router.push(`/workflows/${w.id}`)}
+            onDelete={(w) => void remove(w)}
+          />
+        </Band>
+      </BandRow>
+    </RouteShell>
   );
 }

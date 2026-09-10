@@ -1,0 +1,168 @@
+/*
+ * Direction lab — scoped tokens only, deleted with the route.
+ *
+ * Each treatment redefines the same eight token names the storefront already
+ * uses, inside its own [data-direction] block, so all three directions render
+ * live on one page against real content without touching the global theme. The
+ * ramp is shared: warm graphite at OKLCH hue 65, chroma <= 0.012, so the only
+ * variable between A, B and C is the accent.
+ *
+ * Contrast, computed against the real ramp (all AA or better for body text):
+ *   ground   foreground  muted   A accent  C accent  destructive
+ *   bone     12.96       4.75     7.54      8.71       8.07
+ *   clay     11.25       4.64     6.55      7.56       7.01
+ *   stone     9.71       4.69     5.65      6.53       6.05
+ *   ash       8.28       4.71     4.82      5.57       5.16
+ *   dark     13.66       5.32     6.30      6.73       6.22
+ * White on the accents: A 8.99, C 10.38, destructive 9.62.
+ * B's accent is the foreground itself, so it carries the foreground row.
+ *
+ * Destructive is crimson at OKLCH hue 12, not the current #c22b21. Direction A
+ * puts vermilion at hue 36, and a "failed run" chip sitting 4 degrees from the
+ * brand colour is not a signal anyone can read at a glance.
+ */
+
+.lab {
+  --lab-radius: 6px;
+  --lab-display: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
+  --lab-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --lab-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  font-family: var(--lab-body);
+}
+
+.lab[data-type="serif"] {
+  --lab-display: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+}
+
+.lab[data-type="geist"] {
+  --lab-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --lab-body: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --lab-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/*
+ * Shared warm-graphite ramp. The ground depth is a live control: "too white" is
+ * the most common first reaction to a near-white canvas, so all four steps are
+ * on the page rather than described. Muted darkens with the ground so body-
+ * secondary text never drops below AA — measured, per ground, in the header.
+ * Vars sit on .lab itself so the control bar tracks the ground too.
+ */
+.lab[data-ground="bone"] {
+  --background: 28 24% 92%;
+  --surface: 28 20% 88%;
+  --border: 28 17% 79%;
+  --muted: 30 6% 40%;
+}
+
+.lab[data-ground="clay"] {
+  --background: 28 17% 86%;
+  --surface: 28 14% 82%;
+  --border: 28 12% 73%;
+  --muted: 30 6% 37%;
+}
+
+.lab[data-ground="stone"] {
+  --background: 30 13% 80%;
+  --surface: 30 11% 76%;
+  --border: 30 9% 67%;
+  --muted: 30 6% 33%;
+}
+
+.lab[data-ground="ash"] {
+  --background: 30 10% 74%;
+  --surface: 30 9% 70%;
+  --border: 30 7% 61%;
+  --muted: 30 6% 29%;
+}
+
+.lab {
+  /*
+   * Softened ink. Near-black on near-white is the harshest pairing available
+   * and is a large part of what reads as unfinished; #28241f still clears AAA
+   * on every ground while letting the page settle.
+   */
+  --foreground: 30 13% 14%;
+  --destructive: 341 88% 29%;
+
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.lab [data-direction] {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* Dark is one ramp; the ground control is a light-mode dial and is inert here. */
+:root[data-theme="dark"] .lab,
+:root[data-theme="dark"] .lab[data-ground] {
+  --background: 30 16% 8%;
+  --surface: 30 14% 12%;
+  --foreground: 30 16% 87%;
+  --muted: 28 6% 54%;
+  --border: 32 8% 21%;
+  --destructive: 350 78% 68%;
+}
+
+/* A — Graphite & Vermilion. Instrument panel, not a gradient in sight. */
+.lab [data-direction="a"] {
+  --accent: 16 100% 27%;
+  --accent-foreground: 0 0% 100%;
+  --ring: 16 100% 27%;
+}
+
+:root[data-theme="dark"] .lab [data-direction="a"] {
+  --accent: 14 85% 62%;
+  --accent-foreground: 30 16% 8%;
+  --ring: 14 85% 62%;
+}
+
+/* B — Ink Only. No brand chroma at all; colour is reserved for status. */
+.lab [data-direction="b"] {
+  --accent: 30 13% 14%;
+  --accent-foreground: 28 24% 92%;
+  --ring: 30 13% 14%;
+}
+
+:root[data-theme="dark"] .lab [data-direction="b"] {
+  --accent: 30 16% 87%;
+  --accent-foreground: 30 16% 8%;
+  --ring: 30 16% 87%;
+}
+
+/* C — Graphite & Cobalt. The control: nearest the AI house style. */
+.lab [data-direction="c"] {
+  --accent: 220 78% 31%;
+  --accent-foreground: 0 0% 100%;
+  --ring: 220 78% 31%;
+}
+
+:root[data-theme="dark"] .lab [data-direction="c"] {
+  --accent: 219 100% 70%;
+  --accent-foreground: 30 16% 8%;
+  --ring: 219 100% 70%;
+}
+
+.lab h1,
+.lab h2,
+.lab h3,
+.lab .lab-display {
+  font-family: var(--lab-display);
+  text-wrap: balance;
+}
+
+.lab[data-type="serif"] h1,
+.lab[data-type="serif"] h2 {
+  /* Instrument Serif ships one weight; faking bold would ruin it. */
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.lab .lab-mono {
+  font-family: var(--lab-mono);
+}
+
+.lab .lab-radius {
+  border-radius: var(--lab-radius);
+}

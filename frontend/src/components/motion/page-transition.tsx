@@ -1,33 +1,64 @@
 "use client";
 
+/**
+ * Per-route arrival transition. Keyed on pathname, so each navigation reveals
+ * the new main content.
+ *
+ * A WIPE, NOT A FADE. Instruments do not dissolve — a panel is either showing
+ * a reading or it is not. The new route is clipped from the top edge and the
+ * clip opens downward, which reads as the surface being uncovered rather than
+ * as a document fading up into place. The old translateY has gone with the
+ * opacity ramp: sliding content is the card-dashboard idiom this direction
+ * replaced.
+ *
+ * ENTER-ONLY, DELIBERATELY. The previous implementation ran an exit animation
+ * first (`AnimatePresence mode="wait"`), which meant every navigation paid the
+ * exit duration before the new route was allowed to paint. With RSC streaming
+ * that reads as a hold-then-pop rather than as polish, and no JS engine can
+ * animate a React unmount anyway — React removes the node before any hook
+ * runs. Arriving fast and settling is both quicker and more expensive-looking.
+ *
+ * The pre-paint zeroing is a layout effect rather than the scope's own effect:
+ * on a navigation the wrapper is already in the DOM at full opacity, so the
+ * new route would paint once at 1 before the scope could drop it to 0.
+ */
+
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { animate, utils } from "animejs";
 
-/**
- * Per-route enter/exit transition. Keyed on pathname so each navigation
- * animates the main content in and the previous out. Server-rendered children
- * are passed through as props, keeping this a thin client leaf.
- */
+import { motionIsOff, tier } from "@/lib/motion/tiers";
+import { useAnimeScope } from "@/lib/motion/use-anime-scope";
+import { useIsomorphicLayoutEffect } from "@/lib/motion/use-isomorphic-layout-effect";
+
 export function PageTransition({
   children,
+  className,
 }: {
   children: React.ReactNode;
+  className?: string;
 }): React.ReactElement {
   const pathname = usePathname();
-  const reduce = useReducedMotion();
+
+  const { ref } = useAnimeScope<HTMLDivElement>(
+    (self) => {
+      if (motionIsOff()) return;
+      animate(self.root as HTMLElement, {
+        clipPath: ["inset(0 0 100% 0)", "inset(0 0 0% 0)"],
+        ...tier("standard"),
+      });
+    },
+    [pathname],
+  );
+
+  useIsomorphicLayoutEffect(() => {
+    if (ref.current === null || motionIsOff()) return;
+    utils.set(ref.current, { clipPath: "inset(0 0 100% 0)" });
+  }, [pathname, ref]);
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={pathname}
-        initial={reduce ? false : { opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={reduce ? undefined : { opacity: 0, y: -8 }}
-        transition={{ duration: reduce ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
-      >
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <div ref={ref} className={className}>
+      {children}
+    </div>
   );
 }

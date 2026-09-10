@@ -8,7 +8,7 @@ A multi-agent platform you download, install, and run on your own machine. Custo
 
 ## Audience
 
-Power users, indie developers, automation hobbyists, and small-business owners who already use local LLMs (Ollama) or are willing to bring their own LLM API key. Not mainstream consumers despite the B2C framing — copy and onboarding should assume a comfortable-with-Docker reader.
+Power users, indie developers, automation hobbyists, and small-business owners who already use local LLMs (Ollama) or are willing to bring their own LLM API key. Not mainstream consumers despite the B2C framing — copy and onboarding should assume a reader who is comfortable running a package manager and a terminal command.
 
 ## Business model
 
@@ -157,7 +157,7 @@ Mirrors `CLAUDE.md` table. Reproduced here so this doc is self-contained.
 | Phase | Scope |
 |------:|-------|
 | 0 | Repo scaffold |
-| 1 | Infra (Docker Compose, Postgres+pgvector, Redis, Ollama, init SQL) |
+| 1 | Infra (native Postgres+pgvector, Redis, Ollama, init SQL) |
 | 2 | Backend skeleton + models (users, licenses, listings, orders, payouts included from day one) |
 | 3 | Agent runtime — LangGraph graph, tool registry, vector memory, LLM call **stubbed** |
 | 4 | Multi-agent workflows, WebSocket streaming |
@@ -219,9 +219,9 @@ Match the market's connector direction (Gumloop's whole story is "proxy any MCP 
 
 ### Phase 18 — Desktop packaging (macOS `.pkg`, laptops only)
 
-The in-product `frontend/` ships as a downloadable Mac app. This is packaging + orchestration, not a rewrite — the stack is already local-first Docker Compose.
+The in-product `frontend/` ships as a downloadable Mac app. This is packaging + orchestration, not a rewrite — the stack is already local-first.
 
-- **Runtime decision (v1):** the `.pkg` requires Docker Desktop as a prerequisite and installs a small launcher that runs the existing `docker compose up` and opens the UI (browser at `localhost:3000`, or a thin Tauri/Electron shell). Rationale: the audience is already "comfortable-with-Docker" (see Audience), and bundling Postgres+Redis+Ollama natively is a much larger lift. Bundled-native runtime and a true `.app` wrapper are a Phase 18b candidate once there's demand.
+- **Runtime decision (v2, 2026-09-07):** the `.pkg` requires Homebrew as a prerequisite and installs a launcher that starts `postgresql@17` and `redis` as Homebrew services, bootstraps the database, and runs the backend under `uvicorn`. This supersedes the 2026-06-01 Docker-Desktop decision below — see the decision log. Truly self-contained bundling (shipping the Postgres and Redis binaries inside the `.app` so nothing external is required) remains the Phase 18b candidate.
 - **Mac specifics that are mandatory, not optional:** Developer ID codesigning + Apple notarization (Gatekeeper blocks unsigned `.pkg`); Apple Silicon + Intel (universal build or two artifacts); first-launch Ollama model pull is multi-GB — surface a cloud-LLM option (OpenRouter/Gemini free tier) for users who don't want the local download.
 - Distribution ties into licensing (Phase 12): the storefront serves the signed `.pkg` behind a download token. Only `.pkg` for now; no `.dmg`, no Windows/Linux installer yet.
 
@@ -239,7 +239,7 @@ These are explicitly future work. If one of these becomes urgent, lift it into t
 - Localisation beyond English.
 - Compliance certifications (SOC 2, ISO).
 - Windows / Linux desktop installers (macOS `.pkg` only for now — Phase 18).
-- Bundling Postgres/Redis/Ollama as a native runtime (Phase 18 requires Docker Desktop; native bundling is 18b).
+- Shipping Postgres/Redis/Ollama binaries inside the `.app` so the installer needs no package manager (Phase 18 requires Homebrew; fully self-contained bundling is 18b).
 - Team accounts / org-wide shared agents with RBAC (Gumloop-style) — still v2.
 
 ## Open questions
@@ -265,4 +265,6 @@ Record each major call here with date and reasoning. Future readers should be ab
 - **2026-06-01** — Replaced the two-SKU model (Basic $10 / Pro $25) with three tiers: Free (1 own agent or first-party agents, Ollama only), Starter $10 (3 own agents, buy-only marketplace, mid models, $10/export), Pro $30 (10 own agents, sell on marketplace, premium models incl. Claude/Opus 4.6). Reason: a free tier with first-party "pre-built agents" drives adoption; model access and agent-slot caps become the upgrade levers. Pre-built agents are the Free-tier centerpiece and ship as a first-party template catalog (see Phase 16/agent-templates).
 - **2026-06-01** — Added Phases 16 (AI build-assistant), 17 (MCP connectors), 18 (macOS `.pkg` packaging) from a competitive review of the Gumloop "best AI agent builders 2026" roundup. Reason: the build-assistant and MCP connectors are the two functionality patterns every referenced tool shares that we lack, and both are close to current capability. Desktop packaging was promoted from "out of scope (Tauri/Electron)" because the product is now explicitly sold as a downloadable Mac app.
 - **2026-06-01** — Desktop `.pkg` v1 will require Docker Desktop and ship a launcher rather than bundling a native runtime. Reason: audience is already Docker-comfortable; bundling Postgres+Redis+Ollama natively is a large lift better deferred to 18b. Tradeoff accepted: higher install friction for non-Docker users, mitigated by offering cloud LLM providers so no local model download is forced.
+- **2026-09-07** — Removed Docker from the product entirely, reversing the 2026-06-01 desktop decision above and the Phase 1 Compose choice. PostgreSQL, Redis and Ollama now run as native OS services (Homebrew on macOS, systemd on Linux), the backend runs under `uvicorn`, and the compose files, Dockerfiles, entrypoint and nginx config were archived to `archive/` rather than deleted. Reason: the operator asked for it and Docker was buying us less than it cost — the backend was already run outside a container in dev, the two `app`-profile services were never real, and Docker Desktop was the single largest install-friction item for a paid one-time download. What replaced each piece: `scripts/install.sh` for `docker compose up`, `scripts/bootstrap-local.sh` for the `/docker-entrypoint-initdb.d` mount plus `alembic upgrade head` (which `backend/docker-entrypoint.sh` used to run), and `docs/self-hosting.md` for `infra/docker-compose.prod.yml`'s hardening — systemd confinement directives and a non-root service account in place of read-only rootfs, `cap_drop` and UID 10001. Tradeoffs accepted: the install is no longer one command on a fresh machine (it needs a package manager), and process isolation is now weaker than a container's, which matters most for `python_exec` — `docs/self-hosting.md` says to put the backend inside firejail/bubblewrap/gVisor where untrusted users can author agents.
+- **2026-09-07** — Pinned PostgreSQL 17 rather than 16. Reason: the `pgvector` Homebrew formula hardcodes `postgresql@17`/`@18` as build dependencies and sets `PG_CONFIG` per dependency, so it cannot be built against an arbitrary Postgres by putting that version first on `PATH` — the original de-Docker plan assumed a `PATH` pin would work and it does not. 17 is the oldest version pgvector currently supports, so it is the least disruptive choice. Changing majors later means updating `scripts/install.sh`, `scripts/bootstrap-local.sh`, the `.pkg` launcher, and `frontend/src-tauri/src/lib.rs`'s `INFRA_SERVICES` together.
 - **2026-05-27** — Marketplace commission set at 17%. Reason: Apple/Google take 30%, Gumroad takes 10% + $0.30, Stripe Connect needs ≥~3% to cover the platform's processing fees on the gross. 17% leaves ~13–14% margin after Stripe and gives creators a noticeably better split than the App Store.

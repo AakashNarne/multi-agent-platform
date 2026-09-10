@@ -1,11 +1,19 @@
 #!/bin/bash
 # Agent Platform desktop launcher (macOS).
 #
-# Boots the local stack via Docker Compose and opens the in-product UI. This is
-# the executable inside AgentPlatform.app; build-pkg.sh stages the runtime files
-# (docker-compose.yml, .env.example, infra/) into Contents/Resources alongside it.
+# Boots the local stack natively and opens the in-product UI. This is the
+# executable inside AgentPlatform.app; build-pkg.sh stages the runtime files
+# (backend source, infra/postgres, scripts/, .env.example) into
+# Contents/Resources alongside it.
 #
-# Phase 18 prototype. Requires Docker Desktop (see infra/desktop/README.md).
+# Nothing here is containerised. Docker Compose used to supply both the data
+# services and the backend itself; now Homebrew supplies PostgreSQL and Redis,
+# the backend runs from a virtualenv this script creates in Application
+# Support, and the in-product UI runs from the standalone Next.js server that
+# build-pkg.sh stages into Resources/frontend. Nothing needs a terminal.
+#
+# Host prerequisites, instead of Docker Desktop: Homebrew, uv
+# (https://docs.astral.sh/uv/), and node.
 set -uo pipefail
 
 CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,47 +31,121 @@ fail() {
   echo "FATAL: $1"
   exit 1
 }
+# Finder-launched apps inherit launchd's minimal PATH, so every external binary
+# is located explicitly rather than through `command -v` alone.
+find_bin() {
+  local name="$1"; shift
+  local cand
+  for cand in "$(command -v "$name" 2>/dev/null)" "$@"; do
+    if [ -n "$cand" ] && [ -x "$cand" ]; then echo "$cand"; return 0; fi
+  done
+  return 1
+}
+port_open() { /usr/bin/nc -z 127.0.0.1 "$1" >/dev/null 2>&1; }
+
+# First free port at or after $1. The UI is opened in the user's browser, so
+# unlike the Tauri host we prefer the conventional port and only walk past it
+# when something else already holds it.
+free_port_from() {
+  local port="$1"
+  local limit=$((port + 20))
+  while [ "$port" -lt "$limit" ]; do
+    port_open "$port" || { echo "$port"; return 0; }
+    port=$((port + 1))
+  done
+  return 1
+}
 
 # First run: seed the working directory from the bundled, read-only resources.
-if [ ! -f "$SUPPORT/docker-compose.yml" ]; then
-  cp "$RES/docker-compose.yml" "$SUPPORT/" || fail "Could not copy compose file."
-  cp -R "$RES/infra" "$SUPPORT/infra" || fail "Could not copy infra files."
-fi
+# Layout mirrors the repo (backend/, infra/, scripts/) so the bundled
+# bootstrap script resolves its paths without modification.
+for item in backend frontend infra scripts; do
+  if [ ! -e "$SUPPORT/$item" ]; then
+    cp -R "$RES/$item" "$SUPPORT/$item" || fail "Could not copy $item into the working directory."
+  fi
+done
 if [ ! -f "$SUPPORT/.env" ]; then
   cp "$RES/.env.example" "$SUPPORT/.env"
   KEY="$(openssl rand -hex 24 2>/dev/null || echo changeme)"
   /usr/bin/sed -i '' "s|^API_KEY=.*|API_KEY=$KEY|" "$SUPPORT/.env" 2>/dev/null || true
 fi
 
-# Find the docker binary (Finder-launched apps have a minimal PATH).
-DOCKER=""
-for cand in "$(command -v docker 2>/dev/null)" /usr/local/bin/docker /opt/homebrew/bin/docker; do
-  if [ -n "$cand" ] && [ -x "$cand" ]; then DOCKER="$cand"; break; fi
-done
-[ -z "$DOCKER" ] && fail "Docker Desktop is required but was not found. Install it from docker.com, then reopen Agent Platform."
+BREW="$(find_bin brew /opt/homebrew/bin/brew /usr/local/bin/brew)" \
+  || fail "Homebrew is required but was not found. Install it from https://brew.sh, then reopen Agent Platform."
 
-# Ensure the Docker daemon is running.
-if ! "$DOCKER" info >/dev/null 2>&1; then
-  notify "Starting Docker…"
-  open -a Docker || fail "Could not start Docker Desktop."
-  for _ in $(seq 1 60); do "$DOCKER" info >/dev/null 2>&1 && break; sleep 2; done
-  "$DOCKER" info >/dev/null 2>&1 || fail "Docker did not start in time. Open Docker Desktop and retry."
+# --- data services ------------------------------------------------------------
+# Started, never stopped: these are machine-wide launchd services that other
+# software may depend on, so quitting this app must not take them down.
+for svc in postgresql@17:5432 redis:6379; do
+  formula="${svc%%:*}"; port="${svc##*:}"
+  port_open "$port" && continue
+  notify "Starting ${formula}…"
+  "$BREW" services start "$formula" >/dev/null 2>&1 \
+    || fail "Could not start $formula. Run: brew install $formula"
+done
+for _ in $(seq 1 30); do
+  port_open 5432 && port_open 6379 && break
+  sleep 1
+done
+port_open 5432 || fail "PostgreSQL did not accept connections in time. See $LOG."
+port_open 6379 || fail "Redis did not accept connections in time. See $LOG."
+
+# --- backend runtime ----------------------------------------------------------
+UV="$(find_bin uv "$HOME/.local/bin/uv" /opt/homebrew/bin/uv /usr/local/bin/uv)" \
+  || fail "uv is required to run the backend but was not found. Install it from https://docs.astral.sh/uv/, then reopen Agent Platform."
+
+cd "$SUPPORT/backend" || fail "Working directory missing."
+if [ ! -x ".venv/bin/uvicorn" ]; then
+  notify "Preparing the backend (first run)…"
+  "$UV" sync --frozen >/dev/null 2>&1 || "$UV" sync >/dev/null 2>&1 \
+    || fail "Failed to install backend dependencies. See $LOG."
 fi
 
-cd "$SUPPORT" || fail "Working directory missing."
-notify "Starting services…"
-"$DOCKER" compose up -d postgres redis ollama || fail "Failed to start core services. See $LOG."
+# Creates the role/database, loads the schema baseline, and runs migrations.
+# Idempotent, so it is safe on every launch — and required on the first one,
+# because Alembic deliberately excludes the six baseline tables.
+notify "Preparing the database…"
+bash "$SUPPORT/scripts/bootstrap-local.sh" || fail "Database bootstrap failed. See $LOG."
 
-# Bring up the app tier if it has been containerized (Phase 18 follow-up); the
-# placeholder services no-op harmlessly, so failure here is non-fatal.
-"$DOCKER" compose --profile app up -d >/dev/null 2>&1 || true
+if port_open 8000; then
+  echo "port 8000 already in use — assuming an existing backend"
+else
+  notify "Starting the backend…"
+  ( .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 >>"$LOG" 2>&1 & )
+fi
 
-# Open whichever UI is reachable: the in-product frontend (:3000) if it has been
-# containerized, otherwise the backend dev dashboard (:8000).
+# --- in-product UI ------------------------------------------------------------
+# The standalone build is self-contained: server.js plus a pruned node_modules,
+# staged by build-pkg.sh. So this needs `node` and nothing else — no install
+# step, no package manager, no terminal.
+NODE="$(find_bin node /opt/homebrew/bin/node /usr/local/bin/node)" \
+  || fail "node is required to run the app UI but was not found. Install it with: brew install node"
+
+[ -f "$SUPPORT/frontend/server.js" ] \
+  || fail "The app UI is missing from this install. Reinstall Agent Platform."
+
+if port_open 3000 && /usr/bin/curl -sf "http://127.0.0.1:3000" >/dev/null 2>&1; then
+  # Something already serving on the conventional port — most likely a
+  # `pnpm dev` from a development checkout. Use it rather than starting a
+  # second copy that would only compete for the same backend.
+  echo "port 3000 already serving — reusing it"
+  FE_PORT=3000
+else
+  FE_PORT="$(free_port_from 3000)" || fail "No free port for the UI in 3000-3019."
+  notify "Starting the app…"
+  # HOSTNAME pins the server to loopback: this is a single-user desktop app and
+  # nothing on it should be reachable from the local network.
+  ( cd "$SUPPORT/frontend" \
+      && PORT="$FE_PORT" HOSTNAME=127.0.0.1 NODE_ENV=production \
+         "$NODE" server.js >>"$LOG" 2>&1 & )
+fi
+
 URL=""
 for _ in $(seq 1 30); do
-  if /usr/bin/curl -sf "http://localhost:3000" >/dev/null 2>&1; then URL="http://localhost:3000"; break; fi
-  if /usr/bin/curl -sf "http://localhost:8000/api/v1/health" >/dev/null 2>&1; then URL="http://localhost:8000"; break; fi
+  if /usr/bin/curl -sf "http://127.0.0.1:$FE_PORT" >/dev/null 2>&1; then
+    URL="http://127.0.0.1:$FE_PORT"
+    break
+  fi
   sleep 1
 done
 
@@ -71,5 +153,5 @@ if [ -n "$URL" ]; then
   notify "Ready."
   open "$URL"
 else
-  fail "Services started but no UI responded. Check $LOG."
+  fail "The backend is up but the app UI did not respond on port $FE_PORT. Check $LOG."
 fi

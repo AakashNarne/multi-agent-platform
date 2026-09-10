@@ -55,6 +55,41 @@ const config: Config = {
           success: "hsl(var(--state-success) / <alpha-value>)",
           failed: "hsl(var(--state-failed) / <alpha-value>)",
         },
+        // Categorical chart series. Separate from both the brand accent and
+        // the status set on purpose: a chart that borrows either will silently
+        // put two adjacent series in the same hue the next time the palette
+        // moves. Recharts reads these as hsl() strings in SVG attributes, which
+        // the browser re-resolves on a theme flip without a re-render.
+        chart: {
+          1: "hsl(var(--chart-1) / <alpha-value>)",
+          2: "hsl(var(--chart-2) / <alpha-value>)",
+          3: "hsl(var(--chart-3) / <alpha-value>)",
+          4: "hsl(var(--chart-4) / <alpha-value>)",
+          5: "hsl(var(--chart-5) / <alpha-value>)",
+        },
+        // The saturated siblings of the ramp above. Large graphics only —
+        // instrument strokes and fills, an accent bar, a display-size
+        // headline. Anything at label size or below takes `chart-N`, which is
+        // the one that passes AA as text.
+        display: {
+          1: "hsl(var(--chart-1-display) / <alpha-value>)",
+          2: "hsl(var(--chart-2-display) / <alpha-value>)",
+          3: "hsl(var(--chart-3-display) / <alpha-value>)",
+          4: "hsl(var(--chart-4-display) / <alpha-value>)",
+          5: "hsl(var(--chart-5-display) / <alpha-value>)",
+        },
+      },
+      // The type scale (styles/theme/typography.css, generated from
+      // design/tokens.json). Five steps, each carrying its own line-height and
+      // tracking. New work picks a step; a `text-[13px]` bracket value is a
+      // bug, because it is exactly how the app ended up with no hierarchy.
+      fontSize: {
+        hero: ["var(--text-hero)", { lineHeight: "var(--leading-hero)", letterSpacing: "var(--tracking-hero)" }],
+        display: ["var(--text-display)", { lineHeight: "var(--leading-display)", letterSpacing: "var(--tracking-display)" }],
+        section: ["var(--text-section)", { lineHeight: "var(--leading-section)", letterSpacing: "var(--tracking-section)" }],
+        body: ["var(--text-body)", { lineHeight: "var(--leading-body)", letterSpacing: "var(--tracking-body)" }],
+        dense: ["var(--text-dense)", { lineHeight: "var(--leading-dense)", letterSpacing: "var(--tracking-dense)" }],
+        label: ["var(--text-label)", { lineHeight: "var(--leading-label)", letterSpacing: "var(--tracking-label)" }],
       },
       fontFamily: {
         sans: [
@@ -64,20 +99,45 @@ const config: Config = {
           "system-ui",
           "sans-serif",
         ],
-        mono: ["ui-monospace", "SF Mono", "SFMono-Regular", "Menlo", "monospace"],
-        // Terminal-inspired micro-labels (USEJARVIS skin). Reuses the mono
-        // stack — no new font dependency (jarvis's Spline Sans Mono not added).
-        metadata: ["ui-monospace", "SF Mono", "SFMono-Regular", "Menlo", "monospace"],
+        display: [
+          "var(--font-inter-tight)",
+          "var(--font-inter)",
+          "ui-sans-serif",
+          "sans-serif",
+        ],
+        mono: ["var(--font-jetbrains-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+        // Terminal-inspired micro-labels. Same face as mono — one loaded mono
+        // rather than whatever `ui-monospace` resolves to per OS, which was
+        // three different advance widths and broke label alignment.
+        metadata: ["var(--font-jetbrains-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
+      letterSpacing: {
+        // Inter Tight is already a tight cut; -0.04em on top of it collides
+        // the counters. This is the residual optical correction, not a
+        // substitute for a display face. Mirrors the storefront's config.
+        tightest: "-0.02em",
+      },
+      // Three radii, one per kind of thing (design/tokens.json → geometry).
+      // `control` is anything pressed or typed into, `surface` is anything
+      // floating above the page, `grid` is square because a rounded data table
+      // is the clearest tell of a generic dashboard. The lg/md/sm ladder stays
+      // pointed at --radius (= control) so shadcn components keep working.
       borderRadius: {
+        control: "var(--radius-control)",
+        surface: "var(--radius-surface)",
+        grid: "var(--radius-grid)",
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        md: "max(0px, calc(var(--radius) - 2px))",
+        sm: "max(0px, calc(var(--radius) - 4px))",
       },
+      // The elevation ladder (styles/theme/elevation.css). A shadow means the
+      // surface is above the page — resting card, hovered card, floating
+      // menu, modal. A panel that is part of the page takes none.
       boxShadow: {
-        sm: "var(--shadow-sm)",
-        md: "var(--shadow-md)",
-        glow: "var(--shadow-glow)",
+        contact: "var(--shadow-contact)",
+        lift: "var(--shadow-lift)",
+        float: "var(--shadow-float)",
+        overlay: "var(--shadow-overlay)",
       },
       transitionTimingFunction: {
         standard: "var(--ease-standard)",
@@ -106,6 +166,12 @@ const config: Config = {
           "0%": { transform: "scale(1)", opacity: "0.5" },
           "75%, 100%": { transform: "scale(2.2)", opacity: "0" },
         },
+        // The status mark's running state. Opacity only: a 6px square that
+        // scales lands on half pixels and blurs against the hairline grid.
+        "pulse-mark": {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.35" },
+        },
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
@@ -117,16 +183,33 @@ const config: Config = {
           "0%, 100%": { transform: "translate(0, 0) scale(1)" },
           "50%": { transform: "translate(-7rem, 4rem) scale(0.9)" },
         },
+        // A hairline travelling left to right across a band, the way a sweep
+        // line crosses a scope face. Transform only — no layout, no repaint of
+        // anything under it.
+        sweep: {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(100%)" },
+        },
+        breathe: {
+          "0%, 100%": { opacity: "0.25" },
+          "50%": { opacity: "0.6" },
+        },
       },
       animation: {
         // Durations and curves are read from the motion singleton, never
-        // restated here. The two drift animations are ambient background
-        // motion an order of magnitude slower than any UI tier, so they keep
-        // their own duration and the plain ease-in-out keyword.
+        // restated here — including the ambient ones, which are an order of
+        // magnitude slower than any UI tier and so live in the --ambient-*
+        // group rather than in the tier ladder.
         "fade-up": "fade-up var(--motion-morph) var(--ease-morph) both",
         "ping-soft": "ping-soft 2s var(--ease-out) infinite",
-        "drift-a": "drift-a 22s ease-in-out infinite",
-        "drift-b": "drift-b 28s ease-in-out infinite",
+        "pulse-mark": "pulse-mark 1.4s var(--ease-standard) infinite",
+        "drift-a": "drift-a var(--ambient-drift) ease-in-out infinite",
+        "drift-b": "drift-b var(--ambient-drift) ease-in-out infinite",
+        // Ambient surface motion. Durations come from the motion singleton's
+        // --ambient-* group, which goes to 0s (a full stop, not a speed-up) at
+        // motion levels reduced/off and under the OS preference.
+        sweep: "sweep var(--ambient-sweep) linear infinite",
+        breathe: "breathe var(--ambient-breathe) ease-in-out infinite",
       },
     },
   },

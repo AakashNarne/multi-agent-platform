@@ -1,3 +1,5 @@
+import { Card } from "@/components/ui/card";
+import { Eyebrow } from "@/components/layout/section-header";
 import { adminFetch, type AdminStats } from "@/lib/admin";
 
 function dollars(cents: number): string {
@@ -18,7 +20,10 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
 
   if (error || !stats) {
     return (
-      <div className="rounded border border-destructive/30 bg-destructive/5 p-4 text-sm">
+      <div
+        role="alert"
+        className="border border-destructive/30 bg-destructive/5 p-4 text-sm"
+      >
         Couldn&apos;t load admin stats: {error}
       </div>
     );
@@ -51,22 +56,15 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {tiles.map((t) => (
-        <div
-          key={t.label}
-          className="rounded-lg border border-foreground/10 p-5 space-y-1"
-        >
-          <p className="text-xs uppercase tracking-widest text-foreground/50">
-            {t.label}
-          </p>
-          <p className="font-display text-3xl font-bold tracking-tight">
+        <Card key={t.label} variant="raised" padding="sm" className="space-y-1 p-5">
+          <Eyebrow>{t.label}</Eyebrow>
+          <p className="font-display text-3xl font-bold tracking-tightest tabular-nums">
             {t.value}
           </p>
-          {t.sub && (
-            <p className="text-xs text-foreground/50">{t.sub}</p>
-          )}
-        </div>
+          {t.sub ? <p className="text-xs text-muted">{t.sub}</p> : null}
+        </Card>
       ))}
     </div>
   );

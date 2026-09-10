@@ -1,7 +1,12 @@
 import { redirect } from "next/navigation";
 
-import { Section } from "@/components/section";
+import { Section } from "@/components/layout/section";
+import { Stack } from "@/components/layout/stack";
+import { Eyebrow } from "@/components/layout/section-header";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { ConnectOnboardingButton } from "@/components/connect-onboarding-button";
 import { auth, signOut } from "../../../auth";
 import { formatPrice } from "@/lib/api";
@@ -74,155 +79,157 @@ export default async function AccountPage(): Promise<React.ReactElement> {
   const hasPro = licenses.some((l) => l.tier === "pro" && l.status === "active");
 
   return (
-    <Section className="pt-20 pb-20">
-      <div className="max-w-4xl">
-        <div className="text-xs font-mono uppercase tracking-wider text-muted mb-4">
-          Account
-        </div>
-        <h1 className="text-4xl font-bold">Hello, {name}.</h1>
-        <p className="text-sm text-muted mt-2 leading-relaxed">
+    <Section rhythm="default" width="wide">
+      <Stack gap="sm">
+        <Eyebrow>Account</Eyebrow>
+        <h1 className="font-display text-4xl font-bold tracking-tightest">
+          Hello, {name}.
+        </h1>
+        <p className="text-sm leading-relaxed text-muted">
           Signed in as <span className="font-mono">{email}</span>.
         </p>
+      </Stack>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-10">
-          <Card title="Licenses">
-            {licenses.length === 0 ? (
-              <p className="text-sm text-muted leading-relaxed">
-                No license issued yet. Buy a Basic license on{" "}
-                <a href="/pricing" className="underline text-foreground">
-                  /pricing
-                </a>{" "}
-                — once Stripe webhook confirms, your key shows up here.
-              </p>
-            ) : (
-              <ul className="space-y-3">
-                {licenses.map((l) => (
-                  <li key={l.id}>
-                    <div className="flex items-center gap-2 text-sm">
+      <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Panel title="Licenses">
+          {licenses.length === 0 ? (
+            <p className="text-sm leading-relaxed text-muted">
+              No license issued yet. Buy a Basic license on{" "}
+              <a
+                href="/pricing"
+                className="text-accent-text underline underline-offset-4"
+              >
+                the pricing page
+              </a>{" "}
+              — your key appears here once the Stripe webhook clears.
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {licenses.map((l) => (
+                <li key={l.id}>
+                  <div className="flex items-center gap-2 text-sm">
+                    <Badge
+                      variant={l.tier === "pro" ? "accent" : "outline"}
+                      className="uppercase"
+                    >
+                      {l.tier}
+                    </Badge>
+                    <span
+                      className={
+                        l.status === "active"
+                          ? "text-foreground"
+                          : "text-destructive"
+                      }
+                    >
+                      {l.status}
+                    </span>
+                  </div>
+                  <div className="mt-1 font-mono text-xs text-muted">{l.id}</div>
+                  <div className="mt-1 text-[10px] text-muted">
+                    Issued {new Date(l.issued_at).toLocaleDateString()}
+                    {l.last_validated_at ? (
+                      <>
+                        {" "}
+                        · last validated{" "}
+                        {new Date(l.last_validated_at).toLocaleDateString()}
+                      </>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel title="Marketplace listings">
+          <p className="text-sm leading-relaxed text-muted">
+            {hasPro
+              ? "Pro tier active — publish listings through the platform API. A web UI for managing them is coming."
+              : "Upgrade to Pro to publish marketplace listings. Pro holders keep 83% of every sale."}
+          </p>
+        </Panel>
+
+        <Panel title="Stripe Connect (creator payouts)">
+          <p className="text-sm leading-relaxed text-muted">
+            {hasPro
+              ? "Connect a bank account so marketplace sales pay out to you — 83% of each sale. One-time onboarding, handled by Stripe."
+              : "Pro tier required. Buy Pro first."}
+          </p>
+          {hasPro ? (
+            <div className="mt-4">
+              <ConnectOnboardingButton email={email} />
+            </div>
+          ) : null}
+        </Panel>
+
+        <Panel title="Session">
+          <p className="text-sm leading-relaxed text-muted">
+            Signed in via a NextAuth JWT in a cookie. Signing out clears it.
+          </p>
+          <form action={handleSignOut} className="mt-4">
+            <Button type="submit" variant="outline">
+              Sign out
+            </Button>
+          </form>
+        </Panel>
+      </div>
+
+      {orders.length > 0 ? (
+        <div className="mt-10">
+          <Eyebrow className="mb-3">Order history</Eyebrow>
+          <Card padding="none">
+            <Table>
+              <THead>
+                <TR>
+                  <TH>Order</TH>
+                  <TH>Kind</TH>
+                  <TH numeric>Amount</TH>
+                  <TH>Status</TH>
+                  <TH>Date</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {orders.map((o) => (
+                  <TR key={o.id}>
+                    <TD className="font-mono text-xs text-muted">
+                      {o.id.slice(0, 8)}
+                    </TD>
+                    <TD className="text-xs">{o.kind.replace(/_/g, " ")}</TD>
+                    <TD numeric className="font-mono text-xs">
+                      {formatPrice(o.amount_cents, o.currency)}
+                    </TD>
+                    <TD>
                       <Badge
-                        variant={l.tier === "pro" ? "accent" : "outline"}
-                        className="uppercase"
-                      >
-                        {l.tier}
-                      </Badge>
-                      <span
-                        className={
-                          l.status === "active"
-                            ? "text-foreground"
-                            : "text-destructive"
+                        variant={
+                          o.status === "paid"
+                            ? "accent"
+                            : o.status === "failed"
+                              ? "destructive"
+                              : "outline"
                         }
                       >
-                        {l.status}
-                      </span>
-                    </div>
-                    <div className="font-mono text-xs text-muted mt-1">{l.id}</div>
-                    <div className="text-[10px] text-muted mt-1">
-                      issued {new Date(l.issued_at).toLocaleDateString()}
-                      {l.last_validated_at ? (
-                        <>
-                          {" "}
-                          · last validated{" "}
-                          {new Date(l.last_validated_at).toLocaleDateString()}
-                        </>
-                      ) : null}
-                    </div>
-                  </li>
+                        {o.status}
+                      </Badge>
+                    </TD>
+                    <TD className="text-xs text-muted">
+                      {new Date(o.created_at).toLocaleString()}
+                    </TD>
+                  </TR>
                 ))}
-              </ul>
-            )}
-          </Card>
-
-          <Card title="Marketplace listings">
-            <p className="text-sm text-muted leading-relaxed">
-              {hasPro
-                ? "Pro tier active — you can publish listings via the backend API. The web UI for managing listings lands in Phase 14 (admin dashboard)."
-                : "Upgrade to Pro on /pricing to publish marketplace listings. Pro tier holders keep 83% on every sale."}
-            </p>
-          </Card>
-
-          <Card title="Stripe Connect (creator payouts)">
-            <p className="text-sm text-muted leading-relaxed">
-              {hasPro
-                ? "Connect your bank account so marketplace sales get paid to you (83% of each sale). One-time onboarding flow on Stripe."
-                : "Pro tier required. Buy Pro on /pricing first."}
-            </p>
-            {hasPro ? (
-              <div className="mt-4">
-                <ConnectOnboardingButton email={email} />
-              </div>
-            ) : null}
-          </Card>
-
-          <Card title="Session">
-            <div className="text-sm text-muted leading-relaxed">
-              Signed in via NextAuth JWT in a cookie. Sign out clears it.
-            </div>
-            <form action={handleSignOut} className="mt-4">
-              <button
-                type="submit"
-                className="border border-foreground px-4 py-2 text-sm hover:bg-foreground hover:text-background transition-colors"
-              >
-                Sign out
-              </button>
-            </form>
+              </TBody>
+            </Table>
           </Card>
         </div>
-
-        {orders.length > 0 ? (
-          <div className="mt-10">
-            <div className="text-xs font-mono uppercase tracking-wider text-muted mb-3">
-              Order history
-            </div>
-            <div className="border border-foreground/20">
-              <table className="w-full text-sm">
-                <thead className="border-b border-foreground/10 text-left text-[10px] uppercase tracking-wider text-muted">
-                  <tr>
-                    <th className="px-4 py-2 font-medium">Order</th>
-                    <th className="px-4 py-2 font-medium">Kind</th>
-                    <th className="px-4 py-2 font-medium">Amount</th>
-                    <th className="px-4 py-2 font-medium">Status</th>
-                    <th className="px-4 py-2 font-medium">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map((o) => (
-                    <tr key={o.id} className="border-t border-foreground/10">
-                      <td className="px-4 py-2 font-mono text-xs text-muted">
-                        {o.id.slice(0, 8)}
-                      </td>
-                      <td className="px-4 py-2 text-xs">{o.kind.replace(/_/g, " ")}</td>
-                      <td className="px-4 py-2 font-mono text-xs">
-                        {formatPrice(o.amount_cents, o.currency)}
-                      </td>
-                      <td className="px-4 py-2">
-                        <Badge
-                          variant={
-                            o.status === "paid"
-                              ? "accent"
-                              : o.status === "failed"
-                                ? "destructive"
-                                : "outline"
-                          }
-                        >
-                          {o.status}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-2 text-xs text-muted">
-                        {new Date(o.created_at).toLocaleString()}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
     </Section>
   );
 }
 
-function Card({
+/**
+ * The dashboard tile: an eyebrow over a body. Named Panel rather than Card so
+ * it cannot be mistaken for the shared Card primitive it is built on.
+ */
+function Panel({
   title,
   children,
 }: {
@@ -230,11 +237,9 @@ function Card({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="border border-foreground/20 p-5">
-      <div className="text-xs font-mono uppercase tracking-wider text-muted">
-        {title}
-      </div>
+    <Card variant="raised" padding="md">
+      <Eyebrow>{title}</Eyebrow>
       <div className="mt-3">{children}</div>
-    </div>
+    </Card>
   );
 }

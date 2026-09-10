@@ -8,30 +8,37 @@
  * its values or its curve): every animated surface picks one of three named
  * tiers rather than inventing a duration at the call site. The rule is
  * "referenced, never duplicated" — if a component states its own bezier, that
- * is a bug, because a later tuning pass cannot find it.
- *
- *   --motion-fast      feedback acknowledgement — a press, a check, a copy
- *   --motion-standard  everyday UI — hovers, colour and opacity changes
- *   --motion-morph     signature transitions — surfaces opening and closing
+ * is a bug, because a later tuning pass cannot find it. lib/motion/tokens.ts
+ * reads these properties at runtime so JS-driven animation obeys the same
+ * vocabulary as CSS; an ESLint rule bans literal durations and beziers inside
+ * animate()/createTimeline() calls.
  *
  * The pre-existing --ease-* / --duration-* tokens are kept verbatim: they are
  * the Apple/usejarvis vocabulary THEME.md ratified and several components and
  * Tailwind aliases already consume them. The tiers sit alongside as the
  * preferred vocabulary for new work.
+ *
+ * The declarations below are GENERATED from design/tokens.json — the
+ * storefront carries the same block, so both apps move identically. Edit
+ * design/tokens.json and run `node design/build-tokens.mjs`.
  */
 
 :root {
-  /* ---- Tiers ---- */
+/* @tokens:begin motion */
+  /* Tiers — pick one of these three, never invent a duration. */
   --motion-fast: 120ms;
   --motion-standard: 200ms;
   --motion-morph: 380ms;
 
-  /* Our own signature curve — a long, near-linear settle with no overshoot.
-     Deliberately not Ryoku's cubic-bezier(0.16, 1, 0.3, 1); we take their
-     tier discipline, not their easing identity. */
-  --ease-morph: cubic-bezier(0.32, 0.94, 0.28, 1);
 
-  /* ---- Existing vocabulary (THEME.md §motion), unchanged ---- */
+  /* Ambient — idle-surface motion, outside the tier ladder (tokens.json
+     §motion.ambient explains why it is neither capped nor scaled). */
+  --ambient-drift: 22s;
+  --ambient-sweep: 14s;
+  --ambient-breathe: 6s;
+
+  /* Signature curve, then the Apple/usejarvis vocabulary THEME.md ratified. */
+  --ease-morph: cubic-bezier(0.32, 0.94, 0.28, 1);
   --ease-standard: cubic-bezier(0.4, 0, 0.6, 1);
   --ease-apple-web: cubic-bezier(0.28, 0.11, 0.32, 1);
   --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
@@ -40,4 +47,19 @@
   --duration-medium: 300ms;
   --duration-long: 450ms;
   --duration-state: 220ms;
+/* @tokens:end motion */
 }
+
+/* @tokens:begin motion-reduced */
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+}
+/* @tokens:end motion-reduced */
+
+/* @tokens:begin motion-level */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="reduced"] { --motion-fast: 60ms; --motion-standard: 100ms; --motion-morph: 190ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+}
+
+:root[data-motion="off"] { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+/* @tokens:end motion-level */

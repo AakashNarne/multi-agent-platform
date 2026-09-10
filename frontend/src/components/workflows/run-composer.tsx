@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Play } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { ToolButton } from "@/components/panel/toolbar";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -42,8 +42,11 @@ export function RunComposer({
   jsonError,
 }: RunComposerProps): React.ReactElement {
   return (
-    <div className="border-t border-faint bg-panel px-6 py-3">
-      <div className="flex items-start gap-3">
+    <div className="shrink-0 border-t border-faint bg-panel px-2.5 py-2">
+      <div className="flex items-start gap-2">
+        <span className="shrink-0 pt-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+          {mode === "simple" ? "ask" : "inputs"}
+        </span>
         {mode === "simple" ? (
           <Input
             value={question}
@@ -51,45 +54,50 @@ export function RunComposer({
             onKeyDown={(e) => {
               if (e.key === "Enter" && !running && !disabled) onRun();
             }}
-            placeholder="Ask your workflow a question…"
-            className="flex-1 h-10 text-sm"
+            placeholder="a question for the first step…"
+            aria-label="Question for this workflow"
+            className="h-7 flex-1 border-faint bg-canvas px-2 text-[12px]"
           />
         ) : (
           <div className="flex-1 space-y-1">
             <Textarea
               rows={3}
-              className="font-mono text-xs"
+              className="border-faint bg-canvas font-mono text-xs"
               value={inputsJson}
               onChange={(e) => setInputsJson(e.target.value)}
               placeholder='{ "text": "hello" }'
+              aria-label="Run inputs as JSON"
             />
-            {jsonError ? (
-              <div className="text-xs text-destructive">{jsonError}</div>
+            {jsonError !== null ? (
+              <div className="font-mono text-[11px] text-destructive">
+                {jsonError}
+              </div>
             ) : null}
           </div>
         )}
-        <Button
+        <ToolButton
           onClick={onRun}
           disabled={running || disabled}
-          className="h-10 px-5 shrink-0"
+          className="h-7 border-accent/50 px-2 text-accent-text hover:bg-accent hover:text-accent-foreground"
         >
-          <Play className="h-4 w-4 mr-1.5" />
-          {running ? "Starting…" : "Run"}
-        </Button>
+          <Play className="size-2.5" strokeWidth={2} />
+          {running ? "starting" : "run"}
+        </ToolButton>
       </div>
-      <div className="flex items-center justify-between mt-1.5">
-        <span className="text-[10px] text-muted">
+      <div className="mt-1 flex items-center justify-between gap-3 pl-[38px]">
+        <span className="min-w-0 truncate font-mono text-[10px] text-metadata">
           {mode === "simple" ? (
             <>
-              Your question is passed to the first step as{" "}
-              <span className="font-mono">{"{{ inputs.text }}"}</span>. Running
-              saves the workflow first.
+              passed to the first step as{" "}
+              <span className="text-accent-text">{"{{ inputs.text }}"}</span> —
+              running saves first
             </>
           ) : (
             <>
-              Sent as the <span className="font-mono">inputs</span> object —
-              templates read keys via{" "}
-              <span className="font-mono">{"{{ inputs.<key> }}"}</span>.
+              sent as the inputs object — templates read{" "}
+              <span className="text-accent-text">
+                {"{{ inputs.<key> }}"}
+              </span>
             </>
           )}
         </span>
@@ -97,11 +105,13 @@ export function RunComposer({
           type="button"
           onClick={() => setMode(mode === "simple" ? "json" : "simple")}
           className={cn(
-            "text-[10px] font-mono transition-colors",
-            mode === "json" ? "text-accent" : "text-muted hover:text-foreground",
+            "shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors duration-motion-standard ease-morph",
+            mode === "json"
+              ? "text-accent-text"
+              : "text-metadata hover:text-foreground",
           )}
         >
-          {mode === "simple" ? "advanced: JSON inputs" : "back to simple question"}
+          {mode === "simple" ? "json inputs" : "simple question"}
         </button>
       </div>
     </div>

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A self-hostable multi-agent platform sold as a paid one-time download, with a built-in two-sided marketplace for user-created agents and workflows. Local-first: the platform runs on the customer's machine via Docker Compose; the central servers run only the storefront, license validation, and marketplace transaction layer. Free / open-source dependencies only. Default LLM provider is Ollama (local); OpenRouter free-tier is the secondary option.
+A self-hostable multi-agent platform sold as a paid one-time download, with a built-in two-sided marketplace for user-created agents and workflows. Local-first: the platform runs on the customer's machine as native services (no containers); the central servers run only the storefront, license validation, and marketplace transaction layer. Free / open-source dependencies only. Default LLM provider is Ollama (local); OpenRouter free-tier is the secondary option.
 
 See `docs/roadmap.md` for the canonical business model, tier definitions, and marketplace mechanics.
 
@@ -13,10 +13,10 @@ See `docs/roadmap.md` for the canonical business model, tier definitions, and ma
 - Backend: Python 3.11, FastAPI, LangGraph, SQLAlchemy (async), Alembic, APScheduler, pydantic-settings, structlog, slowapi, prometheus-client.
 - In-product frontend (`frontend/`): Next.js 14 (App Router), TypeScript (strict), Tailwind CSS, shadcn/ui, Zustand, TanStack Query, React Flow, Recharts, next-themes. Runs on the customer's machine; this is the UI the buyer interacts with after install.
 - Storefront (`storefront/`): Next.js 14 (App Router), TypeScript (strict), Tailwind CSS, shadcn/ui, NextAuth.js, Stripe + Stripe Connect, Prisma (for storefront-only tables) or shared FastAPI API. Design direction: minimalistic but bold. Deployed publicly (Vercel free tier).
-- Data: PostgreSQL 16 with pgvector, Redis 7.
+- Data: PostgreSQL 17 with pgvector, Redis 7.
 - LLM: Ollama (local) and OpenRouter (free-tier).
 - Embeddings: sentence-transformers (local, free).
-- Orchestration: Docker Compose for local dev and self-hosting.
+- Orchestration: native OS services (Homebrew on macOS, systemd on Linux). `scripts/install.sh` installs and starts them; `scripts/bootstrap-local.sh` creates the database; `scripts/install-services.sh` adds login agents for the backend and UI so the whole stack is up at login (`docs/always-on.md`). See `docs/self-hosting.md` for server deployment.
 
 ## Repository layout
 
@@ -24,11 +24,14 @@ See `docs/roadmap.md` for the canonical business model, tier definitions, and ma
 backend/     FastAPI app, agents, workflows, tools, memory, migrations
 frontend/    Next.js 14 in-product UI (runs locally on the customer's machine)
 storefront/  Next.js 14 public marketing + pricing + marketplace + checkout
-infra/       Init SQL, compose overrides, helper configs
-docs/        Architecture notes, roadmap, runbooks
+infra/       Init SQL, desktop packaging, helper configs
+scripts/     install.sh, bootstrap-local.sh, install-services.sh
+design/      Token source of truth + generator (see THEME.md)
+docs/        Architecture notes, roadmap, runbooks, self-hosting
+archive/     Superseded Docker Compose setup, kept for reference only
 ```
 
-Top-level files: `docker-compose.yml`, `.env.example`, `README.md`, `CLAUDE.md`, `.gitignore`.
+Top-level files: `.env.example`, `README.md`, `CLAUDE.md`, `.gitignore`.
 
 ## Phases
 
@@ -37,7 +40,7 @@ Build is delivered in numbered phases (0 through 15). Each phase ends with a run
 | Phase | Scope |
 |-------|-------|
 | 0 | Repo scaffold, CLAUDE.md, env example |
-| 1 | Docker Compose, Postgres+pgvector, Redis, Ollama, init SQL |
+| 1 | Local service stack: Postgres+pgvector, Redis, Ollama, init SQL |
 | 2 | FastAPI skeleton, SQLAlchemy models (incl. users, licenses, listings, orders, payouts), Alembic |
 | 3 | Agent runtime (LangGraph), tool registry, vector memory — LLM call stubbed |
 | 4 | Multi-agent workflows, WebSocket streaming |
@@ -51,15 +54,19 @@ Build is delivered in numbered phases (0 through 15). Each phase ends with a run
 | 12 | Billing: Stripe one-time, Stripe Connect for creator payouts, license-key issuance and validation |
 | 13 | LLM integration: Ollama adapter, OpenRouter adapter (bring-your-own-key) — replaces the Phase 3 stub |
 | 14 | Admin dashboard (manage plans, moderate listings, refunds) |
-| 15 | Hardening: rate limiting, structured logging, metrics, sandboxing, prod compose |
+| 15 | Hardening: rate limiting, structured logging, metrics, sandboxing, production deployment |
 
 ## Commands
 
 ```
-# Bring up infra only
-docker compose up -d postgres redis ollama
+# Install and start the service tier, then create/migrate the database.
+# Idempotent — safe to re-run.
+scripts/install.sh
 
-# Backend dev (runs outside Docker on this machine — see Dev environment note below)
+# Services only, once installed
+brew services start postgresql@17 redis ollama
+
+# Backend dev — see Dev environment note below
 cd backend && uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 # Backend checks
@@ -82,16 +89,26 @@ cd storefront && pnpm dev
 # Frontend / storefront checks
 cd <dir> && pnpm lint && pnpm typecheck && pnpm build
 
+# Verification build while `pnpm dev` is serving :3000 — a plain `pnpm build`
+# overwrites the dev chunk manifest in .next and the running app goes unstyled.
+cd frontend && NEXT_DIST_DIR=.next-check pnpm build
+
 # Regenerate frontend/storefront API types from the running backend's OpenAPI doc
 cd frontend && pnpm generate   # requires backend running at :8000 (override with OPENAPI_URL)
 
-# Full stack
-docker compose up -d
+# Database bootstrap on its own (schema baseline + alembic upgrade head)
+scripts/bootstrap-local.sh
+
+# Run the backend and UI as macOS login agents (always on, no terminal).
+# --uninstall removes them; see docs/always-on.md.
+bash scripts/install-services.sh
 ```
 
 ### Dev environment note
 
-Locally, only Postgres/Redis/Ollama run in Docker Compose (`map_postgres`, `map_redis`, `map_ollama`); the FastAPI backend is usually run directly via `uvicorn` from `backend/`, not in a container. Because the compose defaults point at Docker service hostnames (`postgres`, `redis`, `ollama`), running the backend on the host needs `DATABASE_URL` / `DATABASE_URL_SYNC` / `REDIS_URL` / `OLLAMA_HOST` overridden to `localhost` in `backend/.env`. The backend health endpoint is `/api/v1/health` (not `/health`). "Failed to load agents: Failed to fetch" in the frontend almost always means the backend (or Docker) isn't running.
+Postgres (`postgresql@17`), Redis and Ollama run as Homebrew services on localhost; the FastAPI backend runs directly via `uvicorn` from `backend/`. `Settings` defaults in `app/core/config.py` already point at `localhost`, so `backend/.env` needs no `DATABASE_URL` / `REDIS_URL` / `OLLAMA_HOST` overrides on a standard install (they used to be required because the defaults were Docker service hostnames). The backend health endpoint is `/api/v1/health` (not `/health`). "Failed to load agents: Failed to fetch" in the frontend almost always means the backend isn't running — check `brew services list` too, since the backend needs Postgres up.
+
+`pgvector` is pinned to `postgresql@17`: its Homebrew formula hardcodes which Postgres majors it builds against and sets `PG_CONFIG` per dependency, so it cannot be retargeted at another Postgres via `PATH`. Changing the Postgres major means changing it in `scripts/install.sh`, `scripts/bootstrap-local.sh`, `infra/desktop/AgentPlatform.app/Contents/MacOS/agent-platform`, and `frontend/src-tauri/src/lib.rs`'s `INFRA_SERVICES` together.
 
 ## Architecture
 
@@ -110,6 +127,16 @@ Request flow for a workflow run, spanning several backend modules that don't rev
 Cross-cutting: **`app/licensing/keys.py`** centralizes license-key validation (never reimplement elsewhere — see Do not touch). **`app/billing/`** holds Stripe integration (`stripe_service.py`) and marketplace fee math (`fees.py`, all cents, see Stripe convention below). **`app/monitoring/stats.py`** aggregates run/token stats for the dashboard; Prometheus metrics are separate (`app/api/v1/metrics.py`, `prometheus-client`).
 
 On the frontend (`frontend/src/`), `components/agents/agent-form.tsx` renders the tool checklist with each tool's backend-supplied `description` (not just its raw name) and a structured "AI settings" panel (provider/model/temperature) that reads and writes the same `llm_config` JSON object underneath — a raw-JSON `<details>` fallback stays available for keys the structured panel doesn't expose (e.g. `max_tokens`, deliberately omitted from the structured UI). The workflow builder (`components/workflows/builder.tsx`) is the most structurally involved surface: it holds React Flow canvas state, a per-node form-state map, dirty-tracking against a last-saved snapshot, and a `run-state.ts` reducer that derives node statuses/outputs purely from the accumulated WebSocket event log (`lib/api/hooks.ts`'s `useRunEventStream`) — so a page refresh mid-run or a reconnect still reconstructs full state from the server-replayed snapshot rather than local state. `components/workflows/translate.ts` is the one place that converts between the backend's `WorkflowDefinition` JSON and React Flow's node/edge shapes (including resolving edges through user-renamed node IDs) — go there first for any node/edge shape bug.
+
+Every in-product screen is composed from the **panel vocabulary** in `components/panel/` (barrel: `components/panel/index.ts`), not from cards. Build new UI out of these rather than inventing a surface: `Pane` (hairline frame + 24px title bar; its body is a flex column that ends in a `Blanking` plate, so a short pane reads as finished rather than empty — pass `blank={false}` only where the body owns its own vertical space), `Split` (draggable two-pane layout, ratio persisted per `storageKey`), `DataTable`, `Readout`/`ReadoutGroup`, `Tape`/`TapeRow` (append-only log with a tail that stops chasing when you scroll up), `StatusMark`/`StatusReadout` (the one status indicator — a 6px square in the `--state-*` roles, deliberately not a round light), `ToolButton`/`Segmented` (title-bar controls; `components/ui/button` is sized for a form and does not fit a 24px bar), `Meter`, and `Sparkline`. `components/ui/*` stays for form controls and dialogs only.
+
+Above that sits the **route vocabulary** in `components/panel/route.tsx`, which is how a whole screen is laid out. Every scrolling route is a `RouteShell` (a min-height flex column on a hairline field, ending in a band-coloured tail that carries a `Blanking` plate so the bottom of a short page reads as a finished panel) holding a `RouteHeader` (display headline in the route's identity hue, a lede, and a strip of masthead stats) followed by `Band`s — content-height sections with an optional 24px title bar — and `BandRow`s, which place two to four bands side by side from a closed preset set (`1-1`, `1-1-1`, `1-1-1-1`, `2-1`, `1-2`, `3-2`) and collapse to one column below `lg`. Routes scroll the document; they are **not** `h-full` viewport panes. `/workflows/[id]` is the one exception — React Flow needs a fixed viewport.
+
+Each route owns one hue from the categorical chart ramp (`/` 1 · `/my-agents` and `/agents` 2 · `/workflows` 3 · `/runs` and `/monitoring` 4 · `/tools` and `/triggers` 5), spent only on its headline and its centerpiece. The **centerpiece** is one large, permanently-moving, data-driven object per route: `Signal` (canvas area trace with an ambient scan line and a readout column) where the data has a time axis, `Matrix` (a boolean relation grid whose cells stagger in, with an optional `trail` bar carrying each row's magnitude) where it does not. Drawing a line across a categorical axis would be a chart that lies, which is why there are two primitives and not one.
+
+Two standing rules that came out of building it. **No route may be mostly empty, and the fix is real content, not texture** — every aggregate summary renders unconditionally as its own band rather than as a placeholder for an unselected detail pane, and every list/detail pair defaults its selection to the first row instead of showing "select an X" over 700px. **`flex: 1 1 0%` inside an auto-height flex column collapses to zero height**, silently clipping any `overflow-auto` scroller inside it; either give the container a definite height or make the content content-height and cap it with `max-h` + `overflow-auto` on the band body. That bug shows up as table rows rendering blank or half-cut, and it is a layout bug, not a data problem.
+
+Motion is centralised the same way. Never write a literal `duration`, `ease`, or `delay` inside an anime.js call — ESLint's `no-restricted-syntax` rejects it. Durations come from `tier(name)`/`tierWith(name, ease)` (`lib/motion/tiers.ts`), stagger delays from `staggerDelay`/`staggered` (`lib/motion/stagger.ts`), and named orchestrations live in `lib/motion/sequences.ts`. All of it resolves through the `--motion-*` custom properties, so the user's motion level and the OS reduced-motion preference collapse every animation through one mechanism — including the delays, which is why a literal `delay` is banned. Construct anime.js objects inside `scope.add()` (StrictMode). Note that `prefers-reduced-motion: reduce` at the OS level caps every level to zero by design: an app that animates when the OS asked for calm is the bug, not the reverse.
 
 The storefront (`storefront/`) and in-product frontend (`frontend/`) are separate Next.js apps with separate `package.json`s and no shared component code; both call the same FastAPI backend.
 
@@ -132,8 +159,7 @@ The storefront (`storefront/`) and in-product frontend (`frontend/`) are separat
 - `backend/alembic/versions/*` — never rewrite existing revisions.
 - `frontend/src/lib/api/generated/*` — generated from OpenAPI; regenerate, do not hand-edit.
 - `storefront/src/lib/api/generated/*` — generated from OpenAPI; regenerate, do not hand-edit.
-- `docker-compose.yml` service names, network names, and volume names — referenced by other configs and docs.
-- `infra/docker-compose.prod.yml` is the canonical, hardened production compose overlay (Phase 15: read-only FS, non-root UID, cap_drop, nginx front, resource limits). A superseded root-level draft was archived to `archive/docker-compose.prod.yml.old` — do not resurrect it or create a second prod overlay at repo root.
+- `archive/` — the superseded Docker Compose setup (compose files, Dockerfiles, entrypoint, nginx conf) and `archive/docker-compose.prod.yml.old`. Kept as reference only: do not resurrect them, do not reintroduce Docker to the product, and do not create a new compose file at repo root. `docs/self-hosting.md` is the canonical hardened production story now (systemd confinement, non-root service account, reverse proxy, resource limits).
 - Default ports without updating `.env.example`, README, and any compose file that references them.
 - Stripe webhook signature verification logic — never disable signature checks even temporarily; tests use Stripe's test fixtures.
 - License-key validation logic — must remain centralised in `backend/app/licensing/`.

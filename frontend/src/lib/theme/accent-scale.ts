@@ -28,7 +28,9 @@ export interface AccentScales {
 
 // Lightness ladders (OKLCH L, 0..1). Index-aligned with ACCENT_STEPS.
 // Step 600 anchors near the base action color; dark mids run brighter.
-const LIGHT_L = [0.975, 0.945, 0.89, 0.81, 0.71, 0.62, 0.55, 0.49, 0.41, 0.34, 0.26];
+const LIGHT_L = [
+  0.975, 0.945, 0.89, 0.81, 0.71, 0.62, 0.55, 0.49, 0.41, 0.34, 0.26,
+];
 const DARK_L = [0.93, 0.88, 0.82, 0.73, 0.66, 0.6, 0.55, 0.48, 0.4, 0.33, 0.26];
 
 // Chroma taper relative to the base color's chroma.
@@ -44,7 +46,11 @@ export function isValidHex(value: string): boolean {
   return HEX_RE.test(value);
 }
 
-function tripletFor(l: number, chroma: number, hue: number | undefined): string {
+function tripletFor(
+  l: number,
+  chroma: number,
+  hue: number | undefined,
+): string {
   const clamped = clampChroma(
     { mode: "oklch" as const, l, c: chroma, h: hue },
     "oklch",
@@ -65,7 +71,9 @@ function fgFor(l: number, chroma: number, hue: number | undefined): string {
     { mode: "oklch" as const, l, c: chroma, h: hue },
     "oklch",
   );
-  return wcagLuminance(clamped) > FG_FLIP_LUMINANCE ? "228 16% 9%" : "0 0% 100%";
+  return wcagLuminance(clamped) > FG_FLIP_LUMINANCE
+    ? "30 13% 14%"
+    : "0 0% 100%";
 }
 
 /**
@@ -77,7 +85,9 @@ function fgFor(l: number, chroma: number, hue: number | undefined): string {
 export function contrastTextFor(hex: string): string {
   const parsed = parse(hex);
   if (parsed === undefined) return "#ffffff";
-  return wcagLuminance(parsed) > FG_FLIP_LUMINANCE ? "hsl(228 16% 9%)" : "#ffffff";
+  return wcagLuminance(parsed) > FG_FLIP_LUMINANCE
+    ? "hsl(30 13% 14%)"
+    : "#ffffff";
 }
 
 /** Returns null when the hex can't be parsed. */
@@ -97,12 +107,18 @@ export function generateAccentScales(baseHex: string): AccentScales | null {
       baseChroma * (LIGHT_C[i] ?? 1),
       hue,
     );
-    dark[step] = tripletFor(DARK_L[i] ?? 0.5, baseChroma * (DARK_C[i] ?? 1), hue);
+    dark[step] = tripletFor(
+      DARK_L[i] ?? 0.5,
+      baseChroma * (DARK_C[i] ?? 1),
+      hue,
+    );
   });
   // Contrast text against whichever step each theme points --accent at:
-  // phthalo-green uses 700, dark uses 600. Keep in sync with the --accent
-  // definitions in styles/theme/palette.css.
-  light.fg = fgFor(LIGHT_L[7] ?? 0.49, baseChroma, hue);
+  // both themes use step 600. Keep the indices AND their inline fallbacks in
+  // sync with the --accent definitions in styles/theme/palette.css — nothing
+  // type-checks this, so a mismatch only shows up as an unreadable button
+  // label for a user who picked a custom accent.
+  light.fg = fgFor(LIGHT_L[6] ?? 0.55, baseChroma, hue);
   dark.fg = fgFor(DARK_L[6] ?? 0.55, baseChroma, hue);
   return { light, dark };
 }
@@ -116,7 +132,7 @@ export function applyAccentScales(scales: AccentScales): void {
   }
 }
 
-/** Remove runtime overrides so the stylesheet defaults (phthalo) apply again. */
+/** Remove runtime overrides so the stylesheet defaults (cobalt) apply again. */
 export function clearAccentScales(): void {
   const root = document.documentElement;
   for (const step of [...ACCENT_STEPS, "fg" as const]) {

@@ -3,7 +3,19 @@
 import * as React from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 
+import { StatusMark, type Status } from "@/components/panel/status-mark";
 import { cn } from "@/lib/utils";
+
+/**
+ * A workflow step on the canvas.
+ *
+ * Presentation only — the data shape below is what `translate.ts` builds and
+ * what `run-state.ts` drives, and none of it changes here. What changes is
+ * that the step stops being a rounded card with a 15px semibold headline and
+ * becomes the same thing every other surface in the app is: a hairline frame
+ * with a 20px title bar carrying an id and a status mark, and a mono body.
+ * A canvas full of cards inside a panel app reads as a different product.
+ */
 
 export type NodeRunStatus =
   | "idle"
@@ -34,53 +46,45 @@ export interface AgentNodeData {
 
 const STATUS_LABEL: Record<NodeRunStatus, string> = {
   idle: "",
-  pending: "pending",
+  pending: "queued",
   running: "running",
-  completed: "completed",
+  completed: "ok",
   failed: "failed",
   skipped: "skipped",
 };
 
-const STATUS_DOT: Record<NodeRunStatus, string> = {
-  idle: "bg-transparent",
-  pending: "bg-muted",
-  running: "bg-accent animate-pulse",
-  completed: "bg-accent",
-  failed: "bg-destructive",
-  skipped: "bg-muted opacity-50",
-};
-
-const STATUS_PILL: Record<NodeRunStatus, string> = {
-  idle: "",
-  pending: "bg-muted/10 text-muted",
-  running: "bg-accent/10 text-accent",
-  completed: "bg-accent/10 text-accent",
-  failed: "bg-destructive/10 text-destructive",
-  skipped: "bg-muted/10 text-muted",
+/** The canvas uses the same five state marks the rest of the app does. */
+const STATUS_MARK: Record<NodeRunStatus, Status> = {
+  idle: "idle",
+  pending: "queued",
+  running: "running",
+  completed: "ok",
+  failed: "failed",
+  skipped: "idle",
 };
 
 const STATUS_BORDER: Record<NodeRunStatus, string> = {
   idle: "border-faint",
   pending: "border-faint",
-  running: "border-accent",
-  completed: "border-accent",
-  failed: "border-destructive",
+  running: "border-state-running",
+  completed: "border-state-success",
+  failed: "border-state-failed",
   skipped: "border-faint",
 };
 
+// `!` throughout because React Flow ships its own handle geometry inline.
 const HANDLE_CLASS =
-  "!h-3.5 !w-3.5 !border-2 !border-faint !bg-muted transition-colors hover:!bg-accent";
+  "!size-2.5 !rounded-none !border !border-faint !bg-panel transition-colors duration-motion-fast ease-morph hover:!bg-accent";
 
-export function AgentNode({
-  data,
-}: NodeProps): React.ReactElement {
+export function AgentNode({ data }: NodeProps): React.ReactElement {
   const d = data as unknown as AgentNodeData;
   return (
     <div
       className={cn(
-        "min-w-[200px] max-w-[260px] rounded-lg border bg-elevated px-4 py-3 edge-highlight transition-colors duration-150",
+        "w-[220px] border bg-elevated transition-colors duration-motion-standard ease-morph",
         STATUS_BORDER[d.status],
-        d.selected ? "ring-2 ring-ring ring-offset-2 ring-offset-canvas" : null,
+        d.selected === true &&
+          "border-accent [box-shadow:inset_2px_0_0_0_hsl(var(--accent))]",
       )}
     >
       <Handle
@@ -90,48 +94,43 @@ export function AgentNode({
         aria-label="drop a connection here"
       />
 
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-xs text-muted truncate">{d.nodeKey}</span>
+      <div className="flex h-5 items-center justify-between gap-2 border-b border-faint bg-panel px-2">
+        <span className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+          {d.nodeKey}
+        </span>
         {d.status !== "idle" ? (
-          <span
-            className={cn(
-              "flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-              STATUS_PILL[d.status],
-            )}
-          >
-            <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[d.status])} />
+          <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-metadata">
+            <StatusMark status={STATUS_MARK[d.status]} />
             {STATUS_LABEL[d.status]}
           </span>
         ) : null}
       </div>
 
-      <div
-        className={cn(
-          "text-[15px] font-semibold leading-snug truncate",
-          d.bound ? "text-foreground" : "text-destructive",
-        )}
-        title={d.agentName}
-      >
-        {d.agentName}
-      </div>
-      {d.inputPreview ? (
+      <div className="px-2 py-1.5">
         <div
-          className="text-xs text-muted mt-1 leading-snug truncate"
+          className={cn(
+            "truncate font-mono text-[12px] leading-5",
+            d.bound ? "text-foreground" : "text-destructive",
+          )}
+          title={d.agentName}
+        >
+          {d.agentName}
+        </div>
+        <div
+          className="truncate font-mono text-[10px] leading-4 text-metadata"
           title={d.inputPreview}
         >
-          {d.inputPreview}
+          {d.inputPreview === "" ? "no input template" : d.inputPreview}
         </div>
-      ) : (
-        <div className="text-xs text-muted mt-1 italic">no input template</div>
-      )}
-      {d.outputPreview ? (
-        <div
-          className="text-xs text-accent/80 mt-1 leading-snug truncate border-t border-faint pt-1"
-          title={d.outputPreview}
-        >
-          → {d.outputPreview}
-        </div>
-      ) : null}
+        {d.outputPreview !== undefined ? (
+          <div
+            className="mt-1.5 truncate border-t border-faint pt-1.5 font-mono text-[10px] leading-4 text-accent-text"
+            title={d.outputPreview}
+          >
+            {d.outputPreview}
+          </div>
+        ) : null}
+      </div>
 
       <Handle
         type="source"

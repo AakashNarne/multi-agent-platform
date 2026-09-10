@@ -1,13 +1,26 @@
-//! Desktop shell host process. Owns the Docker Compose infra lifecycle and
-//! the FastAPI backend child process; reports progress to the webview via
-//! events:
-//!   docker:starting | docker:ready | docker:failed | docker:unavailable | docker:missing
+//! Desktop shell host process. Owns the native infrastructure lifecycle
+//! (Homebrew-managed PostgreSQL and Redis), the FastAPI backend child process,
+//! and — in a release build — the Next.js server that renders the UI; reports
+//! progress to the webview via events:
+//!   infra:starting | infra:ready | infra:failed | infra:unavailable | infra:missing
 //!   backend:starting | backend:ready | backend:failed
+//!
+//! Nothing here is containerised. The services run as machine-wide launchd
+//! jobs, which is why this file starts them but never stops them — see
+//! `ensure_infra`.
 //!
 //! The backend runs on an OS-assigned free port (picked at startup) rather
 //! than a hardcoded 8000, so a leftover backend from a previous session can't
 //! shadow ours. The frontend learns the port via the `get_backend_port`
 //! command.
+//!
+//! The UI is served, not bundled. Next is an app-router application, so it
+//! cannot be exported to the static files `frontendDist` normally points at:
+//! in a release build this process starts `node server.js` from Next's
+//! standalone output on its own free port and navigates the window there once
+//! it answers. Until then the window shows the bundled `splash/` page, which is
+//! what `frontendDist` points at now. Under `tauri dev` none of that runs —
+//! `beforeDevCommand` starts `pnpm dev` and `devUrl` loads it directly.
 //!
 //! Dev-workflow only: the project root is resolved relative to this crate
 //! (frontend/src-tauri → repo root). Packaging will replace that with real
@@ -17,7 +30,7 @@ use std::{
     collections::{HashMap, VecDeque},
     fs::OpenOptions,
     io::{BufRead, BufReader, Read, Write},
-    net::TcpListener,
+    net::{SocketAddr, TcpListener, TcpStream},
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::{
@@ -30,17 +43,42 @@ use std::{
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
-const INFRA_SERVICES: [&str; 3] = ["postgres", "redis", "ollama"];
-const DOCKER_LAUNCH_WAIT: Duration = Duration::from_secs(30);
-const COMPOSE_HEALTHY_WAIT: Duration = Duration::from_secs(60);
+/// A local service the app depends on. `formula` is what `brew services
+/// start` takes; `port` is what we probe to decide whether it is actually up.
+/// Optional services are reported but never block startup — Ollama is only
+/// needed when an agent is configured with the `ollama` provider, and a
+/// default install talks to a hosted provider instead.
+struct InfraService {
+    label: &'static str,
+    formula: &'static str,
+    port: u16,
+    required: bool,
+}
+
+// `static`, not `const`: a const is materialised into a fresh temporary at
+// every use site, which makes `.iter()` chains borrow a value that is dropped
+// at the end of the statement.
+static INFRA_SERVICES: [InfraService; 3] = [
+    InfraService { label: "PostgreSQL", formula: "postgresql@17", port: 5432, required: true },
+    InfraService { label: "Redis", formula: "redis", port: 6379, required: true },
+    InfraService { label: "Ollama", formula: "ollama", port: 11434, required: false },
+];
+
+const INFRA_START_WAIT: Duration = Duration::from_secs(30);
+const PORT_PROBE_TIMEOUT: Duration = Duration::from_millis(400);
 const BACKEND_HEALTHY_WAIT: Duration = Duration::from_secs(30);
+#[cfg(not(debug_assertions))]
+const FRONTEND_HEALTHY_WAIT: Duration = Duration::from_secs(30);
 const BACKEND_TERM_GRACE: Duration = Duration::from_secs(10);
-const COMPOSE_DOWN_GRACE: Duration = Duration::from_secs(20);
 const LOG_RING: usize = 50;
 const ERROR_TAIL_LINES: usize = 20;
 const STDERR_TRUNCATE: usize = 400;
 
 struct BackendProcess(Mutex<Option<Child>>);
+/// The `node server.js` child that serves the UI in a release build. Always
+/// `None` under `tauri dev`, where the Next dev server is `beforeDevCommand`'s
+/// job and this process must not start a second one.
+struct FrontendProcess(Mutex<Option<Child>>);
 struct StartupRunning(AtomicBool);
 /// The OS-assigned backend port, chosen once at startup and stable for the
 /// session (so the frontend's resolved base URL never goes stale on Retry).
@@ -104,12 +142,12 @@ fn log_line(msg: &str) {
 
 // ---- backend pidfile: orphan reaping across sessions -------------------------
 
-fn pidfile_path() -> Option<PathBuf> {
-    logs_dir().map(|dir| dir.join("backend.pid"))
+fn pidfile_path(name: &str) -> Option<PathBuf> {
+    logs_dir().map(|dir| dir.join(format!("{name}.pid")))
 }
 
-fn write_pidfile(pid: u32) {
-    if let Some(path) = pidfile_path() {
+fn write_pidfile(name: &str, pid: u32) {
+    if let Some(path) = pidfile_path(name) {
         if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -117,19 +155,19 @@ fn write_pidfile(pid: u32) {
     }
 }
 
-fn clear_pidfile() {
-    if let Some(path) = pidfile_path() {
+fn clear_pidfile(name: &str) {
+    if let Some(path) = pidfile_path(name) {
         let _ = std::fs::remove_file(path);
     }
 }
 
 /// If a previous session was force-quit (SIGKILL, which we can't intercept),
-/// its uvicorn child may still be running. We recorded its PID; if that PID is
-/// still alive AND still looks like our backend, terminate it before spawning
-/// a new one. Verifying the command line avoids nuking an unrelated process
-/// that happened to recycle the PID.
-fn reap_orphan_backend() {
-    let Some(path) = pidfile_path() else { return };
+/// the child it started may still be running. We recorded its PID; if that PID
+/// is still alive AND its command line still matches what we spawned,
+/// terminate it before spawning a new one. Verifying the command line avoids
+/// nuking an unrelated process that happened to recycle the PID.
+fn reap_orphan(name: &str, signature: &str) {
+    let Some(path) = pidfile_path(name) else { return };
     let Ok(contents) = std::fs::read_to_string(&path) else {
         return;
     };
@@ -141,12 +179,12 @@ fn reap_orphan_backend() {
         .args(["-p", &pid.to_string(), "-o", "command="])
         .output()
         .ok()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains("uvicorn app.main:app"))
+        .map(|o| String::from_utf8_lossy(&o.stdout).contains(signature))
         .unwrap_or(false);
     if is_ours {
         let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
         log_line(&format!(
-            "reaped orphan backend (pid {pid}) left by a previous, unclean session"
+            "reaped orphan {name} (pid {pid}) left by a previous, unclean session"
         ));
     }
     let _ = std::fs::remove_file(&path);
@@ -164,123 +202,267 @@ fn pick_free_port() -> u16 {
         .unwrap_or(8000)
 }
 
-// ---- docker ------------------------------------------------------------------
+// ---- infrastructure ----------------------------------------------------------
 
-fn docker_installed() -> bool {
-    // `docker --version` succeeds on the binary alone (no daemon needed), so it
-    // distinguishes "not installed" from "installed but not running".
-    Command::new("docker")
-        .arg("--version")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
+/// True when something is listening on 127.0.0.1:port. A TCP probe rather than
+/// `brew services list`, which reports launchd's opinion of the job and goes
+/// "started" before Postgres has finished its own startup — probing the port
+/// is both cheaper and the thing we actually care about.
+fn port_open(port: u16) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    TcpStream::connect_timeout(&addr, PORT_PROBE_TIMEOUT).is_ok()
 }
 
-fn docker_reachable() -> bool {
-    Command::new("docker")
-        .arg("info")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
+/// Absolute path to the brew binary, not resolved through PATH: an app
+/// launched from Finder inherits launchd's minimal PATH, which has no
+/// /opt/homebrew/bin, so a bare `Command::new("brew")` works under
+/// `tauri dev` and fails in the packaged app.
+fn brew_bin() -> Option<&'static str> {
+    ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"]
+        .into_iter()
+        .find(|candidate| std::path::Path::new(candidate).exists())
 }
 
-/// True when the daemon is reachable (launching Docker Desktop if needed).
-/// Distinguishes "not installed" (docker:missing — not retryable by launching)
-/// from "installed but not running" (docker:unavailable — retryable).
-fn ensure_docker(app: &AppHandle) -> bool {
-    if docker_reachable() {
+fn required_services_up() -> bool {
+    INFRA_SERVICES
+        .iter()
+        .all(|service| !service.required || port_open(service.port))
+}
+
+/// Bring the native services up, replacing the old Docker Compose lifecycle.
+///
+/// Note the deliberate asymmetry with the compose_up/compose_down pair this
+/// replaces: there is no shutdown counterpart. These are machine-wide launchd
+/// services that other projects on this machine may be using, so quitting the
+/// app must not stop them.
+fn ensure_infra(app: &AppHandle) -> bool {
+    if required_services_up() {
         return true;
     }
-    if !docker_installed() {
+    let Some(brew) = brew_bin() else {
         emit(
             app,
-            "docker:missing",
-            "Docker Desktop isn't installed. Install it from docker.com, then retry.",
+            "infra:missing",
+            "Homebrew isn't installed, so PostgreSQL and Redis can't be started. \
+             Run scripts/install.sh, then retry.",
         );
         return false;
-    }
-    emit(app, "docker:starting", "Docker isn't running — launching Docker Desktop…");
-    let _ = Command::new("open").args(["-a", "Docker"]).status();
-    let deadline = Instant::now() + DOCKER_LAUNCH_WAIT;
-    while Instant::now() < deadline {
-        thread::sleep(Duration::from_secs(2));
-        if docker_reachable() {
-            return true;
+    };
+    emit(app, "infra:starting", "Starting PostgreSQL and Redis…");
+    for service in INFRA_SERVICES
+        .iter()
+        .filter(|service| service.required && !port_open(service.port))
+    {
+        match Command::new(brew)
+            .args(["services", "start", service.formula])
+            .output()
+        {
+            Err(e) => {
+                emit(app, "infra:failed", &format!("failed to run brew: {e}"));
+                return false;
+            }
+            Ok(out) if !out.status.success() => {
+                // Surface brew's real stderr (formula not installed, launchd
+                // refusing the job, a stale plist …), truncated for the splash.
+                let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+                let detail = if stderr.is_empty() {
+                    format!(
+                        "`brew services start {}` failed with no stderr output.",
+                        service.formula
+                    )
+                } else {
+                    truncate(&stderr, STDERR_TRUNCATE)
+                };
+                emit(app, "infra:failed", &detail);
+                return false;
+            }
+            Ok(_) => {}
         }
     }
+    let deadline = Instant::now() + INFRA_START_WAIT;
+    while Instant::now() < deadline {
+        if required_services_up() {
+            return true;
+        }
+        thread::sleep(Duration::from_secs(1));
+    }
+    let stalled: Vec<&str> = INFRA_SERVICES
+        .iter()
+        .filter(|service| service.required && !port_open(service.port))
+        .map(|service| service.label)
+        .collect();
     emit(
         app,
-        "docker:unavailable",
-        "Docker Desktop didn't become reachable within 30s. Start Docker Desktop, then retry.",
+        "infra:unavailable",
+        &format!(
+            "{} did not accept connections within 30s. Check `brew services list`, then retry.",
+            stalled.join(" and ")
+        ),
     );
     false
 }
 
-fn compose_services_healthy(root: &PathBuf) -> bool {
-    let output = Command::new("docker")
-        .args(["compose", "ps", "--format", "json"])
-        .current_dir(root)
-        .output();
-    let Ok(output) = output else { return false };
-    let text = String::from_utf8_lossy(&output.stdout);
-    // NDJSON: one object per running service.
-    let mut healthy = 0usize;
-    for line in text.lines() {
-        let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) else {
-            continue;
-        };
-        let service = entry["Service"].as_str().unwrap_or_default();
-        let health = entry["Health"].as_str().unwrap_or_default();
-        if INFRA_SERVICES.contains(&service) && health == "healthy" {
-            healthy += 1;
-        }
-    }
-    healthy == INFRA_SERVICES.len()
+// ---- in-product UI -----------------------------------------------------------
+
+/// Absolute path to `node`, not resolved through PATH — same reasoning as
+/// `brew_bin`: a Finder-launched app inherits launchd's minimal PATH.
+#[cfg(not(debug_assertions))]
+fn node_bin() -> Option<PathBuf> {
+    ["/opt/homebrew/bin/node", "/usr/local/bin/node", "/usr/bin/node"]
+        .into_iter()
+        .map(PathBuf::from)
+        .find(|candidate| candidate.exists())
 }
 
-fn compose_up(app: &AppHandle) -> Result<(), String> {
-    emit(app, "docker:starting", "Starting infrastructure containers…");
-    let root = project_root();
-    let output = Command::new("docker")
-        .args(["compose", "up", "-d"])
-        .args(INFRA_SERVICES)
-        .current_dir(&root)
-        .output()
-        .map_err(|e| format!("failed to run docker compose: {e}"))?;
-    if !output.status.success() {
-        // Surface docker's real stderr (bad compose file, image pull failure,
-        // service port conflict, permissions …), truncated for the splash.
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        let detail = if stderr.is_empty() {
-            "docker compose up failed with no stderr output.".to_string()
-        } else {
-            truncate(&stderr, STDERR_TRUNCATE)
-        };
-        return Err(detail);
-    }
-    let deadline = Instant::now() + COMPOSE_HEALTHY_WAIT;
-    while Instant::now() < deadline {
-        if compose_services_healthy(&root) {
-            return Ok(());
+/// Directory holding Next's standalone `server.js`.
+///
+/// Bundled first: `tauri.conf.json` maps the standalone tree to
+/// `frontend/` under the app's resource directory. A release build that was
+/// compiled but never bundled has no resource directory, so we fall back to the
+/// build output in the working tree, which is what `cargo run --release` and a
+/// packaging dry-run both see.
+#[cfg(not(debug_assertions))]
+fn frontend_dir(app: &AppHandle) -> Option<PathBuf> {
+    let bundled = app
+        .path()
+        .resource_dir()
+        .ok()
+        .map(|dir| dir.join("frontend"));
+    if let Some(dir) = bundled {
+        if dir.join("server.js").is_file() {
+            return Some(dir);
         }
-        thread::sleep(Duration::from_secs(2));
     }
-    Err("postgres/redis/ollama did not become healthy within 60s.".to_string())
+    let local = project_root().join("frontend/.next/standalone");
+    local.join("server.js").is_file().then_some(local)
+}
+
+/// Next deliberately leaves `.next/static` out of the standalone tree, and the
+/// standalone server resolves it relative to its own directory. The bundle
+/// copies it in; the working-tree fallback has to link it, or every page loads
+/// with no CSS and no JS. Best-effort: a failure here is not fatal, it just
+/// produces an unstyled window, which is easier to diagnose than a dead one.
+#[cfg(not(debug_assertions))]
+fn link_static_assets(dir: &PathBuf) {
+    let target = dir.join(".next/static");
+    if target.exists() {
+        return;
+    }
+    let source = project_root().join("frontend/.next/static");
+    if !source.is_dir() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir.join(".next"));
+    if let Err(e) = std::os::unix::fs::symlink(&source, &target) {
+        log_line(&format!("could not link .next/static into the standalone tree: {e}"));
+    }
+}
+
+/// Start the Next server and wait for it to answer, returning its URL.
+///
+/// Release builds only. Under `tauri dev` the window loads `devUrl`, which
+/// `beforeDevCommand`'s `pnpm dev` is already serving — starting a second
+/// server there would compete with it for the same `.next` directory.
+#[cfg(not(debug_assertions))]
+fn start_frontend(app: &AppHandle) -> Result<String, String> {
+    let node = node_bin().ok_or_else(|| {
+        "node was not found. Install it with `brew install node`, then reopen the app."
+            .to_string()
+    })?;
+    let dir = frontend_dir(app).ok_or_else(|| {
+        "The app UI is missing from this build (no standalone server.js). \
+         Run `pnpm build` in frontend/, then rebuild."
+            .to_string()
+    })?;
+    link_static_assets(&dir);
+
+    let port = pick_free_port();
+    let mut child = Command::new(&node)
+        .arg("server.js")
+        .current_dir(&dir)
+        .env("PORT", port.to_string())
+        // Loopback only: the UI is for the person at this machine, and a
+        // desktop app has no business listening on the local network.
+        .env("HOSTNAME", "127.0.0.1")
+        .env("NODE_ENV", "production")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("failed to start the app UI: {e}"))?;
+
+    let ring = Arc::new(Mutex::new(VecDeque::<String>::with_capacity(LOG_RING)));
+    if let Some(out) = child.stdout.take() {
+        spawn_log_reader(out, ring.clone(), false);
+    }
+    if let Some(err) = child.stderr.take() {
+        spawn_log_reader(err, ring.clone(), true);
+    }
+    write_pidfile("frontend", child.id());
+
+    let url = format!("http://127.0.0.1:{port}");
+    let state = app.state::<FrontendProcess>();
+    *state.0.lock().unwrap() = Some(child);
+
+    let deadline = Instant::now() + FRONTEND_HEALTHY_WAIT;
+    while Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(250));
+        if let Some(child) = state.0.lock().unwrap().as_mut() {
+            if let Ok(Some(status)) = child.try_wait() {
+                thread::sleep(Duration::from_millis(150));
+                let tail = tail_log(&ring, ERROR_TAIL_LINES);
+                return Err(format!("The app UI exited during startup ({status}).\n\n{tail}"));
+            }
+        }
+        if http_ok(&url) {
+            return Ok(url);
+        }
+    }
+    let tail = tail_log(&ring, ERROR_TAIL_LINES);
+    Err(format!("The app UI did not respond on {url} within 30s.\n\n{tail}"))
+}
+
+/// SIGTERM, wait, SIGKILL — the same contract as `stop_backend`.
+fn stop_frontend(app: &AppHandle) {
+    let state = app.state::<FrontendProcess>();
+    let Some(mut child) = state.0.lock().unwrap().take() else {
+        clear_pidfile("frontend");
+        return;
+    };
+    let pid = child.id();
+    let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+    let deadline = Instant::now() + BACKEND_TERM_GRACE;
+    let mut stopped = false;
+    while Instant::now() < deadline {
+        if matches!(child.try_wait(), Ok(Some(_))) {
+            stopped = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(250));
+    }
+    if !stopped {
+        let _ = child.kill();
+        let _ = child.wait();
+        log_line(&format!("app UI (pid {pid}) ignored SIGTERM; SIGKILLed after 10s"));
+    }
+    clear_pidfile("frontend");
 }
 
 // ---- backend -----------------------------------------------------------------
 
-fn backend_healthy(port: u16) -> bool {
+/// GET a loopback URL and report whether it answered 2xx. `curl` rather than an
+/// HTTP crate: this is two probes on a timer, and the alternative is pulling a
+/// TLS-capable client into the dependency tree for requests that never leave
+/// the machine.
+fn http_ok(url: &str) -> bool {
     Command::new("curl")
-        .args(["-sf", "-o", "/dev/null"])
-        .arg(format!("http://127.0.0.1:{port}/api/v1/health"))
+        .args(["-sf", "-o", "/dev/null", url])
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+fn backend_healthy(port: u16) -> bool {
+    http_ok(&format!("http://127.0.0.1:{port}/api/v1/health"))
 }
 
 /// Tees a child pipe to our terminal (so `tauri dev` still shows backend logs)
@@ -341,7 +523,7 @@ fn spawn_backend(app: &AppHandle, port: u16) -> Result<(), String> {
     }
 
     // Record the PID so a force-quit orphan can be reaped next launch.
-    write_pidfile(child.id());
+    write_pidfile("backend", child.id());
 
     let state = app.state::<BackendProcess>();
     *state.0.lock().unwrap() = Some(child);
@@ -382,7 +564,7 @@ fn spawn_backend(app: &AppHandle, port: u16) -> Result<(), String> {
 fn stop_backend(app: &AppHandle) {
     let state = app.state::<BackendProcess>();
     let Some(mut child) = state.0.lock().unwrap().take() else {
-        clear_pidfile();
+        clear_pidfile("backend");
         return;
     };
     let pid = child.id();
@@ -401,50 +583,7 @@ fn stop_backend(app: &AppHandle) {
         let _ = child.wait();
         log_line(&format!("backend (pid {pid}) ignored SIGTERM; SIGKILLed after 10s"));
     }
-    clear_pidfile();
-}
-
-/// `docker compose down` (volumes kept), force-killed past the 20s grace.
-/// Runs synchronously so it finishes before the app process exits; any failure
-/// is logged for diagnosis on the next launch.
-fn compose_down() {
-    let child = Command::new("docker")
-        .args(["compose", "down"])
-        .current_dir(project_root())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn();
-    let Ok(mut child) = child else {
-        log_line("compose down: failed to spawn docker");
-        return;
-    };
-    let deadline = Instant::now() + COMPOSE_DOWN_GRACE;
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                if !status.success() {
-                    let mut err = String::new();
-                    if let Some(mut stderr) = child.stderr.take() {
-                        let _ = stderr.read_to_string(&mut err);
-                    }
-                    log_line(&format!("compose down exited {status}: {}", err.trim()));
-                }
-                return;
-            }
-            Ok(None) => {
-                if Instant::now() >= deadline {
-                    let _ = child.kill();
-                    log_line("compose down exceeded the 20s grace and was killed");
-                    return;
-                }
-                thread::sleep(Duration::from_millis(500));
-            }
-            Err(e) => {
-                log_line(&format!("compose down wait error: {e}"));
-                return;
-            }
-        }
-    }
+    clear_pidfile("backend");
 }
 
 /// The full startup sequence on a worker thread. Re-entrancy guarded so the
@@ -455,22 +594,17 @@ fn run_startup(app: AppHandle) {
         return;
     }
     // Fresh run → fresh cache, so a Retry can't replay a prior run's stale
-    // terminal event (e.g. a docker:missing that this run supersedes).
+    // terminal event (e.g. an infra:missing that this run supersedes).
     if let Ok(mut cache) = app.state::<EventCache>().0.lock() {
         cache.clear();
     }
     let port = app.state::<BackendPort>().0.load(Ordering::SeqCst);
     thread::spawn(move || {
-        if ensure_docker(&app) {
-            match compose_up(&app) {
-                Ok(()) => {
-                    emit(&app, "docker:ready", "Infrastructure running");
-                    match spawn_backend(&app, port) {
-                        Ok(()) => emit(&app, "backend:ready", "Backend running"),
-                        Err(e) => emit(&app, "backend:failed", &e),
-                    }
-                }
-                Err(e) => emit(&app, "docker:failed", &e),
+        if ensure_infra(&app) {
+            emit(&app, "infra:ready", "Infrastructure running");
+            match spawn_backend(&app, port) {
+                Ok(()) => emit(&app, "backend:ready", "Backend running"),
+                Err(e) => emit(&app, "backend:failed", &e),
             }
         }
         app.state::<StartupRunning>().0.store(false, Ordering::SeqCst);
@@ -503,7 +637,7 @@ fn get_startup_events(state: tauri::State<EventCache>) -> HashMap<String, String
 }
 
 /// Open a URL in the user's default browser. Only https is honored (the sole
-/// caller passes the constant Docker download link).
+/// caller passes the constant Homebrew install link).
 #[tauri::command]
 fn open_external(url: String) {
     if url.starts_with("https://") {
@@ -511,9 +645,60 @@ fn open_external(url: String) {
     }
 }
 
+/// Bring the window to the real UI.
+///
+/// Release: start the Next server on a worker thread, then point the window at
+/// it. The window is already open on the bundled `splash/` page, which is why
+/// this can take its time without the app looking dead. A failure here has no
+/// UI to report itself through — the splash has no listeners and the overlay
+/// never loads — so it goes to a native dialog and the log.
+#[cfg(not(debug_assertions))]
+fn start_ui(app: AppHandle) {
+    thread::spawn(move || match start_frontend(&app) {
+        Ok(url) => {
+            let Some(window) = app.get_webview_window("main") else { return };
+            match tauri::Url::parse(&url) {
+                Ok(parsed) => {
+                    if let Err(e) = window.navigate(parsed) {
+                        log_line(&format!("could not navigate the window to {url}: {e}"));
+                    }
+                }
+                Err(e) => log_line(&format!("built an unparseable UI url {url}: {e}")),
+            }
+        }
+        Err(detail) => {
+            log_line(&format!("ui failed to start: {detail}"));
+            let _ = Command::new("osascript")
+                .arg("-e")
+                .arg(format!(
+                    "display dialog {} buttons {{\"OK\"}} with icon stop \
+                     with title \"Multi-Agent Platform\"",
+                    applescript_string(&truncate(&detail, STDERR_TRUNCATE))
+                ))
+                .status();
+            app.exit(1);
+        }
+    });
+}
+
+/// Under `tauri dev` the window already loads `devUrl`, served by the `pnpm
+/// dev` that `beforeDevCommand` starts. Nothing to do.
+#[cfg(debug_assertions)]
+fn start_ui(_app: AppHandle) {}
+
+/// Quote a string as an AppleScript literal. Only backslashes and double quotes
+/// need escaping, and both would otherwise let a backend log line terminate the
+/// literal and be read as script.
+#[cfg(not(debug_assertions))]
+fn applescript_string(s: &str) -> String {
+    let escaped = s.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("\"{escaped}\"")
+}
+
 pub fn run() {
     tauri::Builder::default()
         .manage(BackendProcess(Mutex::new(None)))
+        .manage(FrontendProcess(Mutex::new(None)))
         .manage(StartupRunning(AtomicBool::new(false)))
         .manage(BackendPort(AtomicU16::new(0)))
         .manage(EventCache(Mutex::new(HashMap::new())))
@@ -524,12 +709,17 @@ pub fn run() {
             open_external
         ])
         .setup(|app| {
-            // Clean up an orphan from a previous force-quit before we bind a
-            // new port and spawn our own backend.
-            reap_orphan_backend();
+            // Clean up orphans from a previous force-quit before we bind new
+            // ports and spawn our own children.
+            reap_orphan("backend", "uvicorn app.main:app");
+            reap_orphan("frontend", "server.js");
             let port = pick_free_port();
             app.state::<BackendPort>().0.store(port, Ordering::SeqCst);
+            // Infra and backend start immediately and independently of the UI.
+            // Their events are cached, so the window replays whatever it missed
+            // via get_startup_events once it has loaded the real UI.
             run_startup(app.handle().clone());
+            start_ui(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -540,9 +730,12 @@ pub fn run() {
             // on the next launch. Shutdown runs synchronously so it completes
             // before the process exits.
             if let RunEvent::ExitRequested { .. } = event {
-                log_line("shutdown: begin (SIGTERM backend, docker compose down)");
+                // Only our own children are stopped. PostgreSQL and Redis are
+                // machine-wide services this app did not exclusively own, so
+                // they are deliberately left running (see ensure_infra).
+                log_line("shutdown: begin (SIGTERM backend and UI; infra left running)");
                 stop_backend(app);
-                compose_down();
+                stop_frontend(app);
                 log_line("shutdown: complete");
             }
         });

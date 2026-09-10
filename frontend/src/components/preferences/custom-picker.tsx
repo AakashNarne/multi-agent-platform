@@ -51,7 +51,7 @@ export function CustomPicker({
         {open ? "Hide custom picker" : "Custom..."}
       </Button>
       {open ? (
-        <div className="rounded-lg border border-faint bg-panel p-3 [&_.react-colorful]:h-40 [&_.react-colorful]:w-full">
+        <div className=" border border-faint bg-panel p-3 [&_.react-colorful]:h-40 [&_.react-colorful]:w-full">
           <HslColorPicker
             color={hexToHsl(value)}
             onChange={(next) => onChange(hslToHex(next))}

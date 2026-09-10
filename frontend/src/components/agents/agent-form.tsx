@@ -90,16 +90,26 @@ export function toFormPayload(s: AgentFormState): ToFormPayloadResult {
   let llm_config: Record<string, unknown>;
   try {
     const parsed = JSON.parse(s.memoryConfigJson || "{}") as unknown;
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (
+      parsed === null ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
       return { error: "Memory config must be a JSON object." };
     }
     memory_config = parsed as Record<string, unknown>;
   } catch (e) {
-    return { error: `Memory config is not valid JSON: ${(e as Error).message}` };
+    return {
+      error: `Memory config is not valid JSON: ${(e as Error).message}`,
+    };
   }
   try {
     const parsed = JSON.parse(s.llmConfigJson || "{}") as unknown;
-    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (
+      parsed === null ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
       return { error: "LLM config must be a JSON object." };
     }
     llm_config = parsed as Record<string, unknown>;
@@ -147,103 +157,118 @@ export function AgentForm({
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      <div className="space-y-1">
-        <Label htmlFor="agent-name">Name</Label>
-        <Input
-          id="agent-name"
-          value={value.name}
-          onChange={(e) => setField("name", e.target.value)}
-          placeholder="ResearchAgent"
-          maxLength={120}
-        />
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="agent-role">Role</Label>
-        <Textarea
-          id="agent-role"
-          rows={2}
-          value={value.role}
-          onChange={(e) => setField("role", e.target.value)}
-          placeholder="research and summarise"
-          maxLength={200}
-        />
-      </div>
-      <div className="space-y-1 md:col-span-2">
-        <Label htmlFor="agent-goals">Goals</Label>
-        <Textarea
-          id="agent-goals"
-          rows={2}
-          value={value.goals}
-          onChange={(e) => setField("goals", e.target.value)}
-        />
-      </div>
-      <div className="space-y-1 md:col-span-2">
-        <Label htmlFor="agent-instructions">Instructions</Label>
-        <Textarea
-          id="agent-instructions"
-          rows={3}
-          value={value.instructions}
-          onChange={(e) => setField("instructions", e.target.value)}
-        />
+    <div className="space-y-3">
+      <div className="divide-y divide-faint border border-faint bg-elevated">
+        <Field id="agent-name" label="name">
+          <Input
+            id="agent-name"
+            value={value.name}
+            onChange={(e) => setField("name", e.target.value)}
+            placeholder="ResearchAgent"
+            maxLength={120}
+          />
+        </Field>
+
+        <Field id="agent-role" label="role">
+          <Textarea
+            id="agent-role"
+            rows={2}
+            value={value.role}
+            onChange={(e) => setField("role", e.target.value)}
+            placeholder="research and summarise"
+            maxLength={200}
+          />
+        </Field>
+
+        <Field id="agent-goals" label="goals">
+          <Textarea
+            id="agent-goals"
+            rows={2}
+            value={value.goals}
+            onChange={(e) => setField("goals", e.target.value)}
+            placeholder="what this agent is for"
+          />
+        </Field>
+
+        <Field id="agent-instructions" label="instructions">
+          <Textarea
+            id="agent-instructions"
+            rows={3}
+            value={value.instructions}
+            onChange={(e) => setField("instructions", e.target.value)}
+            placeholder="how it should behave, what to avoid"
+          />
+        </Field>
+
+        <Field
+          label="tools"
+          meta={
+            tools.length === 0
+              ? undefined
+              : `${value.tools.length}/${tools.length}`
+          }
+        >
+          {toolsLoading ? (
+            <p className="font-mono text-[11px] text-metadata">loading</p>
+          ) : tools.length === 0 ? (
+            <p className="font-mono text-[11px] text-metadata">
+              no tools registered
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-px border border-faint bg-faint/40 sm:grid-cols-2">
+              {tools.map((t) => {
+                const id = `tool-${t.name}`;
+                const checked = value.tools.includes(t.name);
+                const label = TOOL_LABELS[t.name] ?? t.name;
+                return (
+                  <label
+                    key={t.name}
+                    htmlFor={id}
+                    className="flex cursor-pointer select-none items-start gap-2 bg-elevated px-2 py-1.5 hover:bg-hover"
+                  >
+                    <Checkbox
+                      id={id}
+                      checked={checked}
+                      onCheckedChange={(state) =>
+                        toggleTool(t.name, state === true)
+                      }
+                      className="mt-0.5"
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-mono text-[11px] text-foreground">
+                        {label}
+                      </span>
+                      <span className="text-[11px] leading-snug text-metadata">
+                        {t.description}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        </Field>
+
+        <Field label="ai">
+          <LlmSettings
+            json={value.llmConfigJson}
+            onChange={(next) => setField("llmConfigJson", next)}
+          />
+        </Field>
+
+        <Field label="memory">
+          <MemorySettings
+            json={value.memoryConfigJson}
+            onChange={(next) => setField("memoryConfigJson", next)}
+          />
+        </Field>
       </div>
 
-      <div className="space-y-2 md:col-span-2">
-        <Label>Tools</Label>
-        {toolsLoading ? (
-          <div className="text-xs text-muted">loading…</div>
-        ) : tools.length === 0 ? (
-          <div className="text-xs text-muted">no tools registered</div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {tools.map((t) => {
-              const id = `tool-${t.name}`;
-              const checked = value.tools.includes(t.name);
-              const label = TOOL_LABELS[t.name] ?? t.name;
-              return (
-                <label
-                  key={t.name}
-                  htmlFor={id}
-                  className="flex items-start gap-2 text-sm cursor-pointer select-none rounded-md border border-transparent p-2 hover:border-border"
-                >
-                  <Checkbox
-                    id={id}
-                    checked={checked}
-                    onCheckedChange={(state) => toggleTool(t.name, state === true)}
-                    className="mt-0.5"
-                  />
-                  <span className="flex flex-col">
-                    <span className="font-medium">{label}</span>
-                    <span className="text-xs text-muted">{t.description}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-3 md:col-span-2">
-        <Label>AI settings</Label>
-        <LlmSettings
-          json={value.llmConfigJson}
-          onChange={(next) => setField("llmConfigJson", next)}
-        />
-      </div>
-
-      <div className="space-y-3 md:col-span-2">
-        <Label>Memory</Label>
-        <MemorySettings
-          json={value.memoryConfigJson}
-          onChange={(next) => setField("memoryConfigJson", next)}
-        />
-      </div>
-
-      <details className="md:col-span-2 mt-2">
-        <summary className="text-xs text-muted cursor-pointer hover:text-foreground">
+      <details>
+        <summary className="cursor-pointer select-none font-mono text-[10px] uppercase tracking-[0.1em] text-metadata hover:text-foreground">
           advanced: raw memory + LLM config (JSON)
         </summary>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-3">
+        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="agent-memory">Memory config</Label>
             <Textarea
@@ -266,6 +291,50 @@ export function AgentForm({
           </div>
         </div>
       </details>
+    </div>
+  );
+}
+
+/**
+ * One row of the properties inspector: name on the left, control on the right.
+ *
+ * The form used to be a two-column grid of stacked label-above-input blocks,
+ * which inside a 640px dialog gave every field about 280px and put the labels
+ * on four different horizontal positions. A label column fixes the labels on
+ * one axis and gives the controls the full remaining width, which is what a
+ * settings surface wants — and it matches the readout rows the rest of the app
+ * reports with.
+ *
+ * `id` is omitted for groups that have no single control (tools, ai, memory);
+ * a `<label>` pointing at nothing is worse for a screen reader than a heading.
+ */
+function Field({
+  id,
+  label,
+  meta,
+  children,
+}: {
+  id?: string;
+  label: string;
+  meta?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  const heading = (
+    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-metadata">
+      {label}
+    </span>
+  );
+  return (
+    <div className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:gap-3">
+      <div className="flex shrink-0 items-baseline gap-2 pt-1.5 sm:w-24 sm:flex-col sm:gap-0.5">
+        {id === undefined ? heading : <Label htmlFor={id}>{heading}</Label>}
+        {meta !== undefined ? (
+          <span className="font-mono text-[10px] tabular-nums text-metadata">
+            {meta}
+          </span>
+        ) : null}
+      </div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -353,7 +422,7 @@ function MemorySettings({
   };
 
   return (
-    <div className="space-y-2 rounded-md border p-3">
+    <div className="space-y-2 border border-faint p-3">
       <label
         htmlFor="agent-memory-enabled"
         className="flex items-start gap-2 text-sm cursor-pointer select-none"
@@ -368,8 +437,8 @@ function MemorySettings({
           <span className="font-medium">Remember past conversations</span>
           <span className="text-xs text-muted">
             When on, this agent recalls relevant past exchanges before each
-            reply and saves new ones after. Off by default — no extra cost
-            until enabled.
+            reply and saves new ones after. Off by default — no extra cost until
+            enabled.
           </span>
         </span>
       </label>
@@ -386,7 +455,9 @@ function LlmSettings({
 }): React.ReactElement {
   const cfg = parseLlmConfig(json);
 
-  const update = (patch: Partial<Pick<ParsedLlmConfig, "provider" | "model" | "temperature">>): void => {
+  const update = (
+    patch: Partial<Pick<ParsedLlmConfig, "provider" | "model" | "temperature">>,
+  ): void => {
     const next: Record<string, unknown> = { ...cfg.rest };
     const merged = { ...cfg, ...patch };
     if (merged.provider) next.provider = merged.provider;
@@ -396,12 +467,12 @@ function LlmSettings({
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-md border p-3">
+    <div className="grid grid-cols-1 gap-4 border border-faint p-3 md:grid-cols-2">
       <div className="space-y-1">
         <Label htmlFor="agent-llm-provider">Provider</Label>
         <select
           id="agent-llm-provider"
-          className="w-full rounded-md border bg-background px-2 py-1.5 text-sm"
+          className="w-full border bg-background px-2 py-1.5 text-sm"
           value={cfg.provider}
           onChange={(e) => update({ provider: e.target.value })}
         >
@@ -411,7 +482,9 @@ function LlmSettings({
             </option>
           ))}
         </select>
-        <p className="text-xs text-muted">Which AI service answers for this agent.</p>
+        <p className="text-xs text-muted">
+          Which AI service answers for this agent.
+        </p>
       </div>
       <div className="space-y-1">
         <Label htmlFor="agent-llm-model">Model (optional)</Label>
@@ -436,7 +509,9 @@ function LlmSettings({
           onChange={(e) => update({ temperature: Number(e.target.value) })}
           className="w-full"
         />
-        <p className="text-xs text-muted">Lower = precise and consistent. Higher = varied and creative.</p>
+        <p className="text-xs text-muted">
+          Lower = precise and consistent. Higher = varied and creative.
+        </p>
       </div>
     </div>
   );

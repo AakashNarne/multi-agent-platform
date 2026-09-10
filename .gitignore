@@ -71,3 +71,6 @@ backend/infra/workspace/*
 # graphify knowledge-graph output (regenerate with graphify_drift.py)
 graphify-out/
 .graphify-drift/
+
+# pnpm content-addressable store (local cache, never tracked)
+.pnpm-store/

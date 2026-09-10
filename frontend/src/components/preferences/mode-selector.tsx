@@ -20,9 +20,12 @@ import {
  * you *are* in. Values mirror --bg-canvas / --accent / --text-primary in
  * styles/theme/palette.css and must be updated alongside them.
  */
-const PREVIEWS: Record<ThemeName, { canvas: string; accent: string; ink: string }> = {
-  "phthalo-green": { canvas: "#f8f6f2", accent: "#456855", ink: "#0e1b14" },
-  dark: { canvas: "#0d0f12", accent: "#0073e6", ink: "#e9ecf1" },
+const PREVIEWS: Record<
+  ThemeName,
+  { canvas: string; accent: string; ink: string }
+> = {
+  graphite: { canvas: "#efeae6", accent: "#3568de", ink: "#28241f" },
+  dark: { canvas: "#181411", accent: "#3568de", ink: "#e3ded9" },
 };
 
 /**
@@ -56,7 +59,7 @@ export function ModeSelector(): React.ReactElement {
             aria-checked={active}
             onClick={() => setTheme(name)}
             className={cn(
-              "flex flex-1 items-center gap-2.5 rounded-full border border-faint bg-panel p-1 pr-3.5",
+              "flex flex-1 items-center gap-2.5 border border-faint bg-panel p-1 pr-3.5",
               "text-xs font-medium transition-colors duration-150 ease-out",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               active ? "text-foreground" : "text-muted hover:text-foreground",
@@ -64,8 +67,9 @@ export function ModeSelector(): React.ReactElement {
           >
             <span
               className={cn(
-                "relative grid size-8 shrink-0 place-items-center rounded-full border border-faint",
-                active && "ring-2 ring-offset-2 ring-offset-panel ring-[color:var(--swatch)]",
+                "relative grid size-8 shrink-0 place-items-center border border-faint",
+                active &&
+                  "ring-2 ring-offset-2 ring-offset-panel ring-[color:var(--swatch)]",
               )}
               style={
                 {
@@ -77,7 +81,7 @@ export function ModeSelector(): React.ReactElement {
             >
               {/* Accent dot: what the theme's chrome actually looks like. */}
               <span
-                className="absolute bottom-1 right-1 size-2 rounded-full"
+                className="absolute bottom-1 right-1 size-2 "
                 style={{ backgroundColor: preview.accent }}
               />
               <Check

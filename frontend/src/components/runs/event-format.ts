@@ -3,7 +3,7 @@ import type { RunEvent } from "@/lib/api/types";
 export function eventTypeColor(type: string): string {
   if (type.endsWith(".failed")) return "text-destructive shrink-0";
   if (type.endsWith(".skipped")) return "text-muted shrink-0";
-  return "text-accent shrink-0";
+  return "text-accent-text shrink-0";
 }
 
 /**

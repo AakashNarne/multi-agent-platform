@@ -29,7 +29,11 @@ export function SwatchGrid({
   onSelect,
 }: SwatchGridProps): React.ReactElement {
   return (
-    <div className="grid grid-cols-6 gap-3" role="group" aria-label="Accent color presets">
+    <div
+      className="grid grid-cols-6 gap-3"
+      role="group"
+      aria-label="Accent color presets"
+    >
       {swatches.map((swatch) => {
         const isSelected = swatch.hex.toLowerCase() === selected.toLowerCase();
         return (
@@ -40,7 +44,7 @@ export function SwatchGrid({
             aria-pressed={isSelected}
             onClick={() => onSelect(swatch.hex)}
             className={cn(
-              "relative grid size-8 place-items-center rounded-full",
+              "relative grid size-8 place-items-center ",
               "transition-transform duration-150 ease-out",
               "hover:scale-[1.08] active:scale-95",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-elevated",
@@ -55,12 +59,12 @@ export function SwatchGrid({
             }
           >
             {/* On-colour, not a fixed white: white check marks disappear on
-                the pale swatches (Yellow, Mint). Same rule the accent generator
-                uses for --accent-*-fg, so the two never disagree. */}
+ the pale swatches (Yellow, Mint). Same rule the accent generator
+ uses for --accent-*-fg, so the two never disagree. */}
             <Check
               strokeWidth={3}
               className={cn(
-                "size-3.5 drop-shadow-sm transition-opacity duration-150",
+                "size-3.5 transition-opacity duration-150",
                 isSelected ? "opacity-100" : "opacity-0",
               )}
               style={{ color: contrastTextFor(swatch.hex) }}

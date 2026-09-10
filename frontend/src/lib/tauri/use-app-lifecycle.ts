@@ -6,21 +6,26 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import { resolveApiBase } from "@/lib/tauri/api-url";
 
-export type DockerStatus =
+export type InfraStatus =
   | "browser"
   | "starting"
   | "ready"
   | "failed"
   | "unavailable"
   | "missing";
-export type BackendStatus = "browser" | "waiting" | "starting" | "ready" | "failed";
+export type BackendStatus =
+  | "browser"
+  | "waiting"
+  | "starting"
+  | "ready"
+  | "failed";
 
 export interface AppLifecycle {
-  dockerStatus: DockerStatus;
+  infraStatus: InfraStatus;
   backendStatus: BackendStatus;
-  dockerError: string | null;
+  infraError: string | null;
   backendError: string | null;
-  /** Re-runs the host startup sequence (Docker + backend). */
+  /** Re-runs the host startup sequence (PostgreSQL + Redis, then backend). */
   retry: () => void;
 }
 
@@ -31,13 +36,13 @@ export interface AppLifecycle {
  */
 export function useAppLifecycle(): AppLifecycle {
   const inTauri = React.useMemo(() => isTauri(), []);
-  const [dockerStatus, setDockerStatus] = React.useState<DockerStatus>(
+  const [infraStatus, setInfraStatus] = React.useState<InfraStatus>(
     inTauri ? "starting" : "browser",
   );
   const [backendStatus, setBackendStatus] = React.useState<BackendStatus>(
     inTauri ? "waiting" : "browser",
   );
-  const [dockerError, setDockerError] = React.useState<string | null>(null);
+  const [infraError, setInfraError] = React.useState<string | null>(null);
   const [backendError, setBackendError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -50,32 +55,32 @@ export function useAppLifecycle(): AppLifecycle {
     // idempotent, so an event seen by both paths is harmless.
     const handlers = new Map<string, (msg: string) => void>([
       [
-        "docker:starting",
+        "infra:starting",
         () => {
-          setDockerStatus("starting");
-          setDockerError(null);
+          setInfraStatus("starting");
+          setInfraError(null);
         },
       ],
-      ["docker:ready", () => setDockerStatus("ready")],
+      ["infra:ready", () => setInfraStatus("ready")],
       [
-        "docker:failed",
+        "infra:failed",
         (msg) => {
-          setDockerStatus("failed");
-          setDockerError(msg);
-        },
-      ],
-      [
-        "docker:unavailable",
-        (msg) => {
-          setDockerStatus("unavailable");
-          setDockerError(msg);
+          setInfraStatus("failed");
+          setInfraError(msg);
         },
       ],
       [
-        "docker:missing",
+        "infra:unavailable",
         (msg) => {
-          setDockerStatus("missing");
-          setDockerError(msg);
+          setInfraStatus("unavailable");
+          setInfraError(msg);
+        },
+      ],
+      [
+        "infra:missing",
+        (msg) => {
+          setInfraStatus("missing");
+          setInfraError(msg);
         },
       ],
       [
@@ -100,11 +105,11 @@ export function useAppLifecycle(): AppLifecycle {
     // order), so this guarantees a cached transient can't clobber a cached
     // terminal — the replayed end state equals the last real transition.
     const REPLAY_ORDER = [
-      "docker:starting",
-      "docker:ready",
-      "docker:unavailable",
-      "docker:missing",
-      "docker:failed",
+      "infra:starting",
+      "infra:ready",
+      "infra:unavailable",
+      "infra:missing",
+      "infra:failed",
       "backend:starting",
       "backend:ready",
       "backend:failed",
@@ -121,8 +126,8 @@ export function useAppLifecycle(): AppLifecycle {
     );
 
     // Replay what fired before the webview attached. This is what fixes the
-    // hang: the Rust host emits ~10ms in (e.g. docker:missing on a fake-missing
-    // Docker), long before these listeners exist, and Tauri never replays. The
+    // hang: the Rust host emits ~10ms in (e.g. infra:missing when Homebrew is
+    // absent), long before these listeners exist, and Tauri never replays. The
     // cached snapshot recovers every missed event.
     void Promise.all(attaching).then(async () => {
       if (cancelled) return;
@@ -146,20 +151,20 @@ export function useAppLifecycle(): AppLifecycle {
     });
 
     // Recover from the subscribe-after-emit race. The Rust host starts the
-    // sequence in setup() and emits docker:*/backend:* from a worker thread;
-    // on a warm start (Docker + backend already up) the whole sequence can
-    // finish and emit docker:ready + backend:ready *before* this webview has
+    // sequence in setup() and emits infra:*/backend:* from a worker thread;
+    // on a warm start (services + backend already up) the whole sequence can
+    // finish and emit infra:ready + backend:ready *before* this webview has
     // attached the listeners above. Tauri events aren't replayed, so those
     // would be missed and the splash would hang. A 200 from the backend health
-    // endpoint means both Docker and the backend are up, so we promote to
-    // ready regardless of whether the events were seen. This only ever
-    // promotes to ready — failure states stay owned by the docker:failed /
+    // endpoint means both the services and the backend are up, so we promote
+    // to ready regardless of whether the events were seen. This only ever
+    // promotes to ready — failure states stay owned by the infra:failed /
     // backend:failed events. Probes the dynamically-resolved base URL (the
     // OS-assigned backend port), so a leftover backend on the old port can't
     // trigger a false-positive.
     let poll: number | undefined;
     let attempts = 0;
-    // ~120s at 1.5s — comfortably covers a cold Docker(≤60s)+backend(≤30s) start.
+    // ~120s at 1.5s — comfortably covers a cold infra(≤30s)+backend(≤30s) start.
     const MAX_ATTEMPTS = 80;
     const stopPoll = (): void => {
       if (poll !== undefined) {
@@ -173,7 +178,7 @@ export function useAppLifecycle(): AppLifecycle {
         const base = await resolveApiBase();
         const res = await fetch(`${base}/api/v1/health`, { cache: "no-store" });
         if (!cancelled && res.ok) {
-          setDockerStatus("ready");
+          setInfraStatus("ready");
           setBackendStatus("ready");
           stopPoll();
           return;
@@ -195,12 +200,12 @@ export function useAppLifecycle(): AppLifecycle {
 
   const retry = React.useCallback((): void => {
     if (!inTauri) return;
-    setDockerStatus("starting");
+    setInfraStatus("starting");
     setBackendStatus("waiting");
-    setDockerError(null);
+    setInfraError(null);
     setBackendError(null);
     void invoke("retry_startup");
   }, [inTauri]);
 
-  return { dockerStatus, backendStatus, dockerError, backendError, retry };
+  return { infraStatus, backendStatus, infraError, backendError, retry };
 }
