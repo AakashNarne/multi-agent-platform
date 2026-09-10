@@ -36,3 +36,8 @@ next-env.d.ts
 
 # Generated API types (regenerate via `pnpm generate`)
 src/lib/api/generated/schema.ts
+
+# Playwright
+/test-results/
+/playwright-report/
+/.next-check/

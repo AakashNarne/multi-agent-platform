@@ -17,32 +17,13 @@ import { cn } from "@/lib/utils";
  * A canvas full of cards inside a panel app reads as a different product.
  */
 
-export type NodeRunStatus =
-  | "idle"
-  | "pending"
-  | "running"
-  | "completed"
-  | "failed"
-  | "skipped";
-
-export interface AgentNodeData {
-  /** The node id used in the backend Workflow definition (NOT React Flow's id, though we keep them equal). */
-  nodeKey: string;
-  /** Pretty display name — agent's name. Fallback to "unset" when no agent is bound yet. */
-  agentName: string;
-  /** Snippet of the input template — first 60 chars. */
-  inputPreview: string;
-  /** Driven by the live run event stream. Defaults to "idle" outside a run. */
-  status: NodeRunStatus;
-  /** Short preview of the node's output from the latest run, if any. */
-  outputPreview?: string;
-  /** Whether this node is currently selected in the editor (drives accent ring). */
-  selected?: boolean;
-  /** Whether the agent reference is bound to a real agent. */
-  bound: boolean;
-  /** Allow record-style indexing so React Flow's `Node<TData>` generic accepts us. */
-  [key: string]: unknown;
-}
+/*
+ * The data shape lives in lib/workflows/node-data.ts — translate.ts and
+ * run-state.ts depend on it and must not depend on a view component. Re-exported
+ * here so existing importers keep working.
+ */
+export type { NodeRunStatus, AgentNodeData } from "@/lib/workflows/node-data";
+import type { NodeRunStatus, AgentNodeData } from "@/lib/workflows/node-data";
 
 const STATUS_LABEL: Record<NodeRunStatus, string> = {
   idle: "",

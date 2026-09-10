@@ -11,7 +11,7 @@ import type {
   WorkflowEdgeShape,
   WorkflowNodeShape,
 } from "@/lib/api/types";
-import type { AgentNodeData } from "@/components/workflows/agent-node";
+import type { AgentNodeData } from "@/lib/workflows/node-data";
 
 // A step frame is 220px wide (`agent-node.tsx`), so the column pitch has to
 // clear it or freshly-laid-out nodes touch edge to edge.

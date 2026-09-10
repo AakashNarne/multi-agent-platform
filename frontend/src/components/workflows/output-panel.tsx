@@ -9,7 +9,7 @@ import { Blanking } from "@/components/panel/blanking";
 import { StatusReadout, type Status } from "@/components/panel/status-mark";
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
-import type { WorkflowRunState } from "@/components/workflows/run-state";
+import type { WorkflowRunState } from "@/lib/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 

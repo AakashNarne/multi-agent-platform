@@ -37,14 +37,14 @@ import {
   RunComposer,
   type ComposerMode,
 } from "@/components/workflows/run-composer";
-import { deriveRunState } from "@/components/workflows/run-state";
+import { deriveRunState } from "@/lib/workflows/run-state";
 import {
   defToFlow,
   flowToDef,
   type AgentNode,
   type ConditionEdge,
   type NodeFormState,
-} from "@/components/workflows/translate";
+} from "@/lib/workflows/translate";
 import {
   useAgents,
   useDeleteWorkflow,

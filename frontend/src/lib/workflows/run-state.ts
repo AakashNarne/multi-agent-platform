@@ -1,4 +1,4 @@
-import type { NodeRunStatus } from "@/components/workflows/agent-node";
+import type { NodeRunStatus } from "@/lib/workflows/node-data";
 import type { RunEvent } from "@/lib/api/types";
 
 /**

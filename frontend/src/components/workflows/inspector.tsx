@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentRead } from "@/lib/api/types";
-import type { NodeFormState } from "@/components/workflows/translate";
+import type { NodeFormState } from "@/lib/workflows/translate";
 
 /**
  * The right-hand pane of the builder: what the selected step or connection is,
