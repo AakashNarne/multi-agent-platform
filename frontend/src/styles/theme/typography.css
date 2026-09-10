@@ -28,11 +28,19 @@
   /* 32px. Route headline. One per screen, in that route's identity hue. */
   --text-display: 2rem;
   --leading-display: 1.06;
-  --tracking-display: -0.02em;
-  /* 20px. Section head inside a route. */
+  --tracking-display: -0.022em;
+  /* 26px. Band heading. The step between a section head and the route headline. */
+  --text-title: 1.625rem;
+  --leading-title: 1.15;
+  --tracking-title: -0.016em;
+  /* 20px. Section head inside a band. */
   --text-section: 1.25rem;
-  --leading-section: 1.2;
+  --leading-section: 1.25;
   --tracking-section: -0.01em;
+  /* 17px. A route's opening paragraph and any prose meant to be read rather than scanned. */
+  --text-lede: 1.0625rem;
+  --leading-lede: 1.5;
+  --tracking-lede: -0.004em;
   /* 15px. Running prose, capped near 65ch. */
   --text-body: 0.9375rem;
   --leading-body: 1.55;
@@ -41,7 +49,7 @@
   --text-dense: 0.8125rem;
   --leading-dense: 1.45;
   --tracking-dense: 0em;
-  /* 11px. Mono uppercase micro-labels. */
+  /* 11px. Mono uppercase micro-labels. Below the large-text threshold, so its colour token gets no contrast concession. */
   --text-label: 0.6875rem;
   --leading-label: 1.3;
   --tracking-label: 0.08em;

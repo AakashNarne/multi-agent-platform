@@ -224,9 +224,16 @@ function motionDecls(i) {
       .join("\n");
 
   return [
-    `${i}/* Tiers — pick one of these three, never invent a duration. */`,
+    `${i}/* Tiers — pick one of these four, never invent a duration. The fourth,`,
+    `${i}   "signature", is gated: see tokens.json \u00a7motion for the handful of`,
+    `${i}   moments it exists for. Everything else takes one of the first three. */`,
     group("motion", T.motion.tiers),
     ``,
+    `${i}/* Springs. Bare numbers, because lib/motion/springs.ts feeds them to`,
+    `${i}   anime.js's spring(), which wants the parameters rather than a curve.`,
+    `${i}   A spring has no duration to collapse, so reduced motion is handled`,
+    `${i}   there by substituting a tier — not here by zeroing. */`,
+    springDecls(i),
     ``,
     `${i}/* Ambient — idle-surface motion, outside the tier ladder (tokens.json`,
     `${i}   \u00a7motion.ambient explains why it is neither capped nor scaled). */`,
@@ -236,6 +243,25 @@ function motionDecls(i) {
     group("ease", T.motion.eases),
     group("duration", T.motion.durations),
   ].join("\n");
+}
+
+/**
+ * Spring parameters, one triple per named character.
+ *
+ * Numbers, not curves: anime.js builds the easing from stiffness/damping/mass
+ * at call time, so there is nothing to express as a cubic-bezier. They live in
+ * the token layer for the same reason durations do — a stiffness invented at a
+ * call site cannot be found by a later tuning pass.
+ */
+function springDecls(i) {
+  return Object.entries(T.motion.springs)
+    .filter(([k]) => !k.startsWith("$"))
+    .flatMap(([name, spec]) => [
+      `${i}--spring-${name}-stiffness: ${spec.stiffness};`,
+      `${i}--spring-${name}-damping: ${spec.damping};`,
+      `${i}--spring-${name}-mass: ${spec.mass};`,
+    ])
+    .join("\n");
 }
 
 /**
@@ -267,9 +293,11 @@ function typographyDecls(i) {
 
 function geometryDecls(i) {
   return [
-    `${i}/* Three radii, one per kind of thing. A control is pressed or typed into,`,
-    `${i}   a surface floats above the page, and a data grid stays square because`,
-    `${i}   rounding one is the clearest tell of a generic dashboard template. */`,
+    `${i}/* Four radii, one per kind of thing. A mark is a status square or a badge,`,
+    `${i}   a control is pressed or typed into, a surface floats above the page, and`,
+    `${i}   a data grid stays square because rounding one is the clearest tell of a`,
+    `${i}   generic dashboard template. */`,
+    `${i}--radius-mark: ${T.geometry.radius.mark};`,
     `${i}--radius-control: ${T.geometry.radius.control};`,
     `${i}--radius-surface: ${T.geometry.radius.surface};`,
     `${i}--radius-grid: ${T.geometry.radius.grid};`,

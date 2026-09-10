@@ -19,7 +19,7 @@ export const THEME_NAMES = ["graphite", "dark"] as const;
 
 export type ThemeName = (typeof THEME_NAMES)[number];
 
-export const DEFAULT_THEME: ThemeName = "graphite";
+export const DEFAULT_THEME: ThemeName = "dark";
 
 export const THEME_COOKIE_KEY = "map_theme";
 

@@ -8,7 +8,7 @@
  * (DESIGN.md §1.2 note).
  */
 
-import { clampChroma, converter, parse, wcagLuminance } from "culori";
+import { clampChroma, converter, parse, wcagContrast } from "culori";
 
 export const ACCENT_STEPS = [
   50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950,
@@ -26,8 +26,11 @@ export interface AccentScales {
   dark: Record<AccentStep | "fg", string>;
 }
 
-// Lightness ladders (OKLCH L, 0..1). Index-aligned with ACCENT_STEPS.
-// Step 600 anchors near the base action color; dark mids run brighter.
+// Lightness ladders (OKLCH L, 0..1). Index-aligned with ACCENT_STEPS. These
+// are also the ladders baked into styles/theme/palette.css as the first-paint
+// default — that file holds this generator's output for the default base
+// (#2f6bff) verbatim, so a user re-picking the default is a no-op rather than
+// a visible shift. Dark mids run brighter against the darker ground.
 const LIGHT_L = [
   0.975, 0.945, 0.89, 0.81, 0.71, 0.62, 0.55, 0.49, 0.41, 0.34, 0.26,
 ];
@@ -36,6 +39,14 @@ const DARK_L = [0.93, 0.88, 0.82, 0.73, 0.66, 0.6, 0.55, 0.48, 0.4, 0.33, 0.26];
 // Chroma taper relative to the base color's chroma.
 const LIGHT_C = [0.15, 0.3, 0.5, 0.7, 0.9, 1, 1, 1, 0.9, 0.8, 0.65];
 const DARK_C = [0.35, 0.5, 0.65, 0.85, 1, 1, 1, 1, 0.9, 0.8, 0.65];
+
+/**
+ * Index into the ladders above of the step each theme points --accent at.
+ * Light 700 (#154cdf, white on it 6.71:1), dark 400 (#588cff, ink on it
+ * 5.83:1). Dark deliberately does not use 500: it measures 4.51:1 against the
+ * ground, close enough to the 4.5 floor that a rounding change breaks it.
+ */
+const ACCENT_ANCHOR = { light: 7, dark: 4 } as const;
 
 const toOklch = converter("oklch");
 const toHsl = converter("hsl");
@@ -62,32 +73,44 @@ function tripletFor(
   return `${h} ${s}% ${lightness}%`;
 }
 
-/** Luminance above which a colour needs dark text rather than white. */
-const FG_FLIP_LUMINANCE = 0.35;
+/**
+ * The two candidate on-colours. Ink is the Console ground (--bg-canvas in the
+ * dark theme), not a generic near-black: a button label reads as part of the
+ * app rather than as a foreign swatch.
+ */
+const INK = "#0f1419";
+const INK_TRIPLET = "210 25% 8%";
+const WHITE_TRIPLET = "0 0% 100%";
 
-/** White or near-black, whichever contrasts better with the given accent step. */
+/**
+ * White or ink, whichever actually measures better against the colour — a
+ * comparison, not a luminance threshold. A fixed threshold gets the mid-ladder
+ * steps wrong in exactly the range the accent lives in: the dark theme's
+ * --accent (#588cff) sits below any sane flip point yet takes white at 3.18:1
+ * and ink at 5.83:1, so the threshold would have picked the failing one.
+ */
 function fgFor(l: number, chroma: number, hue: number | undefined): string {
   const clamped = clampChroma(
     { mode: "oklch" as const, l, c: chroma, h: hue },
     "oklch",
   );
-  return wcagLuminance(clamped) > FG_FLIP_LUMINANCE
-    ? "30 13% 14%"
-    : "0 0% 100%";
+  return wcagContrast(clamped, "#ffffff") >= wcagContrast(clamped, INK)
+    ? WHITE_TRIPLET
+    : INK_TRIPLET;
 }
 
 /**
- * On-colour for an arbitrary hex, as a ready-to-use CSS colour. Same rule and
- * same threshold the generator uses for --accent-*-fg, so a swatch's check mark
- * and a button's label on the same colour never disagree. Falls back to white
- * for an unparseable hex.
+ * On-colour for an arbitrary hex, as a ready-to-use CSS colour. Same comparison
+ * the generator uses for --accent-*-fg, so a swatch's check mark and a button's
+ * label on the same colour never disagree. Falls back to white for an
+ * unparseable hex.
  */
 export function contrastTextFor(hex: string): string {
   const parsed = parse(hex);
   if (parsed === undefined) return "#ffffff";
-  return wcagLuminance(parsed) > FG_FLIP_LUMINANCE
-    ? "hsl(30 13% 14%)"
-    : "#ffffff";
+  return wcagContrast(parsed, "#ffffff") >= wcagContrast(parsed, INK)
+    ? "#ffffff"
+    : `hsl(${INK_TRIPLET})`;
 }
 
 /** Returns null when the hex can't be parsed. */
@@ -113,13 +136,15 @@ export function generateAccentScales(baseHex: string): AccentScales | null {
       hue,
     );
   });
-  // Contrast text against whichever step each theme points --accent at:
-  // both themes use step 600. Keep the indices AND their inline fallbacks in
-  // sync with the --accent definitions in styles/theme/palette.css — nothing
-  // type-checks this, so a mismatch only shows up as an unreadable button
-  // label for a user who picked a custom accent.
-  light.fg = fgFor(LIGHT_L[6] ?? 0.55, baseChroma, hue);
-  dark.fg = fgFor(DARK_L[6] ?? 0.55, baseChroma, hue);
+  // Contrast text against whichever step each theme points --accent at. The
+  // two themes anchor at DIFFERENT steps — light at 700, dark at 400 — because
+  // each is chosen for contrast against its own ground, so there is no single
+  // index to share. Keep these indices AND their inline fallbacks in sync with
+  // the --accent definitions in styles/theme/palette.css: nothing type-checks
+  // this, so a mismatch only shows up as an unreadable button label for a user
+  // who picked a custom accent.
+  light.fg = fgFor(LIGHT_L[ACCENT_ANCHOR.light] ?? 0.49, baseChroma, hue);
+  dark.fg = fgFor(DARK_L[ACCENT_ANCHOR.dark] ?? 0.66, baseChroma, hue);
   return { light, dark };
 }
 

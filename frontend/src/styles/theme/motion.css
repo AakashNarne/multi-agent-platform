@@ -25,11 +25,27 @@
 
 :root {
 /* @tokens:begin motion */
-  /* Tiers — pick one of these three, never invent a duration. */
+  /* Tiers — pick one of these four, never invent a duration. The fourth,
+     "signature", is gated: see tokens.json §motion for the handful of
+     moments it exists for. Everything else takes one of the first three. */
   --motion-fast: 120ms;
   --motion-standard: 200ms;
   --motion-morph: 380ms;
+  --motion-signature: 760ms;
 
+  /* Springs. Bare numbers, because lib/motion/springs.ts feeds them to
+     anime.js's spring(), which wants the parameters rather than a curve.
+     A spring has no duration to collapse, so reduced motion is handled
+     there by substituting a tier — not here by zeroing. */
+  --spring-settle-stiffness: 120;
+  --spring-settle-damping: 18;
+  --spring-settle-mass: 1;
+  --spring-snap-stiffness: 220;
+  --spring-snap-damping: 26;
+  --spring-snap-mass: 1;
+  --spring-carry-stiffness: 90;
+  --spring-carry-damping: 14;
+  --spring-carry-mass: 1.1;
 
   /* Ambient — idle-surface motion, outside the tier ladder (tokens.json
      §motion.ambient explains why it is neither capped nor scaled). */
@@ -52,14 +68,14 @@
 
 /* @tokens:begin motion-reduced */
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+  :root { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --motion-signature: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
 }
 /* @tokens:end motion-reduced */
 
 /* @tokens:begin motion-level */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-motion="reduced"] { --motion-fast: 60ms; --motion-standard: 100ms; --motion-morph: 190ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+  :root[data-motion="reduced"] { --motion-fast: 60ms; --motion-standard: 100ms; --motion-morph: 190ms; --motion-signature: 380ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
 }
 
-:root[data-motion="off"] { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+:root[data-motion="off"] { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --motion-signature: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
 /* @tokens:end motion-level */

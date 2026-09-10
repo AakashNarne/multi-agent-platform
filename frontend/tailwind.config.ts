@@ -1,8 +1,12 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  // Dark is selected by an explicit [data-theme="dark"] stamp, never by the OS.
-  // Keeps the existing `dark:` variants working unchanged (THEME.md §Themes).
+  // Dark is selected by an explicit [data-theme="dark"] stamp, never by the OS,
+  // and is now the DEFAULT theme rather than the opt-in — so a bare `:root` with
+  // no stamp is dark too. Keeps the existing `dark:` variants working unchanged
+  // (THEME.md §Themes). Note this means a `dark:` variant is the common case and
+  // an unprefixed utility is the light one, which is the reverse of the usual
+  // Tailwind assumption: prefer the semantic colour tokens, which need neither.
   darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
@@ -80,13 +84,16 @@ const config: Config = {
         },
       },
       // The type scale (styles/theme/typography.css, generated from
-      // design/tokens.json). Five steps, each carrying its own line-height and
-      // tracking. New work picks a step; a `text-[13px]` bracket value is a
-      // bug, because it is exactly how the app ended up with no hierarchy.
+      // design/tokens.json). Seven fixed steps plus the fluid hero, each
+      // carrying its own line-height and tracking. New work picks a step; a
+      // `text-[13px]` bracket value is a bug, because it is exactly how the app
+      // ended up with no hierarchy in the first place.
       fontSize: {
         hero: ["var(--text-hero)", { lineHeight: "var(--leading-hero)", letterSpacing: "var(--tracking-hero)" }],
         display: ["var(--text-display)", { lineHeight: "var(--leading-display)", letterSpacing: "var(--tracking-display)" }],
+        title: ["var(--text-title)", { lineHeight: "var(--leading-title)", letterSpacing: "var(--tracking-title)" }],
         section: ["var(--text-section)", { lineHeight: "var(--leading-section)", letterSpacing: "var(--tracking-section)" }],
+        lede: ["var(--text-lede)", { lineHeight: "var(--leading-lede)", letterSpacing: "var(--tracking-lede)" }],
         body: ["var(--text-body)", { lineHeight: "var(--leading-body)", letterSpacing: "var(--tracking-body)" }],
         dense: ["var(--text-dense)", { lineHeight: "var(--leading-dense)", letterSpacing: "var(--tracking-dense)" }],
         label: ["var(--text-label)", { lineHeight: "var(--leading-label)", letterSpacing: "var(--tracking-label)" }],
@@ -117,12 +124,14 @@ const config: Config = {
         // substitute for a display face. Mirrors the storefront's config.
         tightest: "-0.02em",
       },
-      // Three radii, one per kind of thing (design/tokens.json → geometry).
-      // `control` is anything pressed or typed into, `surface` is anything
-      // floating above the page, `grid` is square because a rounded data table
-      // is the clearest tell of a generic dashboard. The lg/md/sm ladder stays
-      // pointed at --radius (= control) so shadcn components keep working.
+      // Four radii, one per kind of thing (design/tokens.json → geometry).
+      // `mark` is a status square or badge, `control` is anything pressed or
+      // typed into, `surface` is anything floating above the page, `grid` is
+      // square because a rounded data table is the clearest tell of a generic
+      // dashboard. The lg/md/sm ladder stays pointed at --radius (= control)
+      // so shadcn components keep working.
       borderRadius: {
+        mark: "var(--radius-mark)",
         control: "var(--radius-control)",
         surface: "var(--radius-surface)",
         grid: "var(--radius-grid)",
@@ -156,6 +165,10 @@ const config: Config = {
         fast: "var(--motion-fast)",
         "motion-standard": "var(--motion-standard)",
         morph: "var(--motion-morph)",
+        // The gated fourth tier. Available as a utility so a CSS-only signature
+        // moment can use it, but the six moments it exists for are named in
+        // design/tokens.json §motion — nothing else may reach for it.
+        signature: "var(--motion-signature)",
       },
       keyframes: {
         "fade-up": {

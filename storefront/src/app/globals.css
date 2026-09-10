@@ -19,33 +19,33 @@
  */
 @layer base {
 /* @tokens:begin palette */
-  :root,
   :root[data-theme="graphite"] {
     color-scheme: light;
-    --background: 28 24% 92%; /* #efeae6 bone */
-    --surface: 30 28% 95%; /* #f6f2ef warm elevated ground, deliberately not white */
-    --foreground: 30 13% 14%; /* #28241f — 12.96:1 on background */
-    --muted: 30 6% 40%; /* #6c6660 — 4.75:1 */
-    --border: 28 17% 79%; /* #d3c9c0 hairline */
-    --accent: 222 72% 54%; /* #3568de cobalt step 600 — 4.20:1 (fill only; text uses --text-accent) */
-    --text-accent: 223 76% 37%; /* #173fa5 cobalt step 800 - 7.65:1 on background, 8.20:1 on surface */
-    --accent-foreground: 0 0% 100%; /* white on accent — 5.02:1 */
-    --destructive: 4 74% 40%; /* #b1251b — 5.59:1 */
-    --ring: 222 72% 54%; /* matches accent */
+    --background: 204 24% 96%; /* #f2f5f7 canvas */
+    --surface: 210 40% 98%; /* #f8fafc elevated */
+    --foreground: 210 25% 9%; /* #12181e — 16.32:1 */
+    --muted: 212 8% 38%; /* #5a6169 — 5.73:1 */
+    --border: 213 11% 83%; /* #d0d4d9 hairline */
+    --accent: 222 61% 49%; /* #315fc9 */
+    --text-accent: 222 65% 37%; /* #21469c */
+    --accent-foreground: 0 0% 100%; /* white on the fill — 5.82:1 */
+    --destructive: 358 63% 43%; /* #b3282c — 5.89:1 */
+    --ring: 222 61% 49%; /* #315fc9 */
   }
 
+  :root,
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --background: 30 16% 8%; /* #181411 warm off-black */
-    --surface: 30 14% 13%; /* #26211d graphite surface */
-    --foreground: 30 16% 87%; /* #e3ded9 — 13.66:1 */
-    --muted: 28 6% 54%; /* #918983 — 5.32:1 */
-    --border: 32 8% 21%; /* #3a3631 */
-    --accent: 222 72% 54%; /* #3568de cobalt step 600 — constant across modes */
-    --text-accent: 221 100% 67%; /* #588cff cobalt step 400 - 5.74:1 on background, 5.01:1 on surface */
-    --accent-foreground: 0 0% 100%; /* white on accent — 5.02:1 */
-    --destructive: 3 100% 68%; /* #ff645c — 6.29:1 */
-    --ring: 221 100% 67%; /* #588cff — brighter on dark */
+    --background: 210 25% 8%; /* #0f1419 canvas */
+    --surface: 212 17% 15%; /* #1f252c elevated */
+    --foreground: 210 11% 93%; /* #ebedef — 15.77:1 */
+    --muted: 210 6% 60%; /* #93999f — 6.43:1 */
+    --border: 208 12% 24%; /* #363e45 hairline */
+    --accent: 221 93% 66%; /* #578af9 */
+    --text-accent: 221 100% 73%; /* #74a1ff */
+    --accent-foreground: 210 25% 8%; /* #0f1419 — ink on the fill, 5.65:1 */
+    --destructive: 2 91% 68%; /* #f86b65 — 6.42:1 */
+    --ring: 221 100% 73%; /* #74a1ff */
   }
 /* @tokens:end palette */
 
@@ -57,11 +57,13 @@
    */
   :root {
 /* @tokens:begin geometry */
-    /* Three radii, one per kind of thing. A control is pressed or typed into,
-       a surface floats above the page, and a data grid stays square because
-       rounding one is the clearest tell of a generic dashboard template. */
-    --radius-control: 8px;
-    --radius-surface: 12px;
+    /* Four radii, one per kind of thing. A mark is a status square or a badge,
+       a control is pressed or typed into, a surface floats above the page, and
+       a data grid stays square because rounding one is the clearest tell of a
+       generic dashboard template. */
+    --radius-mark: 2px;
+    --radius-control: 6px;
+    --radius-surface: 10px;
     --radius-grid: 0px;
     /* Alias kept so third-party components that read --radius still work. */
     --radius: var(--radius-control);
@@ -77,11 +79,27 @@
    */
   :root {
 /* @tokens:begin motion */
-    /* Tiers — pick one of these three, never invent a duration. */
+    /* Tiers — pick one of these four, never invent a duration. The fourth,
+       "signature", is gated: see tokens.json §motion for the handful of
+       moments it exists for. Everything else takes one of the first three. */
     --motion-fast: 120ms;
     --motion-standard: 200ms;
     --motion-morph: 380ms;
+    --motion-signature: 760ms;
 
+    /* Springs. Bare numbers, because lib/motion/springs.ts feeds them to
+       anime.js's spring(), which wants the parameters rather than a curve.
+       A spring has no duration to collapse, so reduced motion is handled
+       there by substituting a tier — not here by zeroing. */
+    --spring-settle-stiffness: 120;
+    --spring-settle-damping: 18;
+    --spring-settle-mass: 1;
+    --spring-snap-stiffness: 220;
+    --spring-snap-damping: 26;
+    --spring-snap-mass: 1;
+    --spring-carry-stiffness: 90;
+    --spring-carry-damping: 14;
+    --spring-carry-mass: 1.1;
 
     /* Ambient — idle-surface motion, outside the tier ladder (tokens.json
        §motion.ambient explains why it is neither capped nor scaled). */
@@ -104,16 +122,16 @@
 
 /* @tokens:begin motion-reduced */
   @media (prefers-reduced-motion: reduce) {
-    :root { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+    :root { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --motion-signature: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
   }
 /* @tokens:end motion-reduced */
 
   /* @tokens:begin motion-level */
   @media (prefers-reduced-motion: no-preference) {
-    :root[data-motion="reduced"] { --motion-fast: 60ms; --motion-standard: 100ms; --motion-morph: 190ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+    :root[data-motion="reduced"] { --motion-fast: 60ms; --motion-standard: 100ms; --motion-morph: 190ms; --motion-signature: 380ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
   }
 
-  :root[data-motion="off"] { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
+  :root[data-motion="off"] { --motion-fast: 0.001ms; --motion-standard: 0.001ms; --motion-morph: 0.001ms; --motion-signature: 0.001ms; --ambient-drift: 0s; --ambient-sweep: 0s; --ambient-breathe: 0s; }
 /* @tokens:end motion-level */
 
   * {

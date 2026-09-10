@@ -22,7 +22,7 @@ export const THEME_NAMES = ["graphite", "dark"] as const;
 
 export type ThemeName = (typeof THEME_NAMES)[number];
 
-export const DEFAULT_THEME: ThemeName = "graphite";
+export const DEFAULT_THEME: ThemeName = "dark";
 
 export const THEME_COOKIE_KEY = "map_theme";
 
@@ -31,8 +31,8 @@ export const THEME_COOKIE_MAX_AGE = 31536000;
 
 /** Human labels for the theme pickers. */
 export const THEME_LABELS: Record<ThemeName, string> = {
-  graphite: "Graphite",
-  dark: "Dark",
+  graphite: "Daylight",
+  dark: "Console",
 };
 // @tokens:end roster
 
