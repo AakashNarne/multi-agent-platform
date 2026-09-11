@@ -37,6 +37,8 @@ import {
   RunComposer,
   type ComposerMode,
 } from "@/components/workflows/run-composer";
+import { graphArrival } from "@/lib/motion/sequences";
+import { useAnimeScope } from "@/lib/motion/use-anime-scope";
 import { deriveRunState } from "@/lib/workflows/run-state";
 import {
   defToFlow,
@@ -91,6 +93,51 @@ function BuilderInner({
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [activeRunId, setActiveRunId] = React.useState<string | null>(null);
 
+  /*
+   * The graph draws itself once per hydration — not on every nodes/edges
+   * change, which would re-draw the whole DAG each time a node is dragged a
+   * pixel. The counter is bumped where the definition is loaded, so it also
+   * fires when the operator navigates between two workflows without the
+   * component unmounting.
+   */
+  const [arrivalSeq, setArrivalSeq] = React.useState(0);
+  const { ref: canvasRef } = useAnimeScope<HTMLDivElement>(
+    (self) => {
+      const root = self.root as HTMLDivElement | null;
+      if (root === null || arrivalSeq === 0 || document.hidden) return;
+      /*
+       * React Flow keeps its own store and paints nodes and edge paths a
+       * render or two after the `nodes`/`edges` props change, so this effect
+       * fires against an empty canvas. Wait for the paths to exist, then
+       * construct the drawables INSIDE the scope (self.add) so the scope still
+       * owns the stroke-dasharray they write.
+       */
+      let frame = 0;
+      let sinceNodes = 0;
+      let raf = 0;
+      const wait = (): void => {
+        // Edges mount after nodes, so seeing a node is not enough — a few
+        // frames of grace after the first node is what gets the edge paths
+        // into the same sequence instead of leaving them undrawn.
+        const hasEdge = root.querySelector(".react-flow__edge-path") !== null;
+        const hasNode = root.querySelector(".react-flow__node") !== null;
+        if (hasNode) sinceNodes += 1;
+        if (hasEdge || sinceNodes > 4 || frame++ > 90) {
+          if (hasEdge || hasNode) {
+            self.add(() => {
+              graphArrival(root);
+            });
+          }
+          return;
+        }
+        raf = requestAnimationFrame(wait);
+      };
+      raf = requestAnimationFrame(wait);
+      return () => cancelAnimationFrame(raf);
+    },
+    [arrivalSeq],
+  );
+
   // Composer state
   const [composerMode, setComposerMode] =
     React.useState<ComposerMode>("simple");
@@ -135,6 +182,7 @@ function BuilderInner({
     );
     setNodes(rfNodes);
     setEdges(rfEdges);
+    setArrivalSeq((n) => n + 1);
     const forms = Object.fromEntries(
       workflow.data.definition.nodes.map((n) => [
         n.id,
@@ -507,7 +555,7 @@ function BuilderInner({
 
       {/* Canvas + side panel */}
       <div className="flex-1 flex min-h-0">
-        <div className="flex-1 min-w-0 bg-canvas">
+        <div ref={canvasRef} className="flex-1 min-w-0 bg-canvas">
           <ReactFlow
             nodes={nodes.map((n) => ({
               ...n,

@@ -31,6 +31,7 @@ import {
   type Timeline,
 } from "animejs";
 
+import { DRAW_IN, drawables } from "@/lib/motion/draw";
 import { springTier } from "@/lib/motion/springs";
 import { staggered } from "@/lib/motion/stagger";
 import { motionIsOff, tier, tierWith } from "@/lib/motion/tiers";
@@ -180,6 +181,40 @@ export function draftArrival(parts: {
       },
       fast + standard,
     );
+  }
+
+  return tl;
+}
+
+/**
+ * A workflow graph arriving on the canvas.
+ *
+ * The edges are the point: a DAG that fades in whole is a picture, a DAG whose
+ * connections draw themselves from source to target is the machine explaining
+ * how it runs. That is worth the signature tier, and it is the only thing here
+ * that gets it.
+ *
+ * The nodes only fade. React Flow positions every node with an inline
+ * `transform: translate(...)`, so animating scale or translate here would
+ * overwrite it and stack the whole graph at the canvas origin — the same trap
+ * the dialog's centring hits, with a worse failure mode because it looks like
+ * a data bug.
+ */
+export function graphArrival(root: ParentNode): Timeline | null {
+  if (motionIsOff()) return null;
+
+  const nodes = root.querySelectorAll(".react-flow__node");
+  const paths = drawables(root, ".react-flow__edge-path");
+  if (nodes.length === 0 && paths.length === 0) return null;
+
+  const { duration: fast } = tier("fast");
+  const tl = createTimeline({ defaults: tier("standard") });
+
+  if (nodes.length > 0) {
+    tl.add(nodes, { opacity: [0, 1], delay: staggered(), ...tier("morph") }, 0);
+  }
+  if (paths.length > 0) {
+    tl.add(paths, { ...DRAW_IN, delay: staggered(), ...tier("signature") }, fast);
   }
 
   return tl;
