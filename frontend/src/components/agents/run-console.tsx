@@ -17,6 +17,7 @@ import { TOOL_LABELS } from "@/components/agents/agent-form";
 import { MarkdownContent } from "@/components/agents/markdown-content";
 import { RunDialog } from "@/components/runs/run-dialog";
 import { Blanking } from "@/components/panel/blanking";
+import { CountUp } from "@/components/panel/count-up";
 import { Pane, PaneSection, PaneTitle } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Split } from "@/components/panel/split";
@@ -142,6 +143,11 @@ function num(source: Record<string, unknown>, key: string): number {
 function preview(text: string, max = 72): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+/** Module-level so CountUp's effect isn't re-run by a new closure each render. */
+function durationOrDash(ms: number): string {
+  return ms === 0 ? "—" : duration(ms);
 }
 
 function duration(ms: number): string {
@@ -646,15 +652,30 @@ export function RunConsole({
     >
       <div className="shrink-0 px-3 py-2">
         <ReadoutGroup animateKey={activeRunId ?? runEnd ?? "idle"}>
-          <Readout label="tokens in">{telemetry.tokensIn}</Readout>
-          <Readout label="tokens out">{telemetry.tokensOut}</Readout>
-          <Readout label="llm calls">{telemetry.llmCalls}</Readout>
-          <Readout label="llm time">
-            {telemetry.llmMs === 0 ? "—" : duration(telemetry.llmMs)}
+          {/*
+            Counters spring to their new value rather than swapping to it: a
+            run's telemetry is the one place in the app where numbers change
+            while the operator is watching, and the settle is what says the
+            model just spent something. Elapsed is deliberately left plain —
+            it reticks every frame, and springing a clock reads as lag.
+          */}
+          <Readout label="tokens in">
+            <CountUp value={telemetry.tokensIn} />
           </Readout>
-          <Readout label="tool calls">{telemetry.toolCalls}</Readout>
+          <Readout label="tokens out">
+            <CountUp value={telemetry.tokensOut} />
+          </Readout>
+          <Readout label="llm calls">
+            <CountUp value={telemetry.llmCalls} />
+          </Readout>
+          <Readout label="llm time">
+            <CountUp value={telemetry.llmMs} format={durationOrDash} />
+          </Readout>
+          <Readout label="tool calls">
+            <CountUp value={telemetry.toolCalls} />
+          </Readout>
           <Readout label="tool time">
-            {telemetry.toolMs === 0 ? "—" : duration(telemetry.toolMs)}
+            <CountUp value={telemetry.toolMs} format={durationOrDash} />
           </Readout>
           <Readout label="elapsed">
             {elapsedMs === null ? "—" : duration(elapsedMs)}
