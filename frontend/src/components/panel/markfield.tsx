@@ -207,8 +207,12 @@ export function MarkField({
   bands: bandsProp,
   className,
 }: MarkFieldProps): React.ReactElement {
+  // Capped at MARKS_ACROSS, not at some smaller number: a single-category
+  // field is exactly the case that needs the most sub-division, and capping it
+  // low leaves one workflow drawn as a 50px-pitch dot screen.
   const bands =
-    bandsProp ?? Math.min(32, Math.max(1, Math.round(MARKS_ACROSS / cols)));
+    bandsProp ??
+    Math.min(MARKS_ACROSS, Math.max(1, Math.round(MARKS_ACROSS / cols)));
 
   const hostRef = React.useRef<HTMLDivElement>(null);
   const canvasRef = React.useRef<HTMLCanvasElement>(null);

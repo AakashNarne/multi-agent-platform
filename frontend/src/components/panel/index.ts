@@ -12,12 +12,7 @@ export {
   type RouteHue,
   type BandCols,
 } from "@/components/panel/route";
-export { RouteHeader, type HeaderStat } from "@/components/panel/route-header";
-export {
-  Instrument,
-  InstrumentReadout,
-  type InstrumentSeries,
-} from "@/components/panel/instrument";
+export { InstrumentReadout } from "@/components/panel/readout-cell";
 export { Split } from "@/components/panel/split";
 export { DataTable, type Column } from "@/components/panel/data-table";
 export { Readout, ReadoutGroup } from "@/components/panel/readout";

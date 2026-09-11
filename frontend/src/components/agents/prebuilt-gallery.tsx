@@ -7,7 +7,7 @@ import { Check, MessageCircle, Plus } from "lucide-react";
 import { Blanking } from "@/components/panel/blanking";
 import { DataTable, type Column } from "@/components/panel/data-table";
 import { Matrix, type MatrixAxis } from "@/components/panel/matrix";
-import { InstrumentReadout } from "@/components/panel/instrument";
+import { InstrumentReadout } from "@/components/panel/readout-cell";
 import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";

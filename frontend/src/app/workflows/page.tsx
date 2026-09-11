@@ -15,7 +15,7 @@ import { Fold, FoldAction, fieldHue } from "@/components/panel/fold";
 import { MarkField } from "@/components/panel/markfield";
 import { Reveal } from "@/components/panel/reveal";
 import { CountUp } from "@/components/panel/count-up";
-import { InstrumentReadout } from "@/components/panel/instrument";
+import { InstrumentReadout } from "@/components/panel/readout-cell";
 import { StatusMark } from "@/components/panel/status-mark";
 import { TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";

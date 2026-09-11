@@ -113,7 +113,9 @@ export function ChartsView(): React.ReactElement {
       ? "The backend did not answer. Everything on this page is derived from it — check that it is running."
       : data === undefined
         ? "Aggregating every run in the window: throughput, outcome mix, latency percentiles and token spend."
-        : `${fmtNum(data.tokens_in_total + data.tokens_out_total)} tokens spent, p95 ${fmtMs(data.latency.p95_ms)}, over ${buckets.length} ${data.bucket_size} buckets. The charts below break the same window down four ways.`;
+        : data.total_runs === 0
+          ? "Nothing to aggregate in this window. Widen it to look further back, or run an agent and come back."
+          : `${fmtNum(data.tokens_in_total + data.tokens_out_total)} tokens spent, p95 ${fmtMs(data.latency.p95_ms)}, across ${buckets.length} buckets of one ${data.bucket_size} each. The charts below break the same window down four ways.`;
 
   const header = (
     <Fold
