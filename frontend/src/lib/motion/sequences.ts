@@ -31,6 +31,7 @@ import {
   type Timeline,
 } from "animejs";
 
+import { springTier } from "@/lib/motion/springs";
 import { staggered } from "@/lib/motion/stagger";
 import { motionIsOff, tier, tierWith } from "@/lib/motion/tiers";
 
@@ -118,6 +119,68 @@ export function bootSequence(parts: {
     { clipPath: [WIPE.fromRight, WIPE.none], ...tier("standard") },
     fast,
   );
+
+  return tl;
+}
+
+/**
+ * The AI draft landing in the new-agent form.
+ *
+ * This is the one place in the app where the machine writes on the operator's
+ * behalf, and until now it happened in a single frame: you pressed Draft and a
+ * form that was blank was suddenly full, with no indication of what had been
+ * touched. The sequence says it in the order a reader needs it — the draft
+ * panel acknowledges, its note uncovers, the fields it filled arrive down the
+ * form, and the tools it granted pulse last, because a granted tool is the one
+ * decision the operator is most likely to want to overrule.
+ *
+ * The individual steps stay on the everyday tiers; it is their ORCHESTRATION
+ * that makes this a signature moment. A 760ms fade per field would read as a
+ * slow form, not a considered one.
+ */
+export function draftArrival(parts: {
+  panel: Element | null;
+  note: Element | null;
+  fields: Targets;
+  grants: Element[];
+}): Timeline | null {
+  if (motionIsOff()) return null;
+
+  const { duration: fast } = tier("fast");
+  const { duration: standard } = tier("standard");
+  const tl = createTimeline({ defaults: tier("standard") });
+
+  if (parts.panel !== null) {
+    tl.add(parts.panel, { opacity: [0.45, 1], ...tier("fast") }, 0);
+  }
+  if (parts.note !== null) {
+    tl.add(
+      parts.note,
+      { clipPath: [WIPE.fromLeft, WIPE.none], ...tier("morph") },
+      fast,
+    );
+  }
+  tl.add(
+    parts.fields,
+    {
+      opacity: [0, 1],
+      translateX: [-8, 0],
+      delay: staggered(),
+      ...springTier("settle"),
+    },
+    fast,
+  );
+  if (parts.grants.length > 0) {
+    tl.add(
+      parts.grants,
+      {
+        scale: [1, 1.5, 1],
+        delay: staggered(),
+        ...tierWith("standard", "out"),
+      },
+      fast + standard,
+    );
+  }
 
   return tl;
 }

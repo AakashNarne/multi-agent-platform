@@ -23,6 +23,8 @@ import {
   type AgentFormState,
 } from "@/components/agents/agent-form";
 import { Trash2 } from "lucide-react";
+import { draftArrival } from "@/lib/motion/sequences";
+import { useAnimeScope } from "@/lib/motion/use-anime-scope";
 import {
   useAgentMemories,
   useClearAgentMemories,
@@ -52,6 +54,30 @@ export function CreateAgentDialog({
   const mutation = useCreateAgent();
   const draft = useDraftAgent();
 
+  // A counter rather than a boolean: drafting twice must replay the sequence,
+  // and the scope has to be rebuilt each time so the previous run's inline
+  // styles are reverted before the next one reads them.
+  const [draftSeq, setDraftSeq] = React.useState(0);
+  const grantedRef = React.useRef<string[]>([]);
+  const { ref: bodyRef } = useAnimeScope<HTMLDivElement>(
+    (self) => {
+      const root = self.root as HTMLDivElement | null;
+      if (root === null || draftSeq === 0 || document.hidden) return;
+      draftArrival({
+        panel: root.querySelector("[data-draft-panel]"),
+        note: root.querySelector("[data-draft-note]"),
+        fields: root.querySelectorAll("[data-field]"),
+        // The Radix checkbox renders a button; the label around it is a grid
+        // cell, and scaling that would push its neighbours.
+        grants: grantedRef.current.flatMap((name) => {
+          const el = root.querySelector(`[data-tool="${name}"] button`);
+          return el === null ? [] : [el];
+        }),
+      });
+    },
+    [draftSeq],
+  );
+
   // Reset whenever the dialog opens so the form doesn't carry stale data
   // from a previous create / cancel cycle.
   React.useEffect(() => {
@@ -60,6 +86,7 @@ export function CreateAgentDialog({
       setError(null);
       setDescription("");
       setDraftNote(null);
+      setDraftSeq(0);
     }
   }, [open]);
 
@@ -80,7 +107,10 @@ export function CreateAgentDialog({
             );
             return;
           }
-          setState(formStateFromDraft(data));
+          const drafted = formStateFromDraft(data);
+          setState(drafted);
+          grantedRef.current = drafted.tools;
+          setDraftSeq((n) => n + 1);
           setDraftNote(
             data.source === "fallback"
               ? data.notes || "Heuristic draft. Review and edit, then create."
@@ -116,38 +146,45 @@ export function CreateAgentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className=" border border-accent/30 bg-accent/[0.06] p-3">
-          <Label
-            htmlFor="agent-describe"
-            className="flex items-center gap-1.5 text-accent-text"
+        <div ref={bodyRef} className="contents">
+          <div
+            data-draft-panel
+            className=" border border-accent/30 bg-accent/[0.06] p-3"
           >
-            <Sparkles className="size-3.5" strokeWidth={1.75} />
-            Draft with AI
-          </Label>
-          <Textarea
-            id="agent-describe"
-            rows={2}
-            className="mt-1.5"
-            placeholder="e.g. Watch a Postgres table for new support tickets, summarize each, and save a daily digest to a file."
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-          />
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className="min-w-0 flex-1 truncate text-xs text-muted">
-              {draftNote ??
-                "The assistant picks a role, tools, and instructions for you."}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={runDraft}
-              disabled={draft.isPending || description.trim().length === 0}
+            <Label
+              htmlFor="agent-describe"
+              className="flex items-center gap-1.5 text-accent-text"
             >
-              <Sparkles strokeWidth={1.75} />
-              {draft.isPending ? "Drafting..." : "Draft"}
-            </Button>
-          </div>
+              <Sparkles className="size-3.5" strokeWidth={1.75} />
+              Draft with AI
+            </Label>
+            <Textarea
+              id="agent-describe"
+              rows={2}
+              className="mt-1.5"
+              placeholder="e.g. Watch a Postgres table for new support tickets, summarize each, and save a daily digest to a file."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p
+                data-draft-note
+                className="min-w-0 flex-1 truncate text-xs text-muted"
+              >
+                {draftNote ??
+                  "The assistant picks a role, tools, and instructions for you."}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={runDraft}
+                disabled={draft.isPending || description.trim().length === 0}
+              >
+                <Sparkles strokeWidth={1.75} />
+                {draft.isPending ? "Drafting..." : "Draft"}
+              </Button>
+            </div>
         </div>
 
         <AgentForm
@@ -156,6 +193,7 @@ export function CreateAgentDialog({
           tools={tools.data ?? []}
           toolsLoading={tools.isPending}
         />
+        </div>
         {error !== null ? (
           <div className="text-xs text-destructive">{error}</div>
         ) : null}

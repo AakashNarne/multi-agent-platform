@@ -224,6 +224,7 @@ export function AgentForm({
                   <label
                     key={t.name}
                     htmlFor={id}
+                    data-tool={t.name}
                     className="flex cursor-pointer select-none items-start gap-2 bg-elevated px-2 py-1.5 hover:bg-hover"
                   >
                     <Checkbox
@@ -325,7 +326,10 @@ function Field({
     </span>
   );
   return (
-    <div className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:gap-3">
+    <div
+      data-field={label}
+      className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:gap-3"
+    >
       <div className="flex shrink-0 items-baseline gap-2 pt-1.5 sm:w-24 sm:flex-col sm:gap-0.5">
         {id === undefined ? heading : <Label htmlFor={id}>{heading}</Label>}
         {meta !== undefined ? (
