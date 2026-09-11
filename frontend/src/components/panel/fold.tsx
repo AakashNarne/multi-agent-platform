@@ -60,6 +60,7 @@ export function Fold({
   figures,
   actions,
   children,
+  fit = "square",
   className,
 }: {
   headline: string;
@@ -69,13 +70,28 @@ export function Fold({
   actions?: React.ReactNode;
   /** The route's centrepiece. Rendered behind the text, cropped by the band. */
   children?: React.ReactNode;
+  /**
+   * How the centrepiece is sized inside the fold.
+   *  - `square`: a square box, offset right. Correct for a `dial`, which has a
+   *    radius and would go oval in anything else.
+   *  - `cover`: the whole fold. Correct for a `grid`, whose columns grow from
+   *    the BOTTOM edge — in a square box taller than the fold, that edge is
+   *    cropped away and the lit marks are exactly the ones you cannot see.
+   */
+  fit?: "square" | "cover";
   className?: string;
 }): React.ReactElement {
   return (
     <Band flush className={cn("relative isolate overflow-hidden", className)}>
       {children === undefined ? null : (
         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-          <div className="absolute left-[62%] top-1/2 aspect-square w-[min(140%,56rem)] -translate-x-1/2 -translate-y-1/2">
+          <div
+            className={
+              fit === "cover"
+                ? "absolute inset-0"
+                : "absolute left-[62%] top-1/2 aspect-square w-[min(140%,56rem)] -translate-x-1/2 -translate-y-1/2"
+            }
+          >
             {children}
           </div>
         </div>

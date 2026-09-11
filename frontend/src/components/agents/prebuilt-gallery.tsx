@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Check, MessageCircle, Plus } from "lucide-react";
 
 import { Blanking } from "@/components/panel/blanking";
@@ -11,7 +12,10 @@ import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
+import { Fold, FoldAction, FOLD_LINK, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
 import { ToolButton } from "@/components/panel/toolbar";
 import {
   useAgents,
@@ -37,6 +41,9 @@ import { cn } from "@/lib/utils";
  * rather than asking the operator to click something before it will say
  * anything at all.
  */
+
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 2;
 
 const TIER_LABEL: Record<Tier, string> = {
   free: "free",
@@ -79,7 +86,10 @@ export function PrebuiltGallery({
     install.mutate(t.id, { onSettled: () => setPendingId(null) });
   };
 
-  const rows = templates.data ?? [];
+  // Memoised because `magnitudes` is animated: a fresh array identity every
+  // render would retarget the mark field on every render rather than only when
+  // the catalogue actually changes.
+  const rows = React.useMemo(() => templates.data ?? [], [templates.data]);
   // Falls back to the first template so the detail pane always describes
   // something. A catalogue's job is to show you an agent, not to wait.
   const selected = rows.find((t) => t.id === selectedId) ?? rows[0] ?? null;
@@ -181,23 +191,75 @@ export function PrebuiltGallery({
     t.tools.some((tool) => NETWORK_TOOLS.has(tool)),
   ).length;
 
+  /* Column height is how much the template wants to be able to DO — its tool
+     count against the hungriest in the catalogue. Deliberately NOT lifted onto
+     a tall floor: a floor that puts every column at half height buys legibility
+     for the quietest bar and spends the silhouette, which is the only thing a
+     field of this size is actually read by. An agent that asks for nothing
+     keeps a one-mark base so it stays distinguishable from missing data. */
+  const appetite = React.useMemo(() => {
+    const counts = rows.map((t) => t.tools.length);
+    const peak = Math.max(0, ...counts);
+    if (peak === 0) return counts.map(() => 0.06);
+    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
+  }, [rows]);
+
+  /* A sentence about this catalogue, not the route's own name. */
+  const headline =
+    rows.length === 0
+      ? "Nothing in the catalogue yet"
+      : installedIds.size === 0
+        ? `${rows.length} agents you can try right now`
+        : installedIds.size === rows.length
+          ? `All ${rows.length} pre-built agents are yours`
+          : `${rows.length - installedIds.size} more agents to try`;
+
+  const lede =
+    rows.length === 0
+      ? "Pre-built agents ship with the platform. None were found — check that the backend is running."
+      : `${new Set(rows.map((t) => t.category)).size} categories, leaning on ${toolNames.length} tools between them. ${networked} of them want the network. Try runs one without saving anything; Add puts an editable copy in your agents.`;
+
   return (
     <RouteShell>
-      <RouteHeader
-        hue={2}
-        title="Pre-built agents"
-        lede="First-party agents you can try without saving anything, or copy into My agents and edit."
-        stats={[
-          { label: "available", value: rows.length },
-          { label: "added", value: installedIds.size },
+      <Fold
+        hue={HUE}
+        headline={headline}
+        lede={lede}
+        figures={[
+          { label: "available", value: <CountUp value={rows.length} /> },
+          { label: "added", value: <CountUp value={installedIds.size} /> },
           {
             label: "categories",
-            value: new Set(rows.map((t) => t.category)).size,
+            value: <CountUp value={new Set(rows.map((t) => t.category)).size} />,
           },
-          { label: "tools relied on", value: toolNames.length },
+          { label: "tools relied on", value: <CountUp value={toolNames.length} /> },
         ]}
-      />
+        fit="cover"
+        actions={
+          <>
+            {selected === null ? null : (
+              <FoldAction onClick={() => onTryTemplate(selected)}>
+                <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />{" "}
+                Try {selected.name}
+              </FoldAction>
+            )}
+            <Link href="/agents" className={FOLD_LINK.secondary}>
+              Your agents
+            </Link>
+          </>
+        }
+      >
+        {/* A GRID, not a dial. A catalogue is a set, in no order that means
+            anything and with no seam to wrap across. */}
+        <MarkField
+          layout="grid"
+          cols={Math.max(1, rows.length)}
+          magnitudes={appetite}
+          hue={fieldHue(HUE)}
+        />
+      </Fold>
 
+      <Reveal>
       {/*
         What each template wants to be able to do. A catalogue has no time
         axis, so the honest large object is the requirement relation — and it
@@ -245,7 +307,9 @@ export function PrebuiltGallery({
           }
         />
       </Band>
+      </Reveal>
 
+      <Reveal>
       <BandRow cols="3-2" className="min-h-[30rem]">
         <div className="flex flex-col gap-px bg-faint">
           <Band
@@ -281,6 +345,7 @@ export function PrebuiltGallery({
           />
         </Band>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }

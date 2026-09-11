@@ -45,13 +45,15 @@ import { ambient, motionIsOff, tier } from "@/lib/motion/tiers";
 import { cn } from "@/lib/utils";
 
 /** Mark size in CSS pixels. Square, per the status-mark doctrine. */
-const MARK = 2;
+const MARK = 3;
 /** Fraction of the dial's radius taken by its hole. */
 const DIAL_INNER = 0.34;
 /** Fraction of a dial sector's arc that marks occupy, leaving a gutter. */
 const DIAL_FILL = 0.7;
 /** Marks across the field, whatever the category count. See `bands`. */
-const MARKS_ACROSS = 84;
+const MARKS_ACROSS = 110;
+/** Fewest rows a derived grid may resolve to, however short the field is. */
+const MIN_ROWS = 8;
 
 interface Mark {
   col: number;
@@ -70,8 +72,16 @@ export interface MarkFieldProps {
   layout: FieldLayout;
   /** Columns. Hours for a dial, categories for a grid. */
   cols: number;
-  /** Marks deep per column. The field's resolution along the other axis. */
-  rows: number;
+  /**
+   * Marks deep per column — the field's resolution along the magnitude axis.
+   * Required for a `dial`, where it is the radial depth of the ring. OMIT it
+   * for a `grid`: the depth is then derived from the measured height at the
+   * same pitch as the columns, which is the only way the lattice comes out
+   * square. A fixed count over a variable height gives 20px vertical pitch
+   * against 15px horizontal, and the field reads as a sparse dot screen
+   * rather than as a surface.
+   */
+  rows?: number;
   /**
    * Column magnitude in 0..1. A mark lights when its row sits below this.
    * Length must be `cols`; missing entries read as zero.
@@ -98,6 +108,24 @@ function hsl(styles: CSSStyleDeclaration, token: string, alpha: number): string 
   return triplet === ""
     ? `hsl(0 0% 50% / ${alpha})`
     : `hsl(${triplet} / ${alpha})`;
+}
+
+/**
+ * Rows this field resolves to at its measured size. An explicit `rows` wins;
+ * otherwise the grid takes as many rows as fit at the column pitch.
+ */
+function resolveRows(
+  w: number,
+  h: number,
+  layout: FieldLayout,
+  cols: number,
+  bands: number,
+  rowsProp: number | undefined,
+): number {
+  if (rowsProp !== undefined) return Math.max(1, rowsProp);
+  if (layout === "dial") return 24;
+  const stepX = w / (cols * bands + 1);
+  return Math.max(MIN_ROWS, Math.floor(h / stepX) - 1);
 }
 
 function buildMarks(
@@ -144,7 +172,9 @@ function buildMarks(
 
   const totalCols = cols * bands;
   const stepX = w / (totalCols + 1);
-  const stepY = h / (rows + 1);
+  // Square lattice. The rows were derived from this same pitch, so dividing
+  // the height by them again would only reintroduce the stretch.
+  const stepY = stepX;
   for (let col = 0; col < cols; col += 1) {
     for (let band = 0; band < bands; band += 1) {
       const x = stepX * (col * bands + band + 1);
@@ -167,7 +197,7 @@ function buildMarks(
 export function MarkField({
   layout,
   cols,
-  rows,
+  rows: rowsProp,
   magnitudes,
   alerts,
   hue = "--chart-1-display",
@@ -183,6 +213,9 @@ export function MarkField({
   const sizeRef = React.useRef({ w: 0, h: 0 });
   const drawRef = React.useRef<() => void>(() => undefined);
   const sweepRef = React.useRef(0);
+  // Resolved at measure time, so paint and the entrance stagger agree with
+  // whatever the last layout actually built.
+  const rowsRef = React.useRef(rowsProp ?? 1);
 
   // Read at paint time rather than closed over, so a poll that changes them
   // does not need the effect below to tear down and rebuild the field.
@@ -213,11 +246,11 @@ export function MarkField({
         if (layout === "dial" && delta > 0.5) delta = 1 - delta;
         const glow = Math.exp(-(delta * delta) / 0.0032);
 
-        const lit = mark.value > mark.row / rows;
+        const lit = mark.value > mark.row / rowsRef.current;
         // The unlit floor is deliberately visible. A field whose empty regions
         // vanish is not an instrument waiting for data, it is a blank corner.
         const alpha = utils.clamp(
-          (lit ? 0.9 : 0.42) + glow * (lit ? 0.1 : 0.5),
+          (lit ? 0.92 : 0.22) + glow * (lit ? 0.08 : 0.4),
           0,
           1,
         );
@@ -228,7 +261,7 @@ export function MarkField({
             : hsl(styles, hueRef.current, alpha);
         ctx.globalAlpha = mark.charge;
 
-        const size = MARK * (lit ? 1 : 0.75);
+        const size = MARK * (lit ? 1 : 0.6);
         ctx.fillRect(
           Math.round(mark.x - size / 2),
           Math.round(mark.y - size / 2),
@@ -256,7 +289,8 @@ export function MarkField({
       // Carry animated state across a rebuild: a window resize must not replay
       // the entrance.
       const previous = marksRef.current;
-      const next = buildMarks(w, h, layout, cols, rows, bands);
+      rowsRef.current = resolveRows(w, h, layout, cols, bands, rowsProp);
+      const next = buildMarks(w, h, layout, cols, rowsRef.current, bands);
       for (let i = 0; i < next.length; i += 1) {
         const before = previous[i];
         const after = next[i];
@@ -288,7 +322,7 @@ export function MarkField({
     const entrance = animate(marksRef.current, {
       charge: 1,
       delay: stagger(6, {
-        grid: [rows, cols * bands],
+        grid: [rowsRef.current, cols * bands],
         from: layout === "dial" ? "first" : "center",
       }),
       ...tier("signature"),
@@ -310,7 +344,7 @@ export function MarkField({
     // Geometry only. Data changes are retargeted below rather than rebuilding
     // the field, which would replay the entrance on every poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, cols, rows, bands]);
+  }, [layout, cols, rowsProp, bands]);
 
   React.useEffect(() => {
     if (marksRef.current.length === 0) return;

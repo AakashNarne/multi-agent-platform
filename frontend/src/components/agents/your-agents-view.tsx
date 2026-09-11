@@ -536,14 +536,16 @@ export function YourAgentsView(): React.ReactElement {
     (l) => l.agent.memory_config["enabled"] === true,
   ).length;
 
-  /* Per-agent share of the window's runs, normalised against the busiest so a
-     quiet roster still reads as a shape. An agent with any activity at all
-     gets a visible floor — "ran once" and "never ran" must not look alike. */
+  /* Per-agent share of the window's runs, against the busiest. Not lifted onto
+     a tall floor: a floor that puts every column at half height buys legibility
+     for the quietest bar and spends the silhouette, which is the only thing a
+     field of this size is actually read by. An agent that has not run keeps a
+     one-mark base so it stays distinguishable from missing data. */
   const load = React.useMemo(() => {
     const counts = lines.map((l) => l.runs);
     const peak = Math.max(0, ...counts);
-    if (peak === 0) return counts.map(() => 0.08);
-    return counts.map((n) => (n === 0 ? 0.08 : 0.2 + 0.8 * (n / peak)));
+    if (peak === 0) return counts.map(() => 0.06);
+    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
   }, [lines]);
 
   /* Drawn in the failure hue when the agent's most recent run failed, which is
@@ -582,6 +584,7 @@ export function YourAgentsView(): React.ReactElement {
               value: <CountUp value={activity.reduce((a, b) => a + b, 0)} />,
             },
           ]}
+          fit="cover"
           actions={
             <FoldAction onClick={() => setShowCreate(true)}>
               <Plus className="size-4" strokeWidth={1.75} aria-hidden /> New agent
@@ -595,8 +598,7 @@ export function YourAgentsView(): React.ReactElement {
           <MarkField
             layout="grid"
             cols={Math.max(1, lines.length)}
-            rows={26}
-            magnitudes={load}
+              magnitudes={load}
             alerts={failing}
             hue={fieldHue(HUE)}
           />
