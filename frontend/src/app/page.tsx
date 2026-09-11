@@ -32,6 +32,7 @@ import {
   CountUp,
   Headline,
   Meter,
+  Reveal,
   RouteShell,
   StatusMark,
   Tape,
@@ -157,12 +158,15 @@ export default function OverviewPage(): React.ReactElement {
         ]}
       />
 
-      <NextSteps
-        agents={agentList}
-        workflows={workflows.data?.length ?? 0}
-        triggers={triggers.data?.length ?? 0}
-      />
+      <Reveal>
+        <NextSteps
+          agents={agentList}
+          workflows={workflows.data?.length ?? 0}
+          triggers={triggers.data?.length ?? 0}
+        />
+      </Reveal>
 
+      <Reveal>
       <BandRow cols="3-2">
         <Band
           title="Live log"
@@ -221,7 +225,9 @@ export default function OverviewPage(): React.ReactElement {
           </dl>
         </Band>
       </BandRow>
+      </Reveal>
 
+      <Reveal>
       <BandRow cols="1-1-1">
         <Band title="How runs ended" meta={`${totals?.total_runs ?? 0} total`}>
           {settled === 0 && running === 0 ? (
@@ -263,6 +269,7 @@ export default function OverviewPage(): React.ReactElement {
           <Failures runs={runList} agents={agentList} />
         </Band>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }
@@ -295,30 +302,52 @@ function Hero({
       className="relative isolate overflow-hidden"
       aria-labelledby="overview-headline"
     >
-      <div /* Explicit width. `inset-y-0 right-0` with no width leaves an absolutely
-             positioned box shrink-to-fit, and its only child is a canvas whose
-             size JS reads back FROM this box — so it resolves to zero and the
-             centrepiece silently does not exist. */
-          className="pointer-events-none absolute inset-y-0 right-0 z-0 hidden w-[min(48%,32rem)] sm:block">
-        <Dial hours={hours} />
+      {/* The dial is the fold's ground, not an ornament in the corner: it is
+          centred, oversized, and cropped by the band. A centrepiece parked in
+          the right margin reads as a decoration the layout could lose. An
+          explicit size is load-bearing — an absolutely positioned box with no
+          width is shrink-to-fit, and the canvas measures itself FROM this box,
+          so "inset + aspect" alone resolves to zero and nothing renders. */}
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div className="absolute left-[62%] top-1/2 aspect-square w-[min(140%,56rem)] -translate-x-1/2 -translate-y-1/2">
+          <Dial hours={hours} />
+        </div>
       </div>
-      {/* Keeps the headline legible where it crosses the dial without hiding
-          the dial: a scrim from the text side, fading out before the rim. */}
-      <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-r from-elevated via-elevated/70 to-transparent" />
 
-      <div className="relative z-10 flex min-h-[26rem] flex-col justify-center gap-5 p-8 sm:min-h-[30rem] sm:p-10">
+      {/* Legibility scrim. Radial rather than linear because the dial is now
+          centred behind the text rather than beside it: a linear fade either
+          washes out the far rim or leaves the headline sitting on marks. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{
+          background:
+            "radial-gradient(115% 90% at 4% 52%, hsl(var(--bg-elevated)) 0%, hsl(var(--bg-elevated) / 0.94) 34%, hsl(var(--bg-elevated) / 0.55) 58%, transparent 78%)",
+        }}
+      />
+
+      <div className="relative z-10 flex min-h-[30rem] flex-col justify-center gap-6 p-8 sm:min-h-[38rem] sm:p-14">
         <Headline
-          className="max-w-[18ch] text-display font-semibold text-display-1"
+          className="max-w-[15ch] text-hero font-semibold text-display-1"
           as="h1"
         >
           {headline}
         </Headline>
 
-        <p className="max-w-[52ch] text-lede text-muted">{lede}</p>
+        <p className="max-w-[54ch] text-lede text-muted">{lede}</p>
 
-        <dl className="flex flex-wrap gap-x-10 gap-y-4 pt-1">
-          {figures.map((figure) => (
-            <div key={figure.label} className="min-w-[6rem]">
+        {/* Hairline-separated rather than boxed. Four tiles here would be the
+            summary-card row this fold exists to replace. */}
+        <dl className="flex flex-wrap items-stretch gap-x-8 gap-y-5 pt-2">
+          {figures.map((figure, i) => (
+            <div
+              key={figure.label}
+              className={
+                i === 0
+                  ? "min-w-[7rem] pr-2"
+                  : "min-w-[7rem] border-l border-faint pl-8"
+              }
+            >
               <dt className="font-mono text-label uppercase text-metadata">
                 {figure.label}
               </dt>
@@ -329,7 +358,7 @@ function Hero({
           ))}
         </dl>
 
-        <div className="flex flex-wrap gap-2 pt-2">
+        <div className="flex flex-wrap gap-2 pt-3">
           <Link
             href="/agents"
             className="inline-flex items-center gap-2 rounded-control bg-accent px-3.5 py-2 text-dense font-medium text-accent-foreground transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

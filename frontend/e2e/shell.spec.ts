@@ -49,6 +49,12 @@ test("each route renders its own document without a data failure", async ({
   page,
   failedCalls,
 }) => {
+  // Triples the timeout. This is the only spec that visits every route, and
+  // against `next dev` each first visit pays for an on-demand compile — so it
+  // is legitimately several times slower than any other test here, and it
+  // failed intermittently under full-suite concurrency for that reason alone.
+  test.slow();
+
   for (const dest of DESTINATIONS) {
     await visit(page, dest.path);
     await expect(page.locator("h1")).toHaveCount(1);

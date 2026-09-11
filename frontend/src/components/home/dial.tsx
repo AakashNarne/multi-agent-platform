@@ -38,10 +38,17 @@ import { cn } from "@/lib/utils";
 
 /** Sectors. One per hour of the day; index 0 is the hour 23 hours ago. */
 const SECTORS = 24;
-/** Marks per sector, inner to outer. The dial's vertical resolution. */
-const RINGS = 9;
+/** Marks per sector, inner to outer. The dial's radial resolution. */
+const RINGS = 22;
+/**
+ * Marks ACROSS each sector's arc. Three columns per hour, not one: at this
+ * size a single column per hour leaves the rim so sparse that the figure reads
+ * as scattered dots rather than as a dial. The triplet still encodes exactly
+ * one hour — no sub-hour precision is implied, and none is drawn.
+ */
+const COLS = 3;
 /** Mark size in CSS pixels. Square, per the status-mark doctrine. */
-const MARK = 3;
+const MARK = 2;
 /** Fraction of the radius the dial's hole takes. */
 const INNER = 0.34;
 
@@ -86,20 +93,28 @@ function buildMarks(w: number, h: number): Mark[] {
   const inner = outer * INNER;
   const marks: Mark[] = [];
 
+  const sectorArc = (Math.PI * 2) / SECTORS;
+
   for (let sector = 0; sector < SECTORS; sector += 1) {
     // -90° puts hour 0 at the top; the dial reads clockwise like a clock face.
-    const angle = (sector / SECTORS) * Math.PI * 2 - Math.PI / 2;
-    for (let ring = 0; ring < RINGS; ring += 1) {
-      const t = ring / (RINGS - 1);
-      const r = inner + (outer - inner) * t;
-      marks.push({
-        sector,
-        ring,
-        x: cx + Math.cos(angle) * r,
-        y: cy + Math.sin(angle) * r,
-        value: 0,
-        charge: 0,
-      });
+    const centreAngle = sector * sectorArc - Math.PI / 2;
+    for (let col = 0; col < COLS; col += 1) {
+      // Spread across 70% of the sector's arc, leaving a visible gutter so the
+      // hour boundaries stay readable as spokes.
+      const spread = (col / (COLS - 1) - 0.5) * sectorArc * 0.7;
+      const angle = centreAngle + spread;
+      for (let ring = 0; ring < RINGS; ring += 1) {
+        const t = ring / (RINGS - 1);
+        const r = inner + (outer - inner) * t;
+        marks.push({
+          sector,
+          ring,
+          x: cx + Math.cos(angle) * r,
+          y: cy + Math.sin(angle) * r,
+          value: 0,
+          charge: 0,
+        });
+      }
     }
   }
   return marks;
@@ -248,7 +263,7 @@ export function Dial({ hours, className }: DialProps): React.ReactElement {
     // Entrance. One animation, every mark, staggered outward from the centre.
     const entrance = animate(marksRef.current, {
       charge: 1,
-      delay: stagger(12, { grid: [RINGS, SECTORS], from: "first" }),
+      delay: stagger(6, { grid: [RINGS, SECTORS * COLS], from: "first" }),
       ...tier("signature"),
     });
 
