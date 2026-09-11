@@ -25,12 +25,14 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
-import { Dial, type DialHour } from "@/components/home/dial";
 import {
   Band,
   BandRow,
   CountUp,
-  Headline,
+  fieldHue,
+  Fold,
+  FOLD_LINK,
+  MarkField,
   Meter,
   Reveal,
   RouteShell,
@@ -51,6 +53,15 @@ import {
 import type { AgentRead, RunRead } from "@/lib/api/types";
 
 const HOURS = 24;
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 1;
+
+interface DialHour {
+  /** Runs started in this hour. */
+  runs: number;
+  /** Of those, how many failed. */
+  failed: number;
+}
 
 const RUN_STATUS: Record<RunRead["status"], Status> = {
   pending: "queued",
@@ -111,6 +122,23 @@ export default function OverviewPage(): React.ReactElement {
     return padded;
   }, [stats.data]);
 
+  /* Normalised against the busiest hour, so a quiet install still reads as a
+     shape rather than as a flat ring. Any activity at all gets a visible
+     floor: "one run" and "no runs" must not look the same. */
+  const magnitudes = React.useMemo(() => {
+    const peak = Math.max(...hours.map((h) => h.runs));
+    if (peak === 0) return hours.map(() => 0);
+    return hours.map((h) => (h.runs === 0 ? 0 : 0.18 + 0.82 * (h.runs / peak)));
+  }, [hours]);
+
+  /* An hour is drawn in the failure hue only when failure was the MAJORITY of
+     what happened in it. Recolouring on a single failure would paint a normal
+     day red. */
+  const alerts = React.useMemo(
+    () => hours.map((h) => h.runs > 0 && h.failed / h.runs > 0.5),
+    [hours],
+  );
+
   const totals = stats.data;
   const settled =
     (totals?.status.completed ?? 0) +
@@ -146,17 +174,41 @@ export default function OverviewPage(): React.ReactElement {
 
   return (
     <RouteShell>
-      <Hero
+      <Fold
+        hue={HUE}
         headline={headline}
         lede={lede}
-        hours={hours}
         figures={[
           { label: "runs / 24h", value: <CountUp value={totals?.total_runs ?? 0} /> },
           { label: "worked", value: worked === null ? "—" : `${worked}%` },
           { label: "tokens", value: <CountUp value={tokens} /> },
           { label: "in flight", value: <CountUp value={running} /> },
         ]}
-      />
+        actions={
+          <>
+            <Link href="/agents" className={FOLD_LINK.primary}>
+              <Bot className="size-4" strokeWidth={1.75} aria-hidden />
+              Build an agent
+            </Link>
+            <Link href="/library" className={FOLD_LINK.secondary}>
+              <Library className="size-4" strokeWidth={1.75} aria-hidden />
+              Browse pre-built
+            </Link>
+          </>
+        }
+      >
+        {/* A dial, not a line: 24 hours is a period that WRAPS, and a line
+            draws the wrap as a cliff at midnight that is an artefact of the
+            drawing rather than of the data. */}
+        <MarkField
+          layout="dial"
+          cols={HOURS}
+          rows={22}
+          magnitudes={magnitudes}
+          alerts={alerts}
+          hue={fieldHue(HUE)}
+        />
+      </Fold>
 
       <Reveal>
         <NextSteps
@@ -276,108 +328,6 @@ export default function OverviewPage(): React.ReactElement {
 
 /* ------------------------------------------------------------------ */
 
-/**
- * The fold. Full-bleed, taller than a band, and the only place on the route
- * that spends the identity hue at display size.
- *
- * The dial sits BEHIND the text at low contrast rather than beside it: giving
- * it its own column would make the fold a two-up layout competing for the same
- * first glance, and the dial's job is atmosphere plus shape, not readings. Its
- * readings are the figures printed under the lede.
- */
-function Hero({
-  headline,
-  lede,
-  hours,
-  figures,
-}: {
-  headline: string;
-  lede: string;
-  hours: readonly DialHour[];
-  figures: ReadonlyArray<{ label: string; value: React.ReactNode }>;
-}): React.ReactElement {
-  return (
-    <Band
-      flush
-      className="relative isolate overflow-hidden"
-      aria-labelledby="overview-headline"
-    >
-      {/* The dial is the fold's ground, not an ornament in the corner: it is
-          centred, oversized, and cropped by the band. A centrepiece parked in
-          the right margin reads as a decoration the layout could lose. An
-          explicit size is load-bearing — an absolutely positioned box with no
-          width is shrink-to-fit, and the canvas measures itself FROM this box,
-          so "inset + aspect" alone resolves to zero and nothing renders. */}
-      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-        <div className="absolute left-[62%] top-1/2 aspect-square w-[min(140%,56rem)] -translate-x-1/2 -translate-y-1/2">
-          <Dial hours={hours} />
-        </div>
-      </div>
-
-      {/* Legibility scrim. Radial rather than linear because the dial is now
-          centred behind the text rather than beside it: a linear fade either
-          washes out the far rim or leaves the headline sitting on marks. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 z-0"
-        style={{
-          background:
-            "radial-gradient(115% 90% at 4% 52%, hsl(var(--bg-elevated)) 0%, hsl(var(--bg-elevated) / 0.94) 34%, hsl(var(--bg-elevated) / 0.55) 58%, transparent 78%)",
-        }}
-      />
-
-      <div className="relative z-10 flex min-h-[30rem] flex-col justify-center gap-6 p-8 sm:min-h-[38rem] sm:p-14">
-        <Headline
-          className="max-w-[15ch] text-hero font-semibold text-display-1"
-          as="h1"
-        >
-          {headline}
-        </Headline>
-
-        <p className="max-w-[54ch] text-lede text-muted">{lede}</p>
-
-        {/* Hairline-separated rather than boxed. Four tiles here would be the
-            summary-card row this fold exists to replace. */}
-        <dl className="flex flex-wrap items-stretch gap-x-8 gap-y-5 pt-2">
-          {figures.map((figure, i) => (
-            <div
-              key={figure.label}
-              className={
-                i === 0
-                  ? "min-w-[7rem] pr-2"
-                  : "min-w-[7rem] border-l border-faint pl-8"
-              }
-            >
-              <dt className="font-mono text-label uppercase text-metadata">
-                {figure.label}
-              </dt>
-              <dd className="font-display text-title tabular-nums text-foreground">
-                {figure.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="flex flex-wrap gap-2 pt-3">
-          <Link
-            href="/agents"
-            className="inline-flex items-center gap-2 rounded-control bg-accent px-3.5 py-2 text-dense font-medium text-accent-foreground transition-transform hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Bot className="size-4" strokeWidth={1.75} aria-hidden />
-            Build an agent
-          </Link>
-          <Link
-            href="/library"
-            className="inline-flex items-center gap-2 rounded-control border border-faint px-3.5 py-2 text-dense text-muted transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Library className="size-4" strokeWidth={1.75} aria-hidden />
-            Browse pre-built
-          </Link>
-        </div>
-      </div>
-    </Band>
-  );
-}
 
 /**
  * Setup progress, derived from what the install actually contains rather than

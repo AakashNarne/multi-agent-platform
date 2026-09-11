@@ -37,3 +37,5 @@ export { Field, type FieldProps } from "@/components/panel/field";
 export { Headline } from "@/components/panel/headline";
 export { CountUp } from "@/components/panel/count-up";
 export { Reveal } from "@/components/panel/reveal";
+export { MarkField, type FieldLayout, type MarkFieldProps } from "@/components/panel/markfield";
+export { Fold, FoldAction, FOLD_LINK, fieldHue, type FoldFigure } from "@/components/panel/fold";

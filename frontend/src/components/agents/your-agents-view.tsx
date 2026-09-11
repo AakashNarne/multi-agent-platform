@@ -10,8 +10,10 @@ import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Blanking } from "@/components/panel/blanking";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
-import { Instrument, InstrumentReadout } from "@/components/panel/instrument";
+import { Fold, FoldAction, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
 import { StatusMark, type Status } from "@/components/panel/status-mark";
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
@@ -53,6 +55,9 @@ import type { AgentRead, RunRead } from "@/lib/api/types";
  * is a pane that spent its area asking the operator to do something instead of
  * telling them something.
  */
+
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 2;
 
 interface Line {
   agent: AgentRead;
@@ -531,63 +536,73 @@ export function YourAgentsView(): React.ReactElement {
     (l) => l.agent.memory_config["enabled"] === true,
   ).length;
 
+  /* Per-agent share of the window's runs, normalised against the busiest so a
+     quiet roster still reads as a shape. An agent with any activity at all
+     gets a visible floor — "ran once" and "never ran" must not look alike. */
+  const load = React.useMemo(() => {
+    const counts = lines.map((l) => l.runs);
+    const peak = Math.max(0, ...counts);
+    if (peak === 0) return counts.map(() => 0.08);
+    return counts.map((n) => (n === 0 ? 0.08 : 0.2 + 0.8 * (n / peak)));
+  }, [lines]);
+
+  /* Drawn in the failure hue when the agent's most recent run failed, which is
+     the thing an operator scanning the roster is looking for. */
+  const failing = React.useMemo(
+    () => lines.map((l) => l.last?.status === "failed"),
+    [lines],
+  );
+
+  /* A sentence about this roster, not the route's own name. */
+  const headline =
+    lines.length === 0
+      ? "No agents yet"
+      : busy > 0
+        ? `${busy} of ${lines.length} ${busy === 1 ? "agent is" : "agents are"} working`
+        : `${lines.length} ${lines.length === 1 ? "agent" : "agents"}, standing by`;
+
+  const lede =
+    lines.length === 0
+      ? "An agent is a model with a role, a set of tools it may call, and optionally a memory. Create one, or install a pre-built one from the library."
+      : `${lines.reduce((n, l) => n + l.agent.tools.length, 0)} tool grants across the roster, ${remembering} remembering between runs. Last run ${agentRuns[0] === undefined ? "never" : `${relativeTime(agentRuns[0].created_at)} ago`}.`;
+
   return (
     <>
       <RouteShell>
-        <RouteHeader
-          hue={2}
-          title="My agents"
-          lede="The agents configured on this install — what they can reach, what they remember, and what they have been doing."
-          stats={[
-            { label: "configured", value: lines.length },
-            { label: "occupied", value: busy },
-            { label: "with memory", value: remembering },
-            { label: "runs · 24h", value: activity.reduce((a, b) => a + b, 0) },
+        <Fold
+          hue={HUE}
+          headline={headline}
+          lede={lede}
+          figures={[
+            { label: "configured", value: <CountUp value={lines.length} /> },
+            { label: "occupied", value: <CountUp value={busy} /> },
+            { label: "with memory", value: <CountUp value={remembering} /> },
+            {
+              label: "runs / 24h",
+              value: <CountUp value={activity.reduce((a, b) => a + b, 0)} />,
+            },
           ]}
           actions={
-            <ToolButton onClick={() => setShowCreate(true)}>
-              <Plus className="size-3" strokeWidth={1.75} /> new agent
-            </ToolButton>
+            <FoldAction onClick={() => setShowCreate(true)}>
+              <Plus className="size-4" strokeWidth={1.75} aria-hidden /> New agent
+            </FoldAction>
           }
-        />
-
-        <Band flush>
-          <Instrument
-            hue={2}
-            // A centrepiece has to be big enough to be the thing you look at
-            // first. At the 132px default the mark field has nine rows and
-            // reads as a strip, not as an object.
-            height={208}
-            series={{
-              values: activity,
-              label: "Agent runs started per hour over the last 24 hours",
-            }}
-            caption="agent runs per hour · rolling 24h"
-            readouts={
-              <>
-                <InstrumentReadout
-                  label="busiest hour"
-                  value={Math.max(0, ...activity)}
-                  hint="runs"
-                />
-                <InstrumentReadout
-                  label="tools granted"
-                  value={lines.reduce((n, l) => n + l.agent.tools.length, 0)}
-                  hint="across the roster"
-                />
-                <InstrumentReadout
-                  label="last run"
-                  value={
-                    agentRuns[0] === undefined
-                      ? "—"
-                      : `${relativeTime(agentRuns[0].created_at)} ago`
-                  }
-                />
-              </>
-            }
+        >
+          {/* A GRID, not a dial. The axis here is the roster — a set of
+              agents, in no order that means anything and with no seam to wrap
+              across. Bending a categorical axis into a circle would imply a
+              cycle that does not exist. */}
+          <MarkField
+            layout="grid"
+            cols={Math.max(1, lines.length)}
+            rows={26}
+            magnitudes={load}
+            alerts={failing}
+            hue={fieldHue(HUE)}
           />
-        </Band>
+        </Fold>
 
+        <Reveal>
         <BandRow cols="3-2" className="min-h-[30rem]">
           <div className="flex flex-col gap-px bg-faint">
             <Band
@@ -619,6 +634,7 @@ export function YourAgentsView(): React.ReactElement {
             />
           </Band>
         </BandRow>
+        </Reveal>
       </RouteShell>
 
       <CreateAgentDialog open={showCreate} onOpenChange={setShowCreate} />
