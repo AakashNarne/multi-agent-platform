@@ -34,3 +34,5 @@ export { Blanking } from "@/components/panel/blanking";
 export { Matrix, type MatrixAxis } from "@/components/panel/matrix";
 export { Schematic } from "@/components/panel/schematic";
 export { Field, type FieldProps } from "@/components/panel/field";
+export { Headline } from "@/components/panel/headline";
+export { CountUp } from "@/components/panel/count-up";
