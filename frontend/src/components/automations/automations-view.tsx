@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { Blanking } from "@/components/panel/blanking";
 import { DataTable, type Column } from "@/components/panel/data-table";
@@ -8,8 +9,10 @@ import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell, hueBg } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
-import { Instrument, InstrumentReadout } from "@/components/panel/instrument";
+import { Fold, FOLD_LINK, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
 import { StatusMark, type Status } from "@/components/panel/status-mark";
 import { TapeRow } from "@/components/panel/tape";
 import {
@@ -38,6 +41,8 @@ import { cn } from "@/lib/utils";
  */
 
 const WINDOW_HOURS = 24;
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 5;
 
 function nextFireMap(
   scheduler: SchedulerStatus | undefined,
@@ -505,51 +510,75 @@ export function AutomationsView(): React.ReactElement {
   const fired = runsPerHour(triggeredRuns, WINDOW_HOURS);
   const soonest = fires.length === 0 ? null : Math.min(...fires.map((f) => f.at));
 
+  const failedFired = runsPerHour(
+    triggeredRuns.filter((r) => r.status === "failed"),
+    WINDOW_HOURS,
+  );
+
+  /* Hour height against the busiest hour. An hour in which nothing fired keeps
+     a one-mark base: "quiet" is a real answer and must not look like missing
+     data. */
+  const cadence = React.useMemo(() => {
+    const peak = Math.max(0, ...fired);
+    if (peak === 0) return fired.map(() => 0.06);
+    return fired.map((n) => (n === 0 ? 0.06 : n / peak));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [triggeredRuns.length]);
+
+  /* Failure hue only where failure was the MAJORITY of the hour. */
+  const badHours = React.useMemo(
+    () => fired.map((n, i) => n > 0 && (failedFired[i] ?? 0) * 2 > n),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [triggeredRuns.length],
+  );
+
+  /* A sentence about what this install automates, not the route's own name. */
+  const headline =
+    rows.length === 0
+      ? "Nothing is automated yet"
+      : enabledCount === 0
+        ? `${rows.length} ${rows.length === 1 ? "trigger" : "triggers"}, none armed`
+        : soonest === null
+          ? `${enabledCount} armed, nothing due`
+          : `Next fire at ${clockTime(new Date(soonest).toISOString())}`;
+
+  const lede =
+    rows.length === 0
+      ? "A trigger is what starts a run without anyone clicking — a cron schedule or a webhook endpoint. Build a workflow first, then put it on one."
+      : `${cronCount} cron, ${rows.length - cronCount} webhook. ${triggeredRuns.length} runs started themselves in the last ${WINDOW_HOURS} hours${unscheduled === 0 ? "" : `, and ${unscheduled} armed cron ${unscheduled === 1 ? "trigger has" : "triggers have"} no next fire`}.`;
+
   return (
     <RouteShell>
-      <RouteHeader
-        hue={5}
-        title="Triggers"
-        lede="What starts a run without anyone clicking — cron schedules and webhook endpoints, and the scheduler's own answer for when each fires next."
-        stats={[
+      <Fold
+        hue={HUE}
+        headline={headline}
+        lede={lede}
+        figures={[
           { label: "armed", value: `${enabledCount}/${rows.length}` },
-          { label: "cron", value: cronCount },
-          {
-            label: "next fire",
-            value:
-              soonest === null
-                ? "—"
-                : clockTime(new Date(soonest).toISOString()),
-          },
-          { label: "not scheduled", value: unscheduled },
+          { label: "cron", value: <CountUp value={cronCount} /> },
+          { label: `fired · ${WINDOW_HOURS}h`, value: <CountUp value={triggeredRuns.length} /> },
+          { label: "not scheduled", value: <CountUp value={unscheduled} /> },
         ]}
-      />
-
-      <Band flush>
-        <Instrument
-          hue={5}
-          series={{
-            values: fired,
-            label: "Automatically triggered runs per hour over the last day",
-          }}
-          caption={`triggered runs · last ${WINDOW_HOURS}h · per hour`}
-          readouts={
-            <>
-              <InstrumentReadout
-                label="fired · 24h"
-                value={triggeredRuns.length}
-              />
-              <InstrumentReadout
-                label="scheduler"
-                value={scheduler.data?.running === true ? "running" : "stopped"}
-                hint={`${scheduler.data?.jobs.length ?? 0} jobs`}
-              />
-              <InstrumentReadout label="upcoming · 24h" value={fires.length} />
-            </>
-          }
+        actions={
+          <Link href="/workflows" className={FOLD_LINK.secondary}>
+            Workflows
+          </Link>
+        }
+      >
+        {/* A DIAL, not a grid. This is the day — hour 23 is adjacent to hour 0,
+            and drawing it as a straight line would put a cliff at midnight that
+            belongs to the drawing rather than to the schedule. */}
+        <MarkField
+          layout="dial"
+          cols={WINDOW_HOURS}
+          rows={24}
+          magnitudes={cadence}
+          alerts={badHours}
+          hue={fieldHue(HUE)}
         />
-      </Band>
+      </Fold>
 
+      <Reveal>
       <Band
         flush
         title="next 24 hours"
@@ -594,6 +623,7 @@ export function AutomationsView(): React.ReactElement {
           />
         </Band>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }

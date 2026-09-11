@@ -18,8 +18,10 @@ import {
 } from "recharts";
 
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
-import { Instrument, InstrumentReadout } from "@/components/panel/instrument";
+import { Fold, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
 import { Sparkline } from "@/components/panel/sparkline";
 import { Segmented } from "@/components/panel/toolbar";
 import { useRunStats } from "@/lib/api/hooks";
@@ -47,6 +49,9 @@ const RANGES = [
   { label: "30d", hours: 24 * 30, bucket: "day" as const },
 ];
 
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 4;
+
 export function ChartsView(): React.ReactElement {
   const [rangeIdx, setRangeIdx] = React.useState(1);
   const range = RANGES[rangeIdx] ?? RANGES[1]!;
@@ -64,12 +69,58 @@ export function ChartsView(): React.ReactElement {
     />
   );
 
+  const buckets = data?.buckets ?? [];
+
+  /* Bucket height against the busiest bucket in the window. An empty bucket
+     keeps a one-mark base: "nothing ran then" is a real answer and must not
+     look like missing data. */
+  const throughput = React.useMemo(() => {
+    const counts = buckets.map((b) => b.runs);
+    const peak = Math.max(0, ...counts);
+    if (peak === 0) return counts.map(() => 0.06);
+    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  /* Failure hue only where failure was the MAJORITY of the bucket. Colouring
+     every bucket that contains one failure makes a healthy install look like a
+     red wall. */
+  const badBuckets = React.useMemo(
+    () => buckets.map((b) => b.runs > 0 && b.status.failed * 2 > b.runs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data],
+  );
+
+  const successRate =
+    data === undefined || data.total_runs === 0
+      ? null
+      : Math.round((data.status.completed / data.total_runs) * 100);
+
+  /* A sentence about what this install has done, not the route's own name. */
+  const headline =
+    isError
+      ? "Telemetry unavailable"
+      : data === undefined
+        ? "Reading the record"
+        : data.total_runs === 0
+          ? `Nothing ran in the last ${range.label}`
+          : successRate !== null && successRate === 100
+            ? `${data.total_runs} runs, all clean`
+            : `${data.status.failed} of ${data.total_runs} runs failed`;
+
+  const lede =
+    isError
+      ? "The backend did not answer. Everything on this page is derived from it — check that it is running."
+      : data === undefined
+        ? "Aggregating every run in the window: throughput, outcome mix, latency percentiles and token spend."
+        : `${fmtNum(data.tokens_in_total + data.tokens_out_total)} tokens spent, p95 ${fmtMs(data.latency.p95_ms)}, over ${buckets.length} ${data.bucket_size} buckets. The charts below break the same window down four ways.`;
+
   const header = (
-    <RouteHeader
-      hue={4}
-      title="Monitoring"
-      lede="Every run this install has performed, aggregated: throughput, outcome mix, latency percentiles and token spend over the selected window."
-      stats={
+    <Fold
+      hue={HUE}
+      headline={headline}
+      lede={lede}
+      figures={
         data === undefined
           ? [
               { label: "runs", value: "—" },
@@ -78,13 +129,13 @@ export function ChartsView(): React.ReactElement {
               { label: "p95", value: "—" },
             ]
           : [
-              { label: `runs · ${range.label}`, value: data.total_runs },
+              {
+                label: `runs · ${range.label}`,
+                value: <CountUp value={data.total_runs} />,
+              },
               {
                 label: "success",
-                value:
-                  data.total_runs > 0
-                    ? `${Math.round((data.status.completed / data.total_runs) * 100)}%`
-                    : "—",
+                value: successRate === null ? "—" : `${successRate}%`,
               },
               {
                 label: "tokens",
@@ -93,8 +144,19 @@ export function ChartsView(): React.ReactElement {
               { label: "p95", value: fmtMs(data.latency.p95_ms) },
             ]
       }
+      fit="cover"
       actions={meta}
-    />
+    >
+      {/* A GRID, not a dial. The window has a start and an end that are not
+          the same instant — 6 hours, 30 days — so it does not close. */}
+      <MarkField
+        layout="grid"
+        cols={Math.max(1, buckets.length)}
+        magnitudes={throughput}
+        alerts={badBuckets}
+        hue={fieldHue(HUE)}
+      />
+    </Fold>
   );
 
   if (isError) {
@@ -127,27 +189,7 @@ export function ChartsView(): React.ReactElement {
     <RouteShell>
       {header}
 
-      <Band flush>
-        <Instrument
-          hue={4}
-          series={{
-            values: data.buckets.map((b) => b.runs),
-            label: `Runs per ${data.bucket_size} over the last ${range.label}`,
-          }}
-          caption={`runs · last ${range.label} · per ${data.bucket_size}`}
-          readouts={
-            <>
-              <InstrumentReadout label="p50" value={fmtMs(data.latency.p50_ms)} />
-              <InstrumentReadout label="p95" value={fmtMs(data.latency.p95_ms)} />
-              <InstrumentReadout
-                label="tokens in / out"
-                value={`${fmtNum(data.tokens_in_total)} / ${fmtNum(data.tokens_out_total)}`}
-              />
-            </>
-          }
-        />
-      </Band>
-
+      <Reveal>
       <Summary stats={data} />
 
       <BandRow cols="1-1">
@@ -166,6 +208,7 @@ export function ChartsView(): React.ReactElement {
           <TokensChart stats={data} />
         </Chart>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 
 import { Blanking } from "@/components/panel/blanking";
 import { DataTable, type Column } from "@/components/panel/data-table";
@@ -10,7 +11,10 @@ import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
+import { Fold, FOLD_LINK, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
 import { useAgents, useTools } from "@/lib/api/hooks";
 import type { AgentRead, ToolDescriptor } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -46,6 +50,9 @@ const CONFINEMENT: Record<string, { label: string; tone: string }> = {
   web_search: { label: "network", tone: "text-accent-text" },
   mcp_call: { label: "network", tone: "text-accent-text" },
 };
+
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 5;
 
 interface Param {
   name: string;
@@ -282,7 +289,10 @@ export function ToolsView(): React.ReactElement {
   const agents = useAgents();
   const [selected, setSelected] = React.useState<string | null>(null);
 
-  const rows = data ?? [];
+  // Memoised because it feeds an animated prop: a fresh array identity on every
+  // render would retarget the mark field on every render rather than when the
+  // registry changes.
+  const rows = React.useMemo(() => data ?? [], [data]);
   // Falls back to the first tool rather than to an empty pane. There is always
   // a subject worth describing on a registry page, and "select a tool" over
   // seven hundred pixels was the placeholder this redesign exists to remove.
@@ -389,23 +399,63 @@ export function ToolsView(): React.ReactElement {
     label: a.name,
   }));
 
+  const grantTotal = [...grants.values()].reduce((n, a) => n + a.length, 0);
+  const inUse = rows.filter((t) => (grants.get(t.name)?.length ?? 0) > 0).length;
+
+  /* Column height is how many configured agents hold this tool. A tool nobody
+     has been given keeps a one-mark base so it stays distinguishable from
+     missing data, and the field reads as a skyline of what this install
+     actually leans on. */
+  const demand = React.useMemo(() => {
+    const counts = rows.map((t) => grants.get(t.name)?.length ?? 0);
+    const peak = Math.max(0, ...counts);
+    if (peak === 0) return counts.map(() => 0.06);
+    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
+  }, [rows, grants]);
+
+  /* A sentence about this registry, not the route's own name. */
+  const headline =
+    rows.length === 0
+      ? "No tools registered"
+      : inUse === 0
+        ? `${rows.length} tools, none granted yet`
+        : `${inUse} of ${rows.length} tools are in use`;
+
+  const lede =
+    rows.length === 0
+      ? "Tools are registered by the backend. None were found — check that it is running."
+      : `${confined} stay inside the workspace, ${networked} can leave the machine. ${grantTotal} grants across ${armed.length} of ${(agents.data ?? []).length} agents.`;
+
   return (
     <RouteShell>
-      <RouteHeader
-        hue={5}
-        title="Tools"
-        lede="Everything an agent can be handed, what each one reaches, and which agents already hold it."
-        stats={[
-          { label: "registered", value: rows.length },
-          { label: "workspace-confined", value: confined },
-          { label: "network-reaching", value: networked },
-          {
-            label: "agents armed",
-            value: `${armed.length}/${(agents.data ?? []).length}`,
-          },
+      <Fold
+        hue={HUE}
+        headline={headline}
+        lede={lede}
+        figures={[
+          { label: "registered", value: <CountUp value={rows.length} /> },
+          { label: "workspace-confined", value: <CountUp value={confined} /> },
+          { label: "network-reaching", value: <CountUp value={networked} /> },
+          { label: "grants", value: <CountUp value={grantTotal} /> },
         ]}
-      />
+        fit="cover"
+        actions={
+          <Link href="/agents" className={FOLD_LINK.primary}>
+            Grant one to an agent
+          </Link>
+        }
+      >
+        {/* A GRID, not a dial. A registry is a set — no order that means
+            anything, and no seam to wrap across. */}
+        <MarkField
+          layout="grid"
+          cols={Math.max(1, rows.length)}
+          magnitudes={demand}
+          hue={fieldHue(HUE)}
+        />
+      </Fold>
 
+      <Reveal>
       {/*
         The centerpiece. A registry has no time axis, so the honest large
         object here is the relation itself rather than a trace — every grant
@@ -460,7 +510,9 @@ export function ToolsView(): React.ReactElement {
           }
         />
       </Band>
+      </Reveal>
 
+      <Reveal>
       <BandRow cols="3-2" className="min-h-[30rem]">
         <div className="flex flex-col gap-px bg-faint">
           <Band
@@ -491,6 +543,7 @@ export function ToolsView(): React.ReactElement {
           />
         </Band>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }

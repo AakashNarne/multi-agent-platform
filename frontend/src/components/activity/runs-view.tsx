@@ -4,8 +4,10 @@ import * as React from "react";
 import { RefreshCw } from "lucide-react";
 
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
-import { Instrument, InstrumentReadout } from "@/components/panel/instrument";
+import { Fold, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
 import { Pane } from "@/components/panel/pane";
 import { DataTable, type Column } from "@/components/panel/data-table";
 import { StatusMark } from "@/components/panel/status-mark";
@@ -76,6 +78,9 @@ function histogram(runs: readonly RunRead[], hours: number): number[] {
   return out;
 }
 
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 4;
+
 export function RunsView(): React.ReactElement {
   const [type, setType] = React.useState<TypeFilter>("any");
   const [status, setStatus] = React.useState<StatusFilter>("any");
@@ -89,7 +94,10 @@ export function RunsView(): React.ReactElement {
     limit: 100,
   });
 
-  const rows = runs.data ?? [];
+  // Memoised because it feeds animated props: a fresh array identity on every
+  // render would retarget the mark field on every render rather than when the
+  // window's contents change.
+  const rows = React.useMemo(() => runs.data ?? [], [runs.data]);
   // Falls back to the newest run rather than to an empty pane. Arriving on
   // this page always has an obvious subject — the thing that just ran — and
   // an unselected right pane was 700px of "select a run" for no reason.
@@ -164,7 +172,11 @@ export function RunsView(): React.ReactElement {
     },
   ];
 
-  const hist = histogram(rows, hours);
+  const hist = React.useMemo(() => histogram(rows, hours), [rows, hours]);
+  const failedHist = React.useMemo(
+    () => histogram(rows.filter((r) => r.status === "failed"), hours),
+    [rows, hours],
+  );
   const failed = rows.filter((r) => r.status === "failed").length;
   const live = rows.filter(
     (r) => r.status === "running" || r.status === "pending",
@@ -231,49 +243,75 @@ export function RunsView(): React.ReactElement {
     </Pane>
   );
 
+  /* Bucket height against the busiest bucket in the window. An empty bucket
+     keeps a one-mark base: "nothing ran then" is a real answer and must not
+     look like missing data. */
+  const throughput = React.useMemo(() => {
+    const peak = Math.max(0, ...hist);
+    if (peak === 0) return hist.map(() => 0.06);
+    return hist.map((n) => (n === 0 ? 0.06 : n / peak));
+  }, [hist]);
+
+  /* A bucket turns to the failure hue only when failure was the MAJORITY of
+     what happened in it. Colouring any bucket that contains one failure makes
+     a healthy install look like a red wall. */
+  const badBuckets = React.useMemo(
+    () =>
+      hist.map((n, i) => n > 0 && (failedHist[i] ?? 0) * 2 > n),
+    [hist, failedHist],
+  );
+
+  const windowLabel =
+    RANGE_OPTIONS.find((o) => o.value === hours)?.label ?? `${hours}h`;
+
+  /* A sentence about what this install has been doing, not the route's name. */
+  const headline =
+    rows.length === 0
+      ? `Nothing ran in the last ${windowLabel}`
+      : live > 0
+        ? `${live} ${live === 1 ? "run is" : "runs are"} in flight`
+        : failed === 0
+          ? `${rows.length} ${rows.length === 1 ? "run" : "runs"}, all clean`
+          : `${failed} of ${rows.length} runs failed`;
+
+  const lede =
+    rows.length === 0
+      ? "Runs appear here the moment they start, whether you started them or a schedule did. Widen the window to look further back."
+      : `Busiest stretch ran ${Math.max(0, ...hist)} in one bucket. The list below is capped at the newest 100; the window and the filters above it decide what is counted.`;
+
   return (
     <RouteShell>
-      <RouteHeader
-        hue={4}
-        title="Runs"
-        lede="Every execution this install has performed, live and historical, with its full event trail."
-        stats={[
-          { label: `runs · ${hours}h`, value: rows.length },
-          { label: "in flight", value: live },
-          { label: "failed", value: failed },
+      <Fold
+        hue={HUE}
+        headline={headline}
+        lede={lede}
+        figures={[
+          { label: `runs · ${windowLabel}`, value: <CountUp value={rows.length} /> },
+          { label: "in flight", value: <CountUp value={live} /> },
+          { label: "failed", value: <CountUp value={failed} /> },
           {
-            label: "window",
+            label: "failure rate",
             value:
-              RANGE_OPTIONS.find((o) => o.value === hours)?.label ?? `${hours}h`,
+              rows.length === 0
+                ? "—"
+                : `${Math.round((failed / rows.length) * 100)}%`,
           },
         ]}
-      />
-
-      <Band flush>
-        <Instrument
-          hue={4}
-          series={{
-            values: hist,
-            label: `Runs started over the last ${hours} hours`,
-          }}
-          caption={`runs started · last ${hours}h · 32 buckets`}
-          readouts={
-            <>
-              <InstrumentReadout label="busiest bucket" value={Math.max(0, ...hist)} />
-              <InstrumentReadout
-                label="failure rate"
-                value={
-                  rows.length === 0
-                    ? "—"
-                    : `${Math.round((failed / rows.length) * 100)}%`
-                }
-              />
-              <InstrumentReadout label="loaded" value={rows.length} hint="cap 100" />
-            </>
-          }
+        fit="cover"
+      >
+        {/* A GRID, not a dial. The window has a start and an end that are not
+            the same instant — 6 hours, 7 days — so it does not close, and
+            wrapping it would put a seam where the data has none. */}
+        <MarkField
+          layout="grid"
+          cols={hist.length}
+          magnitudes={throughput}
+          alerts={badBuckets}
+          hue={fieldHue(HUE)}
         />
-      </Band>
+      </Fold>
 
+      <Reveal>
       {/*
         `items-stretch` on the row is what keeps these two level: the table is
         bounded by its own scroller, and the detail pane's `h-full` then
@@ -339,6 +377,7 @@ export function RunsView(): React.ReactElement {
           <RunDetail run={selected} />
         </Band>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }

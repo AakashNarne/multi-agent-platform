@@ -11,8 +11,11 @@ import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { RouteHeader } from "@/components/panel/route-header";
-import { Instrument, InstrumentReadout } from "@/components/panel/instrument";
+import { Fold, FoldAction, fieldHue } from "@/components/panel/fold";
+import { MarkField } from "@/components/panel/markfield";
+import { Reveal } from "@/components/panel/reveal";
+import { CountUp } from "@/components/panel/count-up";
+import { InstrumentReadout } from "@/components/panel/instrument";
 import { StatusMark } from "@/components/panel/status-mark";
 import { TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
@@ -20,7 +23,6 @@ import {
   clockTime,
   duration,
   relativeTime,
-  runsPerHour,
   runStatus,
 } from "@/components/runs/run-status";
 import {
@@ -318,6 +320,9 @@ function Detail({
   );
 }
 
+/** This route's identity hue (CLAUDE.md §route vocabulary). */
+const HUE = 3;
+
 export default function WorkflowsPage(): React.ReactElement {
   const router = useRouter();
   const { data, isPending, isError, error } = useWorkflows();
@@ -329,7 +334,10 @@ export default function WorkflowsPage(): React.ReactElement {
   const [notice, setNotice] = React.useState<string | null>(null);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
-  const rows = data ?? [];
+  // Memoised because it feeds an animated prop: a fresh array identity on every
+  // render would retarget the mark field on every render rather than when the
+  // manifest changes.
+  const rows = React.useMemo(() => data ?? [], [data]);
   // Falls back to the first workflow, so the detail pane always has a subject.
   const selected = rows.find((w) => w.id === selectedId) ?? rows[0] ?? null;
 
@@ -432,11 +440,6 @@ export default function WorkflowsPage(): React.ReactElement {
       meta={`${rows.length} defined`}
       blank={false}
     >
-      {notice !== null ? (
-        <p className="shrink-0 border-b border-faint bg-destructive/5 px-2.5 py-1.5 font-mono text-dense text-destructive">
-          {notice}
-        </p>
-      ) : null}
         {isError ? (
           <p className="p-3 font-mono text-dense text-destructive">
             failed to load workflows: {error.message}
@@ -456,7 +459,6 @@ export default function WorkflowsPage(): React.ReactElement {
   );
 
   const wfRuns = runs.data ?? [];
-  const perHour = runsPerHour(wfRuns, 24);
   const failed24 = wfRuns.filter((r) => r.status === "failed").length;
   const nodeTotal = rows.reduce((n, w) => n + w.definition.nodes.length, 0);
   const edgeTotal = rows.reduce((n, w) => n + w.definition.edges.length, 0);
@@ -490,47 +492,89 @@ export default function WorkflowsPage(): React.ReactElement {
     )
     .sort((a, b) => b[1] - a[1])[0];
 
+  const live = wfRuns.filter(
+    (r) => r.status === "running" || r.status === "pending",
+  ).length;
+
+  /* Column height is the SIZE of the graph — its node count against the
+     largest. This is the manifest's own subject: which of these is a two-step
+     chain and which is a twelve-node pipeline. An empty graph keeps a one-mark
+     base so "defined but not wired yet" stays distinguishable from missing
+     data. */
+  const shape = React.useMemo(() => {
+    const counts = rows.map((w) => w.definition.nodes.length);
+    const peak = Math.max(0, ...counts);
+    if (peak === 0) return counts.map(() => 0.06);
+    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
+  }, [rows]);
+
+  /* Failure hue when that workflow's most recent run failed, which is what
+     someone scanning a manifest is looking for. */
+  const broken = React.useMemo(
+    () =>
+      rows.map((w) => {
+        const last = wfRuns
+          .filter((r) => r.target_id === w.id)
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+        return last?.status === "failed";
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, runs.data],
+  );
+
+  /* A sentence about this install's graphs, not the route's own name. */
+  const headline =
+    rows.length === 0
+      ? "No workflows yet"
+      : live > 0
+        ? `${live} ${live === 1 ? "workflow is" : "workflows are"} running`
+        : `${rows.length} ${rows.length === 1 ? "workflow" : "workflows"}, ${nodeTotal} ${nodeTotal === 1 ? "node" : "nodes"} wired`;
+
+  const lede =
+    rows.length === 0
+      ? "A workflow is a graph of agents, wired so one's answer becomes the next one's input. Create one and open it in the builder."
+      : `${edgeTotal} ${edgeTotal === 1 ? "edge" : "edges"} across ${agentAxis.length} bound ${agentAxis.length === 1 ? "agent" : "agents"}. ${wfRuns.length} workflow runs in the last 24 hours${failed24 === 0 ? "" : `, ${failed24} of them failed`}.`;
+
   return (
     <RouteShell>
-      <RouteHeader
-        hue={3}
-        title="Workflows"
-        lede="Graphs of agents wired together. Everything here is what you want to know before opening one in the builder."
-        stats={[
-          { label: "defined", value: rows.length },
-          { label: "nodes", value: nodeTotal },
-          { label: "edges", value: edgeTotal },
-          { label: "runs · 24h", value: wfRuns.length },
+      <Fold
+        hue={HUE}
+        headline={headline}
+        lede={lede}
+        figures={[
+          { label: "defined", value: <CountUp value={rows.length} /> },
+          { label: "nodes", value: <CountUp value={nodeTotal} /> },
+          { label: "edges", value: <CountUp value={edgeTotal} /> },
+          { label: "runs · 24h", value: <CountUp value={wfRuns.length} /> },
         ]}
+        fit="cover"
         actions={
-          <ToolButton onClick={() => void createBlank()} disabled={creating}>
-            <Plus className="size-3" strokeWidth={1.75} />
-            {creating ? "creating" : "new workflow"}
-          </ToolButton>
+          <FoldAction onClick={() => void createBlank()} disabled={creating}>
+            <Plus className="size-4" strokeWidth={1.75} aria-hidden />
+            {creating ? "Creating" : "New workflow"}
+          </FoldAction>
         }
-      />
-
-      <Band flush>
-        <Instrument
-          hue={3}
-          series={{
-            values: perHour,
-            label: "Workflow runs started per hour over the last day",
-          }}
-          caption="workflow runs · last 24h · per hour"
-          readouts={
-            <>
-              <InstrumentReadout label="runs · 24h" value={wfRuns.length} />
-              <InstrumentReadout label="failed · 24h" value={failed24} />
-              <InstrumentReadout
-                label="busiest hour"
-                value={Math.max(0, ...perHour)}
-              />
-            </>
-          }
+      >
+        {/* A GRID, not a dial. The axis is the manifest — a set of graphs, in
+            no order that means anything and with no seam to wrap across. */}
+        <MarkField
+          layout="grid"
+          cols={Math.max(1, rows.length)}
+          magnitudes={shape}
+          alerts={broken}
+          hue={fieldHue(HUE)}
         />
-      </Band>
+      </Fold>
 
+      {notice === null ? null : (
+        <Band flush>
+          <p role="alert" className="p-3 font-mono text-dense text-destructive">
+            {notice}
+          </p>
+        </Band>
+      )}
+
+      <Reveal>
       {/*
         Which graph binds which agent — the relation the list columns can only
         summarise as a node count, and the fastest way to see that one agent is
@@ -622,6 +666,7 @@ export default function WorkflowsPage(): React.ReactElement {
           />
         </Band>
       </BandRow>
+      </Reveal>
     </RouteShell>
   );
 }

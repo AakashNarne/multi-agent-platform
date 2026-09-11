@@ -14,9 +14,12 @@
  *   - `dial` wraps the columns around a circle. For a period that closes —
  *     24 hours, 7 days. Drawing a wrapping period as a straight line puts a
  *     cliff at the seam that is an artefact of the drawing, not of the data.
- *   - `grid` lays the columns out left to right. For a CATEGORICAL axis —
- *     agents, tools, workflows. Bending a categorical axis into a circle
- *     implies a cycle that does not exist, which is the same lie in reverse.
+ *   - `grid` lays the columns out left to right. For an axis that does NOT
+ *     close — a set (agents, tools, workflows), or a time window with a start
+ *     and an end that are not the same instant (the last 6 hours, the last 7
+ *     days as a run of days rather than as a week). Bending either into a
+ *     circle implies a cycle that does not exist, which is the same lie in
+ *     reverse.
  * There is no third projection because there is no third kind of axis here.
  *
  * WHY CANVAS. A field is 1000-2000 marks and all of them move continuously.
@@ -70,7 +73,7 @@ export type FieldLayout = "dial" | "grid";
 
 export interface MarkFieldProps {
   layout: FieldLayout;
-  /** Columns. Hours for a dial, categories for a grid. */
+  /** Columns. Hours for a dial; categories or time buckets for a grid. */
   cols: number;
   /**
    * Marks deep per column — the field's resolution along the magnitude axis.
