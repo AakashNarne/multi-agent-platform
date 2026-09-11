@@ -447,7 +447,7 @@ function BuilderInner({
   }
   if (workflow.isError) {
     return (
-      <div className="text-sm text-destructive p-6">
+      <div role="alert" className="text-sm text-destructive p-6">
         Failed to load workflow: {workflow.error.message}
       </div>
     );

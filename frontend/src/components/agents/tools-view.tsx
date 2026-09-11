@@ -355,7 +355,7 @@ export function ToolsView(): React.ReactElement {
       blank={false}
     >
       {isError ? (
-        <p className="p-3 font-mono text-dense text-destructive">
+        <p role="alert" className="p-3 font-mono text-dense text-destructive">
           failed to load tools: {error.message}
         </p>
       ) : (

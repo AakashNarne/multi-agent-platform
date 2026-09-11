@@ -32,7 +32,7 @@ test("the runs screen reflects the window it is showing", async ({
     `/api/v1/runs?since=${encodeURIComponent(since())}&limit=100`,
   );
 
-  await visit(page, "/activity?tab=runs");
+  await visit(page, "/runs");
   await expectNoLoadFailure(page);
 
   if (runs.length > 0) {
@@ -64,7 +64,7 @@ test("a run can be selected and its detail read", async ({ page, api }) => {
   test.skip(runs.length === 0, "no runs inside the screen's default window");
 
   const run = first(runs, "run");
-  await visit(page, "/activity?tab=runs");
+  await visit(page, "/runs");
   await page.getByText(run.id.slice(0, 8), { exact: false }).first().click();
   await expect(
     page.getByText(run.status, { exact: false }).first(),
@@ -72,7 +72,7 @@ test("a run can be selected and its detail read", async ({ page, api }) => {
 });
 
 test("the charts tab renders its plots", async ({ page, failedCalls }) => {
-  await visit(page, "/activity?tab=charts");
+  await visit(page, "/insights");
   await expectNoLoadFailure(page);
 
   // Every chart in the app draws to either an svg or a canvas. Asserting on the

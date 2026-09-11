@@ -20,7 +20,7 @@ test("triggers are listed, or an empty state explains their absence", async ({
 }) => {
   const triggers = await api.get<Trigger[]>("/api/v1/triggers");
 
-  await visit(page, "/automations");
+  await visit(page, "/schedules");
   await expectNoLoadFailure(page);
 
   if (triggers.length > 0) {
@@ -46,6 +46,6 @@ test("the scheduler reports its status", async ({ page, api }) => {
   const status = await api.get<{ running: boolean }>("/api/v1/scheduler/status");
   expect(typeof status.running).toBe("boolean");
 
-  await visit(page, "/automations");
+  await visit(page, "/schedules");
   await expect(page.locator("h1")).toHaveCount(1);
 });

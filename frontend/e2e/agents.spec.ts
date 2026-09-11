@@ -27,7 +27,7 @@ test("the configured agents from the API are listed", async ({
   const agents = await api.get<Agent[]>("/api/v1/agents");
   test.skip(agents.length === 0, "install has no agents to assert against");
 
-  await visit(page, "/agents?tab=yours");
+  await visit(page, "/agents");
   await expectNoLoadFailure(page);
 
   for (const agent of agents.slice(0, 5)) {
@@ -45,7 +45,7 @@ test("an agent can be opened for editing", async ({ page, api }) => {
   test.skip(agents.length === 0, "install has no agents to assert against");
 
   const agent = first(agents, "agent");
-  await visit(page, "/agents?tab=yours");
+  await visit(page, "/agents");
   await page.getByText(agent.name, { exact: false }).first().click();
 
   // The detail surface names the agent it is showing, whatever shape it takes.
@@ -59,7 +59,7 @@ test("the tool registry is shown with its descriptions", async ({
   const tools = await api.get<Tool[]>("/api/v1/tools");
   expect(tools.length, "backend returned no tools").toBeGreaterThan(0);
 
-  await visit(page, "/agents?tab=tools");
+  await visit(page, "/tools");
   await expectNoLoadFailure(page);
 
   for (const tool of tools.slice(0, 6)) {
@@ -77,7 +77,7 @@ test("the prebuilt gallery lists installable templates", async ({
   const templates = await api.get<Template[]>("/api/v1/agent-templates");
   test.skip(templates.length === 0, "backend ships no templates");
 
-  await visit(page, "/agents?tab=browse");
+  await visit(page, "/library");
   await expectNoLoadFailure(page);
 
   await expect(

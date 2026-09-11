@@ -2,46 +2,20 @@
 
 import * as React from "react";
 
-import { BrowseView } from "@/components/agents/browse-view";
-import { ToolsView } from "@/components/agents/tools-view";
 import { YourAgentsView } from "@/components/agents/your-agents-view";
-import { RouteTabs, useTabParam, type RouteTab } from "@/components/panel/route-tabs";
 
 /**
- * Agents: the ones this install has, the gallery they come from, and what an
- * agent is able to do.
+ * The agents this install has configured.
  *
- * Three sidebar entries used to point here — "Agents" (the gallery), "My
- * agents" (the list) and "Tools" (the capability reference). They are three
- * views of one subject, and splitting them across the navigation is what made
- * a new user hunt for the thing they had just created.
+ * This used to be one of three tabs here, with the prebuilt gallery and the
+ * tool registry behind the other two. They are now /library and /tools. Views
+ * of one subject belong in tabs; separate capabilities belong at separate
+ * addresses, or nothing can link to them and the finder cannot offer them.
  */
-
-const TABS: readonly RouteTab[] = [
-  { id: "yours", label: "Yours" },
-  { id: "browse", label: "Browse" },
-  { id: "tools", label: "What agents can do" },
-];
-
-function AgentsTabs(): React.ReactElement {
-  const [tab, setTab] = useTabParam(TABS);
-
-  return (
-    <div className="flex min-h-full flex-col">
-      <RouteTabs tabs={TABS} value={tab} hue={2} onChange={setTab} />
-      {tab === "browse" ? <BrowseView /> : null}
-      {tab === "tools" ? <ToolsView /> : null}
-      {tab === "yours" ? <YourAgentsView /> : null}
-    </div>
-  );
-}
-
 export default function AgentsPage(): React.ReactElement {
-  // useSearchParams needs a boundary for the prerender pass; the fallback is
-  // never seen in practice because the shell is client-rendered.
   return (
     <React.Suspense fallback={null}>
-      <AgentsTabs />
+      <YourAgentsView />
     </React.Suspense>
   );
 }

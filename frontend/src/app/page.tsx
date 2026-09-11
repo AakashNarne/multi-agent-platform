@@ -80,7 +80,7 @@ const CAPACITY: ReadonlyArray<{
   { label: "agents", href: "/agents", icon: Bot },
   { label: "workflows", href: "/workflows", icon: WorkflowIcon },
   { label: "automations", href: "/automations", icon: Zap },
-  { label: "tools", href: "/agents?tab=tools", icon: Wrench },
+  { label: "tools", href: "/tools", icon: Wrench },
 ];
 
 /**
@@ -179,7 +179,7 @@ export default function HomePage(): React.ReactElement {
     {
       label: "Try a pre-built agent",
       hint: "Pick one and chat with it. Nothing to set up.",
-      href: "/agents?tab=browse",
+      href: "/library",
       icon: Sparkles,
       done: recent24.length > 0,
     },
@@ -263,7 +263,7 @@ export default function HomePage(): React.ReactElement {
                 </Link>
               </Button>
               <Button asChild variant="outline" size="lg">
-                <Link href="/agents?tab=browse">Browse pre-built</Link>
+                <Link href="/library">Browse pre-built</Link>
               </Button>
             </div>
           </div>
@@ -290,7 +290,7 @@ export default function HomePage(): React.ReactElement {
             <Schematic hue={1} />
             <div className="flex flex-wrap items-center gap-2 px-6 pb-10 lg:px-10">
               <Button asChild size="lg">
-                <Link href="/agents?tab=browse">
+                <Link href="/library">
                   <Sparkles />
                   Start with a pre-built agent
                 </Link>
@@ -413,7 +413,7 @@ export default function HomePage(): React.ReactElement {
             <>
               <span className="tabular-nums">{recent.length} runs today</span>
               <Link
-                href="/activity"
+                href="/runs"
                 className="rounded-control border border-faint px-1.5 py-0.5 transition-colors duration-motion-standard ease-morph hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 open

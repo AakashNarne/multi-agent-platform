@@ -21,11 +21,26 @@ import { cubicBezier } from "animejs";
 
 export type Ease = ReturnType<typeof cubicBezier>;
 
+/** The three named springs. See springs.ts for what each is for. */
+export type SpringName = "settle" | "snap" | "carry";
+
+export interface SpringParams {
+  stiffness: number;
+  damping: number;
+  mass: number;
+}
+
 export interface MotionTokens {
   /** Tier durations, in milliseconds. */
   fast: number;
   standard: number;
   morph: number;
+  /**
+   * The gated fourth tier. Long enough to read as choreography rather than as
+   * a transition, which is exactly why it is reserved for the handful of
+   * signature moments named in design/tokens.json §motion.
+   */
+  signature: number;
   /** The signature curve, and the vocabulary THEME.md ratified. */
   easeMorph: Ease;
   easeStandard: Ease;
@@ -42,6 +57,13 @@ export interface MotionTokens {
   ambientDrift: number;
   ambientSweep: number;
   ambientBreathe: number;
+  /**
+   * Spring parameters, as bare numbers. A spring has no duration to collapse —
+   * it runs until it settles — so reduced motion cannot be expressed here the
+   * way it is for a tier. springs.ts handles that by substituting a tier when
+   * motion is reduced, which is why these are raw parameters and not a curve.
+   */
+  springs: Record<SpringName, SpringParams>;
 }
 
 /**
@@ -53,6 +75,7 @@ const FALLBACK = {
   fast: 120,
   standard: 200,
   morph: 380,
+  signature: 760,
   morphCurve: [0.32, 0.94, 0.28, 1] as const,
   standardCurve: [0.4, 0, 0.6, 1] as const,
   appleWebCurve: [0.28, 0.11, 0.32, 1] as const,
@@ -61,7 +84,20 @@ const FALLBACK = {
   ambientDrift: 22000,
   ambientSweep: 14000,
   ambientBreathe: 6000,
+  springs: {
+    settle: { stiffness: 120, damping: 18, mass: 1 },
+    snap: { stiffness: 220, damping: 26, mass: 1 },
+    carry: { stiffness: 90, damping: 14, mass: 1.1 },
+  } as Record<SpringName, SpringParams>,
 };
+
+const SPRING_NAMES: readonly SpringName[] = ["settle", "snap", "carry"];
+
+/** "120" | "" → number. Spring parameters are unitless. */
+function parseNumber(raw: string, fallback: number): number {
+  const n = Number.parseFloat(raw.trim());
+  return Number.isFinite(n) ? n : fallback;
+}
 
 const BEZIER =
   /cubic-bezier\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)/;
@@ -94,6 +130,7 @@ function read(): MotionTokens {
       fast: FALLBACK.fast,
       standard: FALLBACK.standard,
       morph: FALLBACK.morph,
+      signature: FALLBACK.signature,
       easeMorph: cubicBezier(...FALLBACK.morphCurve),
       easeStandard: cubicBezier(...FALLBACK.standardCurve),
       easeAppleWeb: cubicBezier(...FALLBACK.appleWebCurve),
@@ -102,6 +139,7 @@ function read(): MotionTokens {
       ambientDrift: FALLBACK.ambientDrift,
       ambientSweep: FALLBACK.ambientSweep,
       ambientBreathe: FALLBACK.ambientBreathe,
+      springs: FALLBACK.springs,
     };
   }
 
@@ -112,6 +150,7 @@ function read(): MotionTokens {
     fast: parseDuration(prop("--motion-fast"), FALLBACK.fast),
     standard: parseDuration(prop("--motion-standard"), FALLBACK.standard),
     morph: parseDuration(prop("--motion-morph"), FALLBACK.morph),
+    signature: parseDuration(prop("--motion-signature"), FALLBACK.signature),
     easeMorph: parseEase(prop("--ease-morph"), FALLBACK.morphCurve),
     easeStandard: parseEase(prop("--ease-standard"), FALLBACK.standardCurve),
     easeAppleWeb: parseEase(prop("--ease-apple-web"), FALLBACK.appleWebCurve),
@@ -123,6 +162,25 @@ function read(): MotionTokens {
       prop("--ambient-breathe"),
       FALLBACK.ambientBreathe,
     ),
+    springs: Object.fromEntries(
+      SPRING_NAMES.map((name) => [
+        name,
+        {
+          stiffness: parseNumber(
+            prop(`--spring-${name}-stiffness`),
+            FALLBACK.springs[name].stiffness,
+          ),
+          damping: parseNumber(
+            prop(`--spring-${name}-damping`),
+            FALLBACK.springs[name].damping,
+          ),
+          mass: parseNumber(
+            prop(`--spring-${name}-mass`),
+            FALLBACK.springs[name].mass,
+          ),
+        },
+      ]),
+    ) as Record<SpringName, SpringParams>,
   };
 }
 

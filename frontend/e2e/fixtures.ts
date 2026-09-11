@@ -67,6 +67,10 @@ export async function visit(page: Page, path: string): Promise<void> {
   // Not `h1` — /workflows/[id] is the one route with no route header, because
   // React Flow needs the whole viewport. `main` is the contract every route keeps.
   await page.locator("main").first().waitFor({ state: "attached" });
+  // Then wait for React to actually attach its handlers. Markup is focusable
+  // before hydration, so a click in that window silently does nothing — see
+  // components/shell/shell.tsx.
+  await page.locator("[data-hydrated=\"true\"]").first().waitFor({ state: "attached" });
 }
 
 /**
@@ -75,7 +79,16 @@ export async function visit(page: Page, path: string): Promise<void> {
  * backend is mid-restart. Any spec seeing it is testing nothing.
  */
 export async function expectNoLoadFailure(page: Page): Promise<void> {
-  await expect(page.getByText(/failed to (load|fetch)/i)).toHaveCount(0);
+  // role="alert" inside the route, not raw page text. Matching the words
+  // anywhere on the page means matching RECORD CONTENT — an agent whose
+  // instructions read "if the page failed to load, say so plainly" failed this
+  // assertion while the app was working perfectly. An assertion a user's own
+  // data can trip is not testing the app.
+  //
+  // Scoped to `main` because Next renders its own always-present, always-empty
+  // `role="alert"` route announcer at the end of `body`; an unscoped query
+  // matches that on every route and never passes.
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
 }
 
 /**

@@ -142,7 +142,7 @@ export function PrebuiltGallery({
       blank={false}
     >
       {templates.isError ? (
-        <p className="p-3 font-mono text-dense text-destructive">
+        <p role="alert" className="p-3 font-mono text-dense text-destructive">
           failed to load pre-built agents: {templates.error.message}
         </p>
       ) : (

@@ -6,7 +6,12 @@
  *
  *   fast      feedback acknowledgement — a press, a check, a copy
  *   standard  everyday UI — hovers, colour and opacity changes
- *   morph     signature transitions — surfaces opening and closing
+ *   morph     everyday transitions — surfaces opening and closing
+ *   signature GATED. The handful of moments the app is judged on: boot, route
+ *             arrival, agent creation, run lifecycle, the workflow canvas, the
+ *             command palette. Reach for it anywhere else and the app reads as
+ *             slow rather than as considered — uniform motion is what makes
+ *             software feel cheap.
  *
  * Spread it into the params:
  *
@@ -20,7 +25,7 @@
 
 import { readMotionTokens, type Ease } from "@/lib/motion/tokens";
 
-export type TierName = "fast" | "standard" | "morph";
+export type TierName = "fast" | "standard" | "morph" | "signature";
 
 export interface TierParams {
   duration: number;

@@ -1,9 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { createAnimatable, createSpring, createTimer } from "animejs";
+import { createAnimatable, createTimer } from "animejs";
 
+import { Field } from "@/components/panel/field";
 import { type RouteHue } from "@/components/panel/route";
+import { springTier } from "@/lib/motion/springs";
 import { ambient, motionIsOff, tier } from "@/lib/motion/tiers";
 import { useAnimeScope } from "@/lib/motion/use-anime-scope";
 import { useIsomorphicLayoutEffect } from "@/lib/motion/use-isomorphic-layout-effect";
@@ -330,8 +332,11 @@ export function Instrument({
     if (parallax === null) return;
 
     const drift = createAnimatable(parallax, {
-      x: { ease: createSpring({ stiffness: 60, damping: 18 }) },
-      y: { ease: createSpring({ stiffness: 60, damping: 18 }) },
+      // springTier, not createSpring — createSpring is deprecated in 4.5 and
+      // logs on every call. "carry" is the loose, heavy spring: the parallax is
+      // a large surface leaning, and it should lag the pointer.
+      x: springTier("carry"),
+      y: springTier("carry"),
     });
     const { x: setX, y: setY } = drift;
     if (typeof setX !== "function" || typeof setY !== "function") return;
@@ -390,10 +395,25 @@ export function Instrument({
             role="img"
             aria-label={label}
           >
+            {/*
+              The mark field, behind the trace. It carries the same series, so
+              the two are readings of one thing rather than two decorations —
+              the trace gives the exact shape, the field gives the density that
+              makes the object read as an instrument. See field.tsx for why the
+              density has to be canvas.
+            */}
+            <div className="pointer-events-none absolute inset-0">
+              <Field
+                values={series.values}
+                label={label}
+                hue={hue}
+                height={height}
+              />
+            </div>
             <canvas
               ref={canvasRef}
               className={cn(
-                "block",
+                "relative block",
                 bare ? "border-t-0 border-faint/60" : "border-t border-faint",
                 hueTextDisplay(hue),
               )}

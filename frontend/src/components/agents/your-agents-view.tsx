@@ -493,7 +493,7 @@ export function YourAgentsView(): React.ReactElement {
       blank={false}
     >
       {isError ? (
-        <p className="p-3 font-mono text-dense text-destructive">
+        <p role="alert" className="p-3 font-mono text-dense text-destructive">
           failed to load agents: {error.message}
         </p>
       ) : (
@@ -554,6 +554,10 @@ export function YourAgentsView(): React.ReactElement {
         <Band flush>
           <Instrument
             hue={2}
+            // A centrepiece has to be big enough to be the thing you look at
+            // first. At the 132px default the mark field has nine rows and
+            // reads as a strip, not as an object.
+            height={208}
             series={{
               values: activity,
               label: "Agent runs started per hour over the last 24 hours",

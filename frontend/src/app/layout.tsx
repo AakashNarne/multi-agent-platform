@@ -11,12 +11,7 @@ import { ThemeCookieSync } from "@/components/theme-cookie-sync";
 import { QueryProvider } from "@/components/query-provider";
 import { AccentProvider } from "@/components/preferences/accent-provider";
 import { StartupOverlay } from "@/components/lifecycle/startup-overlay";
-import { StatusRail } from "@/components/chrome/status-rail";
-import { Sidebar } from "@/components/chrome/sidebar";
-import { CommandBar } from "@/components/chrome/command-bar";
-import { CommandPalette } from "@/components/chrome/command-palette";
-import { BootSequence } from "@/components/motion/boot-sequence";
-import { PageTransition } from "@/components/motion/page-transition";
+import { Shell } from "@/components/shell/shell";
 import { MotionRoot } from "@/components/motion/motion-root";
 import { MotionProvider } from "@/components/preferences/motion-provider";
 import {
@@ -160,27 +155,7 @@ export default function RootLayout({
               <QueryProvider>
                 {/* Desktop-shell splash; renders nothing in a plain browser. */}
                 <StartupOverlay />
-                {/*
-                  Four fixed edges around one full-bleed work area. The page
-                  itself never scrolls — h-[100dvh] with overflow-hidden — so
-                  the rails and the command bar are always on screen and it is
-                  the panes inside <main> that own their own scrolling. That is
-                  the whole structural difference from the centred
-                  max-w-[1400px] card dashboard this replaced.
-                */}
-                <BootSequence className="flex h-[100dvh] flex-col overflow-hidden bg-canvas">
-                  <StatusRail />
-                  <div className="flex min-h-0 flex-1">
-                    <Sidebar />
-                    <main className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-                      <PageTransition className="h-full overflow-y-auto">
-                        {children}
-                      </PageTransition>
-                    </main>
-                  </div>
-                  <CommandBar />
-                  <CommandPalette />
-                </BootSequence>
+                <Shell>{children}</Shell>
               </QueryProvider>
             </AccentProvider>
           </MotionProvider>
