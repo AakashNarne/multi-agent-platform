@@ -3,23 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { Blanking } from "@/components/panel/blanking";
+
 import { DataTable, type Column } from "@/components/panel/data-table";
 import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
-import { Band, BandRow, RouteShell, hueBg } from "@/components/panel/route";
-import { Fold, FOLD_LINK, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
-import { StatusMark, type Status } from "@/components/panel/status-mark";
+import { Band, BandRow, RouteShell } from "@/components/panel/route";
+import { Fold } from "@/components/panel/fold";
+
+
+
+import { type Status } from "@/components/runs/run-status";
 import { TapeRow } from "@/components/panel/tape";
-import {
-  clockTime,
-  relativeTime,
-  runsPerHour,
-} from "@/components/runs/run-status";
+import { clockTime, relativeTime } from "@/components/runs/run-status";
 import {
   useRuns,
   useSchedulerStatus,
@@ -27,7 +23,7 @@ import {
   useWorkflows,
 } from "@/lib/api/hooks";
 import type { RunRead, SchedulerStatus, TriggerRead } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+
 
 /**
  * What starts a run.
@@ -41,8 +37,6 @@ import { cn } from "@/lib/utils";
  */
 
 const WINDOW_HOURS = 24;
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 5;
 
 function nextFireMap(
   scheduler: SchedulerStatus | undefined,
@@ -80,7 +74,7 @@ function Timeline({
   const hours = [0, 6, 12, 18, 24];
 
   return (
-    <div className="relative overflow-hidden px-4 py-3">
+    <div>
       {/*
         Ambient scan across the window. It carries no reading — the ticks do
         that — but a schedule strip with nothing moving on it reads as a
@@ -88,16 +82,14 @@ function Timeline({
       */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-y-0 left-0 w-full"
       >
-        <div className={cn("h-full w-px animate-sweep opacity-30", hueBg(5))} />
+        <div />
       </div>
-      <div className="relative h-16 border-b border-faint">
+      <div>
         {hours.map((h) => (
           <span
             key={h}
             aria-hidden
-            className="absolute bottom-0 top-0 w-px bg-faint"
             style={{ left: `${(h / WINDOW_HOURS) * 100}%` }}
           />
         ))}
@@ -108,24 +100,15 @@ function Timeline({
             <span
               key={f.id}
               title={`${f.name} · ${clockTime(new Date(f.at).toISOString())}`}
-              className={cn("absolute bottom-1 top-1 w-0.5", hueBg(5))}
               style={{ left: `${offset * 100}%` }}
             />
           );
         })}
       </div>
-      <div className="relative mt-1.5 h-3 font-mono text-label text-metadata">
+      <div>
         {hours.map((h) => (
           <span
             key={h}
-            className={cn(
-              "absolute top-0",
-              h === 0
-                ? "left-0"
-                : h === WINDOW_HOURS
-                  ? "right-0"
-                  : "-translate-x-1/2",
-            )}
             style={
               h === 0 || h === WINDOW_HOURS
                 ? undefined
@@ -183,15 +166,15 @@ function ScheduleSummary({
   const triggered = runs.filter((r) => r.trigger_type !== "manual").slice(0, 8);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+    <div>
+      <div>
       <PaneSection label="next to fire" meta={`${upcoming.length} queued`}>
         {upcoming.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             nothing scheduled
           </p>
         ) : (
-          <div className="border-t border-faint/40">
+          <div>
             {upcoming.map(([t, at]) => (
               <TapeRow
                 key={t.id}
@@ -208,7 +191,7 @@ function ScheduleSummary({
 
       <PaneSection label="triggers per workflow" meta={`${perWorkflow.size} bound`}>
         {armed.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             no workflow is triggered
           </p>
         ) : (
@@ -220,17 +203,16 @@ function ScheduleSummary({
 
       <PaneSection label="fired · 24h" meta={`${triggered.length} runs`}>
         {triggered.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             nothing has fired today
           </p>
         ) : (
-          <div className="border-t border-faint/40">
+          <div>
             {triggered.map((r) => (
               <TapeRow
                 key={r.id}
                 time={clockTime(r.created_at)}
                 phase={r.trigger_type}
-                tone={r.status === "failed" ? "danger" : "default"}
               >
                 {workflowName(r.target_id)}
               </TapeRow>
@@ -239,7 +221,7 @@ function ScheduleSummary({
         )}
       </PaneSection>
       </div>
-      <Blanking className="mt-4" />
+      
     </div>
   );
 }
@@ -258,7 +240,7 @@ function Detail({
   if (trigger === null) {
     return (
       <Pane title="trigger" meta="none">
-        <p className="font-mono text-dense text-metadata">
+        <p>
           nothing is armed — create a trigger from the dev dashboard at
           localhost:8000
         </p>
@@ -277,20 +259,20 @@ function Detail({
   return (
     <Pane
       title={
-        <span className="flex min-w-0 items-center gap-2">
-          <StatusMark status={triggerStatus(trigger, nextAt !== undefined)} />
-          <span className="truncate font-mono text-label uppercase text-metadata">
+        <span>
+          <span>{triggerStatus(trigger, nextAt !== undefined)}</span>
+          <span>
             {trigger.name}
           </span>
         </span>
       }
       meta={trigger.enabled ? "enabled" : "disabled"}
     >
-      <div className="space-y-5">
-        <ReadoutGroup animateKey={trigger.id}>
+      <div>
+        <ReadoutGroup>
           <Readout label="id">{trigger.id}</Readout>
           <Readout label="type">{trigger.type}</Readout>
-          <Readout label="workflow" mono={false}>
+          <Readout label="workflow">
             {workflowName(trigger.workflow_id)}
           </Readout>
           {trigger.type === "cron" ? (
@@ -319,7 +301,7 @@ function Detail({
 
         {trigger.type === "webhook" && trigger.webhook_token !== null ? (
           <PaneSection label="endpoint">
-            <pre className="mt-0.5 overflow-x-auto border border-faint bg-canvas p-3 font-mono text-dense text-secondary">
+            <pre>
               {`POST /api/v1/triggers/webhook/${trigger.webhook_token}`}
             </pre>
           </PaneSection>
@@ -327,17 +309,16 @@ function Detail({
 
         <PaneSection label="recent fires" meta={`${fired.length} shown`}>
           {fired.length === 0 ? (
-            <p className="py-1 font-mono text-dense text-metadata">
+            <p>
               nothing in the last 24 hours
             </p>
           ) : (
-            <div className="border-t border-faint/40">
+            <div>
               {fired.map((r) => (
                 <TapeRow
                   key={r.id}
                   time={clockTime(r.created_at)}
                   phase={r.status}
-                  tone={r.status === "failed" ? "danger" : "default"}
                 >
                   {workflowName(r.target_id)}
                 </TapeRow>
@@ -348,7 +329,7 @@ function Detail({
 
         {inputs !== undefined && Object.keys(inputs).length > 0 ? (
           <PaneSection label="inputs">
-            <pre className="mt-0.5 overflow-x-auto border border-faint bg-canvas p-3 font-mono text-dense leading-relaxed text-secondary">
+            <pre>
               {JSON.stringify(inputs, null, 2)}
             </pre>
           </PaneSection>
@@ -398,26 +379,26 @@ export function AutomationsView(): React.ReactElement {
       header: "",
       width: "20px",
       render: (t) => (
-        <StatusMark status={triggerStatus(t, nextFire.has(t.id))} />
+        <span>{triggerStatus(t, nextFire.has(t.id))}</span>
       ),
     },
     {
       key: "name",
       header: "trigger",
       width: "26%",
-      render: (t) => <span className="text-foreground">{t.name}</span>,
+      render: (t) => <span>{t.name}</span>,
     },
     {
       key: "type",
       header: "type",
       width: "72px",
-      render: (t) => <span className="font-mono text-metadata">{t.type}</span>,
+      render: (t) => <span>{t.type}</span>,
     },
     {
       key: "workflow",
       header: "workflow",
       render: (t) => (
-        <span className="text-secondary">{workflowName(t.workflow_id)}</span>
+        <span>{workflowName(t.workflow_id)}</span>
       ),
     },
     {
@@ -425,7 +406,7 @@ export function AutomationsView(): React.ReactElement {
       header: "schedule",
       width: "110px",
       render: (t) => (
-        <span className="font-mono text-metadata">
+        <span>
           {t.type === "cron" ? (t.config.expression ?? "—") : "on request"}
         </span>
       ),
@@ -440,9 +421,6 @@ export function AutomationsView(): React.ReactElement {
         const at = nextFire.get(t.id);
         return (
           <span
-            className={
-              at === undefined ? "text-metadata" : "text-accent-text"
-            }
           >
             {at === undefined ? "—" : clockTime(new Date(at).toISOString())}
           </span>
@@ -456,7 +434,7 @@ export function AutomationsView(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (t) => (
-        <span className="text-metadata">
+        <span>
           {t.last_fired_at === null ? "—" : relativeTime(t.last_fired_at)}
         </span>
       ),
@@ -465,23 +443,19 @@ export function AutomationsView(): React.ReactElement {
 
   const list = (
     <Pane
-      flush
       title="triggers"
       meta={
         <>
           <span>{rows.filter((t) => t.enabled).length} armed</span>
-          <span className="flex items-center gap-1">
-            <StatusMark
-              status={scheduler.data?.running === true ? "running" : "idle"}
-            />
+          <span>
+            <span>{scheduler.data?.running === true ? "running" : "idle"}</span>
             sched {scheduler.data?.running === true ? "running" : "stopped"}
           </span>
         </>
       }
-      blank={false}
     >
         {triggers.isError ? (
-          <p className="p-3 font-mono text-dense text-destructive">
+          <p>
             failed to load triggers: {triggers.error.message}
           </p>
         ) : (
@@ -507,30 +481,7 @@ export function AutomationsView(): React.ReactElement {
   const triggeredRuns = (runs.data ?? []).filter(
     (r) => r.trigger_type !== "manual",
   );
-  const fired = runsPerHour(triggeredRuns, WINDOW_HOURS);
   const soonest = fires.length === 0 ? null : Math.min(...fires.map((f) => f.at));
-
-  const failedFired = runsPerHour(
-    triggeredRuns.filter((r) => r.status === "failed"),
-    WINDOW_HOURS,
-  );
-
-  /* Hour height against the busiest hour. An hour in which nothing fired keeps
-     a one-mark base: "quiet" is a real answer and must not look like missing
-     data. */
-  const cadence = React.useMemo(() => {
-    const peak = Math.max(0, ...fired);
-    if (peak === 0) return fired.map(() => 0.06);
-    return fired.map((n) => (n === 0 ? 0.06 : n / peak));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [triggeredRuns.length]);
-
-  /* Failure hue only where failure was the MAJORITY of the hour. */
-  const badHours = React.useMemo(
-    () => fired.map((n, i) => n > 0 && (failedFired[i] ?? 0) * 2 > n),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [triggeredRuns.length],
-  );
 
   /* A sentence about what this install automates, not the route's own name. */
   const headline =
@@ -550,17 +501,16 @@ export function AutomationsView(): React.ReactElement {
   return (
     <RouteShell>
       <Fold
-        hue={HUE}
         headline={headline}
         lede={lede}
         figures={[
           { label: "armed", value: `${enabledCount}/${rows.length}` },
-          { label: "cron", value: <CountUp value={cronCount} /> },
-          { label: `fired · ${WINDOW_HOURS}h`, value: <CountUp value={triggeredRuns.length} /> },
-          { label: "not scheduled", value: <CountUp value={unscheduled} /> },
+          { label: "cron", value: <span>{cronCount}</span> },
+          { label: `fired · ${WINDOW_HOURS}h`, value: <span>{triggeredRuns.length}</span> },
+          { label: "not scheduled", value: <span>{unscheduled}</span> },
         ]}
         actions={
-          <Link href="/workflows" className={FOLD_LINK.secondary}>
+          <Link href="/workflows">
             Workflows
           </Link>
         }
@@ -568,37 +518,24 @@ export function AutomationsView(): React.ReactElement {
         {/* A DIAL, not a grid. This is the day — hour 23 is adjacent to hour 0,
             and drawing it as a straight line would put a cliff at midnight that
             belongs to the drawing rather than to the schedule. */}
-        <MarkField
-          layout="dial"
-          cols={WINDOW_HOURS}
-          rows={24}
-          magnitudes={cadence}
-          alerts={badHours}
-          hue={fieldHue(HUE)}
-        />
+        
       </Fold>
 
-      <Reveal>
+      
       <Band
-        flush
         title="next 24 hours"
         meta={`${fires.length} scheduled`}
       >
         <Timeline fires={fires} now={now} />
       </Band>
 
-      <BandRow cols="3-2" className="min-h-[30rem]">
-        <div className="flex flex-col gap-px bg-faint">
+      <BandRow>
+        <div>
           <Band
-            flush
-            className="shrink-0"
-            bodyClassName="max-h-[26rem] overflow-auto"
           >
             {list}
           </Band>
           <Band
-            className="flex min-h-0 flex-1 flex-col"
-            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
             title="schedule"
             meta={`${rows.length} triggers`}
           >
@@ -611,9 +548,6 @@ export function AutomationsView(): React.ReactElement {
           </Band>
         </div>
         <Band
-          flush
-          className="flex min-h-0 flex-col"
-          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
         >
           <Detail
             trigger={selected}
@@ -623,7 +557,7 @@ export function AutomationsView(): React.ReactElement {
           />
         </Band>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }

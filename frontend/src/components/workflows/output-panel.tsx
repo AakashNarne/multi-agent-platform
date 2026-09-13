@@ -1,17 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
+
 
 import { MarkdownContent } from "@/components/agents/markdown-content";
-import { describeEvent, eventTypeColor } from "@/components/runs/event-format";
-import { Blanking } from "@/components/panel/blanking";
-import { StatusReadout, type Status } from "@/components/panel/status-mark";
+import { describeEvent } from "@/components/runs/event-format";
+
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
 import type { WorkflowRunState } from "@/lib/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+
 
 /**
  * The drawer under the canvas: what the current run produced, and the raw
@@ -37,14 +36,6 @@ interface OutputPanelProps {
 
 type Tab = "result" | "activity";
 
-const RUN_STATUS: Record<WorkflowRunState["runStatus"], Status> = {
-  idle: "idle",
-  pending: "queued",
-  running: "running",
-  completed: "ok",
-  failed: "failed",
-};
-
 export function OutputPanel({
   runState,
   events,
@@ -62,43 +53,42 @@ export function OutputPanel({
     runState.runStatus === "running" || runState.runStatus === "pending";
 
   return (
-    <div className="shrink-0 border-t border-faint bg-panel">
-      <div className="flex h-6 items-center gap-2.5 border-b border-faint px-2.5">
+    <div>
+      <div>
         <button
           type="button"
           onClick={onToggle}
-          className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata transition-colors duration-motion-standard ease-morph hover:text-foreground"
           aria-expanded={expanded}
         >
           {expanded ? (
-            <ChevronDown className="size-3" strokeWidth={2} />
+            null
           ) : (
-            <ChevronUp className="size-3" strokeWidth={2} />
+            null
           )}
           output
         </button>
         {runState.runStatus === "idle" ? null : (
-          <StatusReadout status={RUN_STATUS[runState.runStatus]}>
+          <>
             {runState.runStatus}
-          </StatusReadout>
+          </>
         )}
-        <span className="font-mono text-[10px] text-metadata">
+        <span>
           {activeRunId.slice(0, 8)}
         </span>
         {running ? (
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-metadata">
+          <span>
             {connected ? "live" : "connecting…"}
           </span>
         ) : null}
         {streamError !== null ? (
-          <span className="min-w-0 truncate font-mono text-[10px] text-destructive">
+          <span>
             {streamError}
           </span>
         ) : null}
 
-        <div className="flex-1" />
+        <div />
 
-        <div className="flex border border-faint">
+        <div>
           <TabButton active={tab === "result"} onClick={() => setTab("result")}>
             result
           </TabButton>
@@ -110,24 +100,24 @@ export function OutputPanel({
           </TabButton>
         </div>
         <ToolButton onClick={onClose} aria-label="close output panel">
-          <X className="size-2.5" strokeWidth={2} />
+          
         </ToolButton>
       </div>
 
       {expanded ? (
         tab === "result" ? (
-          <div className="flex h-64 flex-col overflow-y-auto px-2.5 py-2">
+          <div>
             <ResultView runState={runState} nodeLabels={nodeLabels} />
-            <Blanking />
+            
           </div>
         ) : (
-          <div className="h-64">
+          <div>
             {events.length === 0 ? (
-              <div className="flex h-full flex-col">
-                <div className="px-2.5 py-2 font-mono text-[11px] text-metadata">
+              <div>
+                <div>
                   no events yet
                 </div>
-                <Blanking />
+                
               </div>
             ) : (
               <Tape tailKey={events.length}>
@@ -140,9 +130,8 @@ export function OutputPanel({
                         : ""
                     }
                     phase={family(e.type)}
-                    tone="muted"
                   >
-                    <span className={eventTypeColor(e.type)}>{e.type}</span>{" "}
+                    <span>{e.type}</span>{" "}
                     {describeEvent(e)}
                   </TapeRow>
                 ))}
@@ -174,7 +163,7 @@ function ResultView({
 
   if (runStatus === "failed" && runError) {
     return (
-      <div className="border border-destructive/30 bg-destructive/10 p-2 font-mono text-[11px] text-destructive">
+      <div>
         {runError}
       </div>
     );
@@ -192,7 +181,7 @@ function ResultView({
     failedEntries.length === 0
   ) {
     return (
-      <div className="font-mono text-[11px] text-metadata">
+      <div>
         {runStatus === "running" || runStatus === "pending"
           ? "running — results appear here as each step finishes"
           : "no output yet"}
@@ -211,12 +200,12 @@ function ResultView({
   if (soleEntry !== undefined) {
     const [nodeId, text] = soleEntry;
     return (
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
+      <div>
+        <div>
           <OutputLabel>{nodeLabels[nodeId] ?? nodeId}</OutputLabel>
           <CopyButton text={text} />
         </div>
-        <div className="text-[13px]">
+        <div>
           <MarkdownContent content={text} />
         </div>
       </div>
@@ -224,35 +213,35 @@ function ResultView({
   }
 
   return (
-    <div className="divide-y divide-faint border border-faint">
+    <div>
       {outputEntries.map(([nodeId, text]) => (
-        <div key={nodeId} className="bg-canvas p-2">
-          <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div key={nodeId}>
+          <div>
             <OutputLabel>
               {nodeLabels[nodeId] ?? nodeId}
               {nodeStatuses[nodeId] === "running" ? " · running" : ""}
             </OutputLabel>
             <CopyButton text={text} />
           </div>
-          <div className="text-[13px]">
+          <div>
             <MarkdownContent content={text} />
           </div>
         </div>
       ))}
       {failedEntries.map(([nodeId, err]) => (
-        <div key={nodeId} className="bg-destructive/10 p-2">
-          <OutputLabel className="text-destructive">
+        <div key={nodeId}>
+          <OutputLabel>
             {nodeLabels[nodeId] ?? nodeId} failed
           </OutputLabel>
-          <div className="mt-1 font-mono text-[11px] text-destructive">
+          <div>
             {err}
           </div>
         </div>
       ))}
       {skippedEntries.map(([nodeId, reason]) => (
-        <div key={nodeId} className="bg-canvas p-2 opacity-70">
+        <div key={nodeId}>
           <OutputLabel>{nodeLabels[nodeId] ?? nodeId} skipped</OutputLabel>
-          <div className="mt-1 font-mono text-[11px] text-metadata">
+          <div>
             {reason}
           </div>
         </div>
@@ -274,17 +263,11 @@ function family(type: string): string {
 
 function OutputLabel({
   children,
-  className,
 }: {
   children: React.ReactNode;
-  className?: string;
 }): React.ReactElement {
   return (
     <span
-      className={cn(
-        "min-w-0 truncate font-mono text-[10px] uppercase tracking-[0.08em] text-metadata",
-        className,
-      )}
     >
       {children}
     </span>
@@ -305,12 +288,6 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={cn(
-        "border-l border-faint px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors duration-motion-standard ease-morph first:border-l-0",
-        active
-          ? "bg-elevated text-foreground"
-          : "text-metadata hover:text-foreground",
-      )}
     >
       {children}
     </button>
@@ -330,9 +307,9 @@ function CopyButton({ text }: { text: string }): React.ReactElement {
       }}
     >
       {copied ? (
-        <Check className="size-2.5 text-accent-text" strokeWidth={2} />
+        null
       ) : (
-        <Copy className="size-2.5" strokeWidth={2} />
+        null
       )}
       {copied ? "copied" : "copy"}
     </ToolButton>

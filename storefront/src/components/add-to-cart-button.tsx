@@ -16,11 +16,10 @@ export function AddToCartButton(props: Props): React.ReactElement {
 
   if (inCart) {
     return (
-      <div className="space-y-2">
+      <div>
         <Button
           variant="outline"
           size="lg"
-          className="w-full"
           onClick={() => router.push("/cart")}
         >
           View cart →
@@ -28,7 +27,6 @@ export function AddToCartButton(props: Props): React.ReactElement {
         <Button
           variant="ghost"
           size="sm"
-          className="w-full"
           onClick={() => remove(props.listingId)}
         >
           Remove from cart
@@ -41,7 +39,6 @@ export function AddToCartButton(props: Props): React.ReactElement {
     <Button
       variant="accent"
       size="lg"
-      className="w-full"
       onClick={() => add(props)}
     >
       Add to cart

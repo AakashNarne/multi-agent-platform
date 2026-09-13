@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Pane } from "@/components/panel/pane";
 import { Readout } from "@/components/panel/readout";
-import { StatusMark } from "@/components/panel/status-mark";
+
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { describeEvent } from "@/components/runs/event-format";
 import {
@@ -19,7 +19,7 @@ import {
   useRunMessages,
 } from "@/lib/api/hooks";
 import type { RunRead } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+
 
 /**
  * The run detail, as a pane rather than a modal.
@@ -40,12 +40,6 @@ const TERMINAL_EVENT_TYPES = new Set([
   "run.failed",
   "run.cancelled",
 ]);
-
-const ROLE_TONE: Record<string, string> = {
-  assistant: "text-accent-text",
-  user: "text-state-running",
-  tool: "text-state-thinking",
-};
 
 export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement {
   const isTerminal =
@@ -75,7 +69,7 @@ export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement 
   if (run === null) {
     return (
       <Pane title="Run detail">
-        <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-metadata">
+        <p>
           select a run
         </p>
       </Pane>
@@ -84,22 +78,20 @@ export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement 
 
   return (
     <Pane
-      flush
       title={
-        <span className="flex min-w-0 items-center gap-2">
-          <StatusMark status={runStatus(run.status)} />
-          <span className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-foreground">
+        <span>
+          <span>{runStatus(run.status)}</span>
+          <span>
             {run.id.slice(0, 8)}
           </span>
-          <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+          <span>
             {run.type}
           </span>
         </span>
       }
       meta={<span>{run.status}</span>}
-      bodyClassName="flex flex-col"
     >
-      <div className="shrink-0 border-b border-faint p-3">
+      <div>
         <Readout label="target">{run.target_id.slice(0, 8)}</Readout>
         <Readout label="trigger">{run.trigger_type}</Readout>
         <Readout label="started">
@@ -119,21 +111,21 @@ export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement 
       </div>
 
       {run.error !== null ? (
-        <div className="shrink-0 border-b border-faint bg-destructive/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-destructive">
+        <div>
           {run.error}
         </div>
       ) : null}
 
       {!isTerminal ? (
-        <div className="flex min-h-0 shrink-0 flex-col border-b border-faint">
-          <div className="flex h-6 shrink-0 items-center justify-between border-b border-faint bg-panel px-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+        <div>
+          <div>
             <span>live events</span>
-            <span className="tabular-nums">
+            <span>
               {stream.connected ? "connected" : "connecting"} ·{" "}
               {stream.events.length}
             </span>
           </div>
-          <div className="max-h-40">
+          <div>
             <Tape tailKey={stream.events.length}>
               {stream.events.map((e, i) => (
                 <TapeRow
@@ -144,7 +136,6 @@ export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement 
                       : clockTime(new Date(e.ts * 1000).toISOString())
                   }
                   phase={e.type.split(".").slice(-1)[0]}
-                  tone={e.type.endsWith(".failed") ? "danger" : "default"}
                 >
                   {describeEvent(e)}
                 </TapeRow>
@@ -154,40 +145,39 @@ export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement 
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-6 shrink-0 items-center justify-between border-b border-faint bg-panel px-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+      <div>
+        <div>
           <span>messages</span>
-          <span className="tabular-nums">{messages.data?.length ?? 0}</span>
+          <span>{messages.data?.length ?? 0}</span>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div>
           {messages.isPending ? (
-            <p className="p-3 font-mono text-[11px] text-metadata">loading…</p>
+            <p>loading…</p>
           ) : messages.data === undefined || messages.data.length === 0 ? (
-            <p className="p-3 font-mono text-[11px] uppercase tracking-[0.08em] text-metadata">
+            <p>
               no messages
             </p>
           ) : (
             messages.data.map((m) => (
               <article
                 key={m.id}
-                className="border-b border-faint/60 px-3 py-2"
               >
-                <header className="mb-1 flex items-baseline gap-3 font-mono text-[10px] uppercase tracking-[0.08em]">
-                  <span className={cn(ROLE_TONE[m.role] ?? "text-metadata")}>
+                <header>
+                  <span>
                     {m.role}
                   </span>
                   {m.tokens_out > 0 ? (
-                    <span className="tabular-nums text-metadata">
+                    <span>
                       {m.tokens_in}→{m.tokens_out} tok
                     </span>
                   ) : null}
                   {m.latency_ms > 0 ? (
-                    <span className="tabular-nums text-metadata">
+                    <span>
                       {m.latency_ms}ms
                     </span>
                   ) : null}
                 </header>
-                <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-secondary">
+                <pre>
                   {m.content}
                 </pre>
               </article>

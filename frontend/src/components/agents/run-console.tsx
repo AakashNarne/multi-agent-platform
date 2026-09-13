@@ -2,29 +2,21 @@
 
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowUp,
-  Check,
-  Copy,
-  Download,
-  Pencil,
-  RotateCw,
-  Square,
-} from "lucide-react";
+
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TOOL_LABELS } from "@/components/agents/agent-form";
 import { MarkdownContent } from "@/components/agents/markdown-content";
 import { RunDialog } from "@/components/runs/run-dialog";
-import { Blanking } from "@/components/panel/blanking";
-import { CountUp } from "@/components/panel/count-up";
+
+
 import { Pane, PaneSection, PaneTitle } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Split } from "@/components/panel/split";
-import { StatusMark, type Status } from "@/components/panel/status-mark";
+import { type Status } from "@/components/runs/run-status";
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
-import { cn } from "@/lib/utils";
+
 import {
   useCancelRun,
   useRunAgent,
@@ -143,11 +135,6 @@ function num(source: Record<string, unknown>, key: string): number {
 function preview(text: string, max = 72): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max)}…` : flat;
-}
-
-/** Module-level so CountUp's effect isn't re-run by a new closure each render. */
-function durationOrDash(ms: number): string {
-  return ms === 0 ? "—" : duration(ms);
 }
 
 function duration(ms: number): string {
@@ -610,22 +597,19 @@ export function RunConsole({
 
   const transcript = (
     <Pane
-      flush
-      blank={false}
       title="transcript"
       meta={
         turns.length === 0
           ? "empty"
           : `${turns.length} turn${turns.length === 1 ? "" : "s"}`
       }
-      bodyClassName="flex flex-col overflow-auto"
     >
       {turns.length === 0 ? (
         subject === null ? null : (
           <Briefing subject={subject} />
         )
       ) : (
-        <div className="flex min-h-full flex-col">
+        <div>
           {turns.map((t) => (
             <TranscriptRow
               key={t.id}
@@ -636,7 +620,7 @@ export function RunConsole({
             />
           ))}
           <div ref={bottomRef} />
-          <Blanking />
+          
         </div>
       )}
     </Pane>
@@ -644,14 +628,11 @@ export function RunConsole({
 
   const telemetryPane = (
     <Pane
-      flush
       title="telemetry"
       meta={stream.error !== null ? "stream lost" : status}
-      blank={false}
-      bodyClassName="flex flex-col overflow-hidden"
     >
-      <div className="shrink-0 px-3 py-2">
-        <ReadoutGroup animateKey={activeRunId ?? runEnd ?? "idle"}>
+      <div>
+        <ReadoutGroup>
           {/*
             Counters spring to their new value rather than swapping to it: a
             run's telemetry is the one place in the app where numbers change
@@ -660,22 +641,22 @@ export function RunConsole({
             it reticks every frame, and springing a clock reads as lag.
           */}
           <Readout label="tokens in">
-            <CountUp value={telemetry.tokensIn} />
+            <span>{telemetry.tokensIn}</span>
           </Readout>
           <Readout label="tokens out">
-            <CountUp value={telemetry.tokensOut} />
+            <span>{telemetry.tokensOut}</span>
           </Readout>
           <Readout label="llm calls">
-            <CountUp value={telemetry.llmCalls} />
+            <span>{telemetry.llmCalls}</span>
           </Readout>
           <Readout label="llm time">
-            <CountUp value={telemetry.llmMs} format={durationOrDash} />
+            <span>{telemetry.llmMs}</span>
           </Readout>
           <Readout label="tool calls">
-            <CountUp value={telemetry.toolCalls} />
+            <span>{telemetry.toolCalls}</span>
           </Readout>
           <Readout label="tool time">
-            <CountUp value={telemetry.toolMs} format={durationOrDash} />
+            <span>{telemetry.toolMs}</span>
           </Readout>
           <Readout label="elapsed">
             {elapsedMs === null ? "—" : duration(elapsedMs)}
@@ -683,21 +664,21 @@ export function RunConsole({
         </ReadoutGroup>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col border-t border-faint">
-        <div className="flex h-6 shrink-0 items-center justify-between border-b border-faint bg-panel px-2.5">
+      <div>
+        <div>
           <PaneTitle>event tape</PaneTitle>
-          <span className="font-mono text-[10px] tabular-nums text-metadata">
+          <span>
             {tape.length}
           </span>
         </div>
         {tape.length === 0 ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <p className="px-2.5 py-1.5 font-mono text-[11px] text-metadata">
+          <div>
+            <p>
               {activeRunId === null
                 ? "no run on this console yet"
                 : "waiting for the first event"}
             </p>
-            <Blanking />
+            
           </div>
         ) : (
           <Tape tailKey={tape.length}>
@@ -706,7 +687,6 @@ export function RunConsole({
                 key={e.id}
                 time={shortClock(e.at)}
                 phase={e.phase}
-                tone={e.tone}
                 figure={e.figure}
               >
                 {e.text}
@@ -717,20 +697,20 @@ export function RunConsole({
       </div>
 
       {subject?.kind === "agent" ? (
-        <div className="flex max-h-[36%] min-h-0 shrink-0 flex-col border-t border-faint">
-          <div className="flex h-6 shrink-0 items-center justify-between border-b border-faint bg-panel px-2.5">
+        <div>
+          <div>
             <PaneTitle>earlier runs</PaneTitle>
-            <span className="font-mono text-[10px] tabular-nums text-metadata">
+            <span>
               {history.data?.length ?? 0}
             </span>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto">
+          <div>
             {history.isPending ? (
-              <p className="px-2.5 py-1.5 font-mono text-[11px] text-metadata">
+              <p>
                 loading
               </p>
             ) : history.data === undefined || history.data.length === 0 ? (
-              <p className="px-2.5 py-1.5 font-mono text-[11px] text-metadata">
+              <p>
                 this agent has not run before
               </p>
             ) : (
@@ -739,13 +719,12 @@ export function RunConsole({
                   key={r.id}
                   type="button"
                   onClick={() => setSelectedRun(r)}
-                  className="flex w-full items-baseline gap-2 border-b border-faint/40 px-2.5 py-1 text-left font-mono text-[11px] hover:bg-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
                 >
-                  <StatusMark status={runStatus(r)} />
-                  <span className="w-[52px] shrink-0 tabular-nums text-metadata">
+                  <span>{runStatus(r)}</span>
+                  <span>
                     {shortClock(new Date(r.created_at).getTime())}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-secondary">
+                  <span>
                     {typeof r.input.text === "string" && r.input.text !== ""
                       ? r.input.text
                       : "(empty)"}
@@ -764,31 +743,30 @@ export function RunConsole({
       <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
         <DialogContent
           aria-describedby={undefined}
-          className="flex h-[92dvh] max-h-[92dvh] w-[calc(100vw_-_3rem)] max-w-[1400px] flex-col gap-0 overflow-hidden bg-canvas p-0"
         >
           {/* The dialog's own close button is absolutely positioned at
               right-4/top-4; the header reserves that column with pr-12. */}
-          <header className="flex h-8 shrink-0 items-center gap-2.5 border-b border-faint bg-panel px-3 pr-12">
-            <StatusMark status={status} />
-            <DialogTitle className="truncate font-mono text-[11px] font-normal uppercase tracking-[0.1em] text-foreground">
+          <header>
+            <span>{status}</span>
+            <DialogTitle>
               {name ?? "agent"}
             </DialogTitle>
-            <span className="min-w-0 truncate font-mono text-[10px] text-metadata">
+            <span>
               {role}
             </span>
             {subject?.kind === "template" ? (
-              <span className="shrink-0 border border-faint px-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-accent-text">
+              <span>
                 preview
               </span>
             ) : null}
-            <span className="flex-1" />
+            <span />
             {activeRunId !== null ? (
               <ToolButton
                 onClick={stop}
                 disabled={cancelRun.isPending}
                 aria-label="Stop generating"
               >
-                <Square className="size-2.5" strokeWidth={2} /> stop
+                 stop
               </ToolButton>
             ) : null}
             <ToolButton
@@ -796,11 +774,11 @@ export function RunConsole({
               disabled={turns.length === 0}
               aria-label="Export conversation"
             >
-              <Download className="size-2.5" strokeWidth={1.75} /> export
+               export
             </ToolButton>
           </header>
 
-          <div className="min-h-0 flex-1">
+          <div>
             <Split
               storageKey="run-console"
               defaultRatio={0.64}
@@ -810,8 +788,8 @@ export function RunConsole({
             />
           </div>
 
-          <div className="flex shrink-0 items-end gap-2 border-t border-faint bg-panel px-3 py-2 focus-within:border-accent/40">
-            <span className="shrink-0 pb-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+          <div>
+            <span>
               msg
             </span>
             <textarea
@@ -826,15 +804,13 @@ export function RunConsole({
               placeholder={
                 busy ? "running…" : "type, then Enter — Shift+Enter for a line"
               }
-              className="max-h-40 flex-1 resize-none bg-transparent py-1 text-[13px] leading-relaxed outline-none placeholder:text-metadata"
             />
             <ToolButton
               onClick={send}
               disabled={busy || input.trim().length === 0}
               aria-label="Send message"
-              className="border-accent/50 text-accent-text hover:bg-accent hover:text-accent-foreground"
             >
-              <ArrowUp className="size-2.5" strokeWidth={2.25} /> send
+               send
             </ToolButton>
           </div>
         </DialogContent>
@@ -879,9 +855,9 @@ function Briefing({ subject }: { subject: ConsoleSubject }): React.ReactElement 
   const memoryOn = memory["enabled"] === true;
 
   return (
-    <div className="space-y-5 p-4">
-      <ReadoutGroup animateKey={isAgent ? subject.agent.id : subject.template.id}>
-        <Readout label="role" mono={false}>
+    <div>
+      <ReadoutGroup>
+        <Readout label="role">
           {isAgent ? subject.agent.role : subject.template.role}
         </Readout>
         {isAgent ? (
@@ -902,15 +878,14 @@ function Briefing({ subject }: { subject: ConsoleSubject }): React.ReactElement 
 
       <PaneSection label="tools" meta={String(tools.length)}>
         {tools.length === 0 ? (
-          <p className="py-1 font-mono text-[11px] text-metadata">
+          <p>
             none granted — this agent can only answer from the model
           </p>
         ) : (
-          <ul className="flex flex-wrap gap-1 pt-0.5">
+          <ul>
             {tools.map((t) => (
               <li
                 key={t}
-                className="border border-faint px-1.5 py-0.5 font-mono text-[11px] text-accent-text"
               >
                 {t}
               </li>
@@ -921,7 +896,7 @@ function Briefing({ subject }: { subject: ConsoleSubject }): React.ReactElement 
 
       {goals.trim() !== "" ? (
         <PaneSection label="goals">
-          <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+          <p>
             {goals}
           </p>
         </PaneSection>
@@ -929,7 +904,7 @@ function Briefing({ subject }: { subject: ConsoleSubject }): React.ReactElement 
 
       {instructions.trim() !== "" ? (
         <PaneSection label="instructions">
-          <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+          <p>
             {instructions}
           </p>
         </PaneSection>
@@ -971,35 +946,23 @@ function TranscriptRow({
 
   return (
     <div
-      className={cn(
-        "group flex gap-3 border-b border-faint/40 px-3 py-2",
-        isUser && "bg-panel/50",
-      )}
     >
-      <span className="w-[52px] shrink-0 pt-[3px] font-mono text-[10px] tabular-nums text-metadata">
+      <span>
         {clock(turn.at)}
       </span>
       <span
-        className={cn(
-          "w-[38px] shrink-0 pt-[3px] font-mono text-[10px] uppercase tracking-[0.08em]",
-          isUser ? "text-accent-text" : "text-metadata",
-        )}
       >
         {isUser ? "you" : "agent"}
       </span>
       <div
-        className={cn(
-          "min-w-0 flex-1 text-[13px] leading-relaxed",
-          turn.status === "error" ? "text-destructive" : "text-foreground",
-        )}
       >
         {streaming && turn.content.length === 0 ? (
-          <span className="font-mono text-[11px] text-metadata">
+          <span>
             {turn.activity ?? "thinking"}
             <Caret />
           </span>
         ) : turn.status === "error" || isUser ? (
-          <span className="whitespace-pre-wrap break-words">
+          <span>
             {turn.content}
           </span>
         ) : (
@@ -1009,25 +972,24 @@ function TranscriptRow({
           </>
         )}
       </div>
-      <div className="flex w-[56px] shrink-0 items-start justify-end gap-1 pt-[2px]">
+      <div>
         {turn.tokensOut !== undefined && turn.tokensOut > 0 ? (
-          <span className="font-mono text-[10px] tabular-nums text-metadata group-hover:hidden">
+          <span>
             {turn.tokensOut}
           </span>
         ) : null}
         {canAct ? (
-          <div className="hidden items-center gap-0.5 group-hover:flex">
+          <div>
             <button
               type="button"
               onClick={copy}
               aria-label="Copy message"
               title="Copy"
-              className="p-1 text-metadata hover:bg-hover hover:text-foreground"
             >
               {copied ? (
-                <Check className="size-3" strokeWidth={2} />
+                null
               ) : (
-                <Copy className="size-3" strokeWidth={1.75} />
+                null
               )}
             </button>
             {isUser ? (
@@ -1037,9 +999,8 @@ function TranscriptRow({
                 disabled={busy}
                 aria-label="Edit message"
                 title="Edit"
-                className="p-1 text-metadata hover:bg-hover hover:text-foreground disabled:opacity-40"
               >
-                <Pencil className="size-3" strokeWidth={1.75} />
+                
               </button>
             ) : (
               <button
@@ -1048,9 +1009,8 @@ function TranscriptRow({
                 disabled={busy}
                 aria-label="Regenerate response"
                 title="Regenerate"
-                className="p-1 text-metadata hover:bg-hover hover:text-foreground disabled:opacity-40"
               >
-                <RotateCw className="size-3" strokeWidth={1.75} />
+                
               </button>
             )}
           </div>
@@ -1065,7 +1025,6 @@ function Caret(): React.ReactElement {
   return (
     <span
       aria-hidden
-      className="ml-0.5 inline-block h-[11px] w-[5px] translate-y-[1px] animate-pulse-mark bg-accent align-baseline"
     />
   );
 }

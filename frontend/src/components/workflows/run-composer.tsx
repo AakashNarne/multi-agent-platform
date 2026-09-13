@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { Play } from "lucide-react";
+
 
 import { ToolButton } from "@/components/panel/toolbar";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+
 
 export type ComposerMode = "simple" | "json";
 
@@ -42,9 +42,9 @@ export function RunComposer({
   jsonError,
 }: RunComposerProps): React.ReactElement {
   return (
-    <div className="shrink-0 border-t border-faint bg-panel px-2.5 py-2">
-      <div className="flex items-start gap-2">
-        <span className="shrink-0 pt-1.5 font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+    <div>
+      <div>
+        <span>
           {mode === "simple" ? "ask" : "inputs"}
         </span>
         {mode === "simple" ? (
@@ -56,20 +56,18 @@ export function RunComposer({
             }}
             placeholder="a question for the first step…"
             aria-label="Question for this workflow"
-            className="h-7 flex-1 border-faint bg-canvas px-2 text-[12px]"
           />
         ) : (
-          <div className="flex-1 space-y-1">
+          <div>
             <Textarea
               rows={3}
-              className="border-faint bg-canvas font-mono text-xs"
               value={inputsJson}
               onChange={(e) => setInputsJson(e.target.value)}
               placeholder='{ "text": "hello" }'
               aria-label="Run inputs as JSON"
             />
             {jsonError !== null ? (
-              <div className="font-mono text-[11px] text-destructive">
+              <div>
                 {jsonError}
               </div>
             ) : null}
@@ -78,24 +76,23 @@ export function RunComposer({
         <ToolButton
           onClick={onRun}
           disabled={running || disabled}
-          className="h-7 border-accent/50 px-2 text-accent-text hover:bg-accent hover:text-accent-foreground"
         >
-          <Play className="size-2.5" strokeWidth={2} />
+          
           {running ? "starting" : "run"}
         </ToolButton>
       </div>
-      <div className="mt-1 flex items-center justify-between gap-3 pl-[38px]">
-        <span className="min-w-0 truncate font-mono text-[10px] text-metadata">
+      <div>
+        <span>
           {mode === "simple" ? (
             <>
               passed to the first step as{" "}
-              <span className="text-accent-text">{"{{ inputs.text }}"}</span> —
+              <span>{"{{ inputs.text }}"}</span> —
               running saves first
             </>
           ) : (
             <>
               sent as the inputs object — templates read{" "}
-              <span className="text-accent-text">
+              <span>
                 {"{{ inputs.<key> }}"}
               </span>
             </>
@@ -104,12 +101,6 @@ export function RunComposer({
         <button
           type="button"
           onClick={() => setMode(mode === "simple" ? "json" : "simple")}
-          className={cn(
-            "shrink-0 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors duration-motion-standard ease-morph",
-            mode === "json"
-              ? "text-accent-text"
-              : "text-metadata hover:text-foreground",
-          )}
         >
           {mode === "simple" ? "json inputs" : "simple question"}
         </button>

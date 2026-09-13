@@ -1,18 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { RefreshCw } from "lucide-react";
+
 
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
+import { Fold } from "@/components/panel/fold";
+
+
+
 import { Pane } from "@/components/panel/pane";
 import { DataTable, type Column } from "@/components/panel/data-table";
-import { StatusMark } from "@/components/panel/status-mark";
+
 import { Meter } from "@/components/panel/meter";
-import { Blanking } from "@/components/panel/blanking";
+
 import { Segmented, ToolButton } from "@/components/panel/toolbar";
 import { RunDetail } from "@/components/runs/run-detail";
 import {
@@ -22,7 +22,7 @@ import {
 } from "@/components/runs/run-status";
 import { useRuns } from "@/lib/api/hooks";
 import type { RunRead } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+
 
 /**
  * Runs: the window's shape at the top, the whole history on the left, one
@@ -78,9 +78,6 @@ function histogram(runs: readonly RunRead[], hours: number): number[] {
   return out;
 }
 
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 4;
-
 export function RunsView(): React.ReactElement {
   const [type, setType] = React.useState<TypeFilter>("any");
   const [status, setStatus] = React.useState<StatusFilter>("any");
@@ -109,20 +106,20 @@ export function RunsView(): React.ReactElement {
       key: "status",
       header: "",
       width: "20px",
-      render: (r) => <StatusMark status={runStatus(r.status)} />,
+      render: (r) => <span>{runStatus(r.status)}</span>,
     },
     {
       key: "id",
       header: "run",
       width: "80px",
       numeric: true,
-      render: (r) => <span className="text-metadata">{r.id.slice(0, 8)}</span>,
+      render: (r) => <span>{r.id.slice(0, 8)}</span>,
     },
     {
       key: "type",
       header: "type",
       width: "72px",
-      render: (r) => <span className="text-secondary">{r.type}</span>,
+      render: (r) => <span>{r.type}</span>,
     },
     {
       key: "state",
@@ -130,13 +127,6 @@ export function RunsView(): React.ReactElement {
       width: "80px",
       render: (r) => (
         <span
-          className={cn(
-            r.status === "failed" && "text-destructive",
-            r.status === "completed" && "text-secondary",
-            r.status !== "failed" &&
-              r.status !== "completed" &&
-              "text-metadata",
-          )}
         >
           {r.status}
         </span>
@@ -146,7 +136,7 @@ export function RunsView(): React.ReactElement {
       key: "trigger",
       header: "trigger",
       width: "76px",
-      render: (r) => <span className="text-metadata">{r.trigger_type}</span>,
+      render: (r) => <span>{r.trigger_type}</span>,
     },
     {
       key: "age",
@@ -155,7 +145,7 @@ export function RunsView(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (r) => (
-        <span className="text-metadata">{relativeTime(r.created_at)}</span>
+        <span>{relativeTime(r.created_at)}</span>
       ),
     },
     {
@@ -165,7 +155,7 @@ export function RunsView(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (r) => (
-        <span className="text-secondary">
+        <span>
           {duration(r.started_at, r.completed_at)}
         </span>
       ),
@@ -173,10 +163,6 @@ export function RunsView(): React.ReactElement {
   ];
 
   const hist = React.useMemo(() => histogram(rows, hours), [rows, hours]);
-  const failedHist = React.useMemo(
-    () => histogram(rows.filter((r) => r.status === "failed"), hours),
-    [rows, hours],
-  );
   const failed = rows.filter((r) => r.status === "failed").length;
   const live = rows.filter(
     (r) => r.status === "running" || r.status === "pending",
@@ -184,7 +170,6 @@ export function RunsView(): React.ReactElement {
 
   const list = (
     <Pane
-      flush
       title="runs"
       meta={
         <>
@@ -216,17 +201,13 @@ export function RunsView(): React.ReactElement {
             onClick={() => void runs.refetch()}
             aria-label="Refresh runs"
           >
-            <RefreshCw
-              className={cn("size-3", runs.isFetching && "animate-spin")}
-              strokeWidth={1.75}
-            />
+            
           </ToolButton>
         </>
       }
-      blank={false}
     >
         {runs.isError ? (
-          <p className="p-3 font-mono text-dense text-destructive">
+          <p>
             failed to load runs: {runs.error.message}
           </p>
         ) : (
@@ -241,24 +222,6 @@ export function RunsView(): React.ReactElement {
           />
         )}
     </Pane>
-  );
-
-  /* Bucket height against the busiest bucket in the window. An empty bucket
-     keeps a one-mark base: "nothing ran then" is a real answer and must not
-     look like missing data. */
-  const throughput = React.useMemo(() => {
-    const peak = Math.max(0, ...hist);
-    if (peak === 0) return hist.map(() => 0.06);
-    return hist.map((n) => (n === 0 ? 0.06 : n / peak));
-  }, [hist]);
-
-  /* A bucket turns to the failure hue only when failure was the MAJORITY of
-     what happened in it. Colouring any bucket that contains one failure makes
-     a healthy install look like a red wall. */
-  const badBuckets = React.useMemo(
-    () =>
-      hist.map((n, i) => n > 0 && (failedHist[i] ?? 0) * 2 > n),
-    [hist, failedHist],
   );
 
   const windowLabel =
@@ -282,13 +245,12 @@ export function RunsView(): React.ReactElement {
   return (
     <RouteShell>
       <Fold
-        hue={HUE}
         headline={headline}
         lede={lede}
         figures={[
-          { label: `runs · ${windowLabel}`, value: <CountUp value={rows.length} /> },
-          { label: "in flight", value: <CountUp value={live} /> },
-          { label: "failed", value: <CountUp value={failed} /> },
+          { label: `runs · ${windowLabel}`, value: <span>{rows.length}</span> },
+          { label: "in flight", value: <span>{live}</span> },
+          { label: "failed", value: <span>{failed}</span> },
           {
             label: "failure rate",
             value:
@@ -297,21 +259,14 @@ export function RunsView(): React.ReactElement {
                 : `${Math.round((failed / rows.length) * 100)}%`,
           },
         ]}
-        fit="cover"
       >
         {/* A GRID, not a dial. The window has a start and an end that are not
             the same instant — 6 hours, 7 days — so it does not close, and
             wrapping it would put a seam where the data has none. */}
-        <MarkField
-          layout="grid"
-          cols={hist.length}
-          magnitudes={throughput}
-          alerts={badBuckets}
-          hue={fieldHue(HUE)}
-        />
+        
       </Fold>
 
-      <Reveal>
+      
       {/*
         `items-stretch` on the row is what keeps these two level: the table is
         bounded by its own scroller, and the detail pane's `h-full` then
@@ -326,7 +281,7 @@ export function RunsView(): React.ReactElement {
         full at any data volume — and it is bounded rather than viewport-sized,
         so the page still scrolls past it.
       */}
-      <BandRow cols="3-2" className="min-h-[30rem]">
+      <BandRow>
         {/*
           The left column is two stacked bands, not one stretched one. A run
           list is short on a quiet install, and a single band forced to match
@@ -334,23 +289,18 @@ export function RunsView(): React.ReactElement {
           about — so the leftover column height goes to a real breakdown of the
           same window instead of to nothing.
         */}
-        <div className="flex flex-col gap-px bg-faint">
+        <div>
           <Band
-            flush
-            className="shrink-0"
-            bodyClassName="max-h-[34rem] overflow-auto"
           >
             {list}
           </Band>
           <Band
-            className="flex min-h-0 flex-1 flex-col"
-            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
             title="window breakdown"
             meta={`${rows.length} runs`}
           >
-            <div className="grid grid-cols-1 gap-x-8 gap-y-4 xl:grid-cols-2">
+            <div>
               <div>
-                <p className="mb-1.5 border-b border-faint pb-1 font-mono text-label uppercase text-metadata">
+                <p>
                   by state
                 </p>
                 {mix(rows, (r) => r.status).map(([k, n, max]) => (
@@ -358,7 +308,7 @@ export function RunsView(): React.ReactElement {
                 ))}
               </div>
               <div>
-                <p className="mb-1.5 border-b border-faint pb-1 font-mono text-label uppercase text-metadata">
+                <p>
                   by trigger
                 </p>
                 {mix(rows, (r) => r.trigger_type).map(([k, n, max]) => (
@@ -366,18 +316,15 @@ export function RunsView(): React.ReactElement {
                 ))}
               </div>
             </div>
-            <Blanking className="mt-4" />
+            
           </Band>
         </div>
         <Band
-          flush
-          className="flex h-[44rem] min-h-0 flex-col"
-          bodyClassName="flex min-h-0 flex-1 flex-col"
         >
           <RunDetail run={selected} />
         </Band>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }

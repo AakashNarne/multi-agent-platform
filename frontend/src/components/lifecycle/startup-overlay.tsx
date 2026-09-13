@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { Button } from "@/components/ui/button";
 import { useAppLifecycle } from "@/lib/tauri/use-app-lifecycle";
-import { cn } from "@/lib/utils";
+
 
 /** Where "Install Homebrew" sends the user (opened via the Rust command). */
 const HOMEBREW_URL = "https://brew.sh";
@@ -79,13 +79,8 @@ export function StartupOverlay(): React.ReactElement | null {
   return (
     <div
       aria-live="polite"
-      className={cn(
-        "fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-canvas",
-        "transition-opacity duration-long ease-apple",
-        ready ? "pointer-events-none opacity-0" : "opacity-100",
-      )}
     >
-      <div className="text-sm font-semibold tracking-tight">
+      <div>
         Multi-Agent Platform
       </div>
 
@@ -96,10 +91,9 @@ export function StartupOverlay(): React.ReactElement | null {
           onRetry={retry}
         />
       ) : (
-        <div className="flex items-center gap-2 text-xs text-muted">
+        <div>
           {!ready ? (
             <span
-              className="size-3 animate-spin border border-faint border-t-accent"
               aria-hidden
             />
           ) : null}
@@ -124,20 +118,20 @@ function StartupError({
   const isLogDetail = kind === "infra-failed" || kind === "backend-failed";
 
   return (
-    <div className="flex max-w-md flex-col items-center gap-3 px-6 text-center">
-      <p className="text-sm font-medium text-state-failed">{HEADLINE[kind]}</p>
+    <div>
+      <p>{HEADLINE[kind]}</p>
 
       {detail ? (
         isLogDetail ? (
-          <pre className="max-h-40 w-full overflow-auto whitespace-pre-wrap break-words border border-faint bg-panel/60 p-3 text-left font-mono text-[11px] leading-relaxed text-muted">
+          <pre>
             {detail}
           </pre>
         ) : (
-          <p className="text-xs text-muted">{detail}</p>
+          <p>{detail}</p>
         )
       ) : null}
 
-      <div className="flex items-center gap-2">
+      <div>
         {kind === "infra-missing" ? (
           <Button
             variant="outline"

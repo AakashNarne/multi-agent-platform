@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { Section } from "@/components/layout/section";
-import { Stack } from "@/components/layout/stack";
+
 import { Eyebrow } from "@/components/layout/section-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -79,53 +79,45 @@ export default async function AccountPage(): Promise<React.ReactElement> {
   const hasPro = licenses.some((l) => l.tier === "pro" && l.status === "active");
 
   return (
-    <Section rhythm="default" width="wide">
-      <Stack gap="sm">
+    <Section>
+      
         <Eyebrow>Account</Eyebrow>
-        <h1 className="font-display text-4xl font-bold tracking-tightest">
+        <h1>
           Hello, {name}.
         </h1>
-        <p className="text-sm leading-relaxed text-muted">
-          Signed in as <span className="font-mono">{email}</span>.
+        <p>
+          Signed in as <span>{email}</span>.
         </p>
-      </Stack>
+      
 
-      <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div>
         <Panel title="Licenses">
           {licenses.length === 0 ? (
-            <p className="text-sm leading-relaxed text-muted">
+            <p>
               No license issued yet. Buy a Basic license on{" "}
               <a
                 href="/pricing"
-                className="text-accent-text underline underline-offset-4"
               >
                 the pricing page
               </a>{" "}
               — your key appears here once the Stripe webhook clears.
             </p>
           ) : (
-            <ul className="space-y-3">
+            <ul>
               {licenses.map((l) => (
                 <li key={l.id}>
-                  <div className="flex items-center gap-2 text-sm">
+                  <div>
                     <Badge
-                      variant={l.tier === "pro" ? "accent" : "outline"}
-                      className="uppercase"
                     >
                       {l.tier}
                     </Badge>
                     <span
-                      className={
-                        l.status === "active"
-                          ? "text-foreground"
-                          : "text-destructive"
-                      }
                     >
                       {l.status}
                     </span>
                   </div>
-                  <div className="mt-1 font-mono text-xs text-muted">{l.id}</div>
-                  <div className="mt-1 text-[10px] text-muted">
+                  <div>{l.id}</div>
+                  <div>
                     Issued {new Date(l.issued_at).toLocaleDateString()}
                     {l.last_validated_at ? (
                       <>
@@ -142,7 +134,7 @@ export default async function AccountPage(): Promise<React.ReactElement> {
         </Panel>
 
         <Panel title="Marketplace listings">
-          <p className="text-sm leading-relaxed text-muted">
+          <p>
             {hasPro
               ? "Pro tier active — publish listings through the platform API. A web UI for managing them is coming."
               : "Upgrade to Pro to publish marketplace listings. Pro holders keep 83% of every sale."}
@@ -150,23 +142,23 @@ export default async function AccountPage(): Promise<React.ReactElement> {
         </Panel>
 
         <Panel title="Stripe Connect (creator payouts)">
-          <p className="text-sm leading-relaxed text-muted">
+          <p>
             {hasPro
               ? "Connect a bank account so marketplace sales pay out to you — 83% of each sale. One-time onboarding, handled by Stripe."
               : "Pro tier required. Buy Pro first."}
           </p>
           {hasPro ? (
-            <div className="mt-4">
+            <div>
               <ConnectOnboardingButton email={email} />
             </div>
           ) : null}
         </Panel>
 
         <Panel title="Session">
-          <p className="text-sm leading-relaxed text-muted">
+          <p>
             Signed in via a NextAuth JWT in a cookie. Signing out clears it.
           </p>
-          <form action={handleSignOut} className="mt-4">
+          <form action={handleSignOut}>
             <Button type="submit" variant="outline">
               Sign out
             </Button>
@@ -175,8 +167,8 @@ export default async function AccountPage(): Promise<React.ReactElement> {
       </div>
 
       {orders.length > 0 ? (
-        <div className="mt-10">
-          <Eyebrow className="mb-3">Order history</Eyebrow>
+        <div>
+          <Eyebrow>Order history</Eyebrow>
           <Card padding="none">
             <Table>
               <THead>
@@ -191,27 +183,20 @@ export default async function AccountPage(): Promise<React.ReactElement> {
               <TBody>
                 {orders.map((o) => (
                   <TR key={o.id}>
-                    <TD className="font-mono text-xs text-muted">
+                    <TD>
                       {o.id.slice(0, 8)}
                     </TD>
-                    <TD className="text-xs">{o.kind.replace(/_/g, " ")}</TD>
-                    <TD numeric className="font-mono text-xs">
+                    <TD>{o.kind.replace(/_/g, " ")}</TD>
+                    <TD numeric>
                       {formatPrice(o.amount_cents, o.currency)}
                     </TD>
                     <TD>
                       <Badge
-                        variant={
-                          o.status === "paid"
-                            ? "accent"
-                            : o.status === "failed"
-                              ? "destructive"
-                              : "outline"
-                        }
                       >
                         {o.status}
                       </Badge>
                     </TD>
-                    <TD className="text-xs text-muted">
+                    <TD>
                       {new Date(o.created_at).toLocaleString()}
                     </TD>
                   </TR>
@@ -239,7 +224,7 @@ function Panel({
   return (
     <Card variant="raised" padding="md">
       <Eyebrow>{title}</Eyebrow>
-      <div className="mt-3">{children}</div>
+      <div>{children}</div>
     </Card>
   );
 }

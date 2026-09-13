@@ -1,4 +1,16 @@
-import type { Status } from "@/components/panel/status-mark";
+/**
+ * The display vocabulary for a run's state. Deliberately not the backend's set
+ * — `pending` is a queue position, which this calls `queued`, and `completed`
+ * is an outcome, which this calls `ok`.
+ */
+export type Status =
+  | "idle"
+  | "queued"
+  | "running"
+  | "ok"
+  | "failed"
+  | "cancelled";
+
 import type { RunRead } from "@/lib/api/types";
 
 /**

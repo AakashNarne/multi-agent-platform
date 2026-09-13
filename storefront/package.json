@@ -15,17 +15,10 @@
     "@sentry/nextjs": "^10.57.0",
     "@stripe/react-stripe-js": "^2.8.0",
     "@stripe/stripe-js": "^4.8.0",
-    "animejs": "^4.5.0",
-    "class-variance-authority": "^0.7.0",
-    "clsx": "^2.1.1",
-    "geist": "^1.7.2",
-    "lucide-react": "^0.452.0",
     "next": "14.2.15",
     "next-auth": "5.0.0-beta.22",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "tailwind-merge": "^2.5.4",
-    "tailwindcss-animate": "^1.0.7",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
@@ -36,7 +29,6 @@
     "eslint": "^8.57.1",
     "eslint-config-next": "14.2.15",
     "postcss": "^8.4.47",
-    "tailwindcss": "^3.4.13",
     "typescript": "^5.6.3"
   },
   "packageManager": "pnpm@9.12.1",

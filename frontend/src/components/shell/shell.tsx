@@ -8,14 +8,9 @@ import { Finder } from "@/components/shell/finder";
 import { Rail } from "@/components/shell/rail";
 
 /**
- * The app frame: a fixed status rail, a fixed sidebar, and one scrolling work
- * area. The page itself never scrolls (`h-[100dvh]` + `overflow-hidden`), so
- * the rail and the nav are always on screen and it is `<main>` that scrolls.
- *
- * That last detail is load-bearing beyond layout: anime.js's Scroll Observer
- * defaults to the window, which in this shell can never scroll, so every
- * scroll-linked animation resolves this container instead. See
- * lib/motion/scroll.ts.
+ * The app frame: a status rail, the primary navigation, and the work area.
+ * The fixed-viewport layout went with the design reset, so the document
+ * scrolls normally.
  *
  * The finder's open state lives here rather than in a store because exactly two
  * things open it — ⌘K and the sidebar button — and both are inside this tree.
@@ -62,14 +57,12 @@ export function Shell({ children }: { children: React.ReactNode }): React.ReactE
   return (
     <div
       data-hydrated={hydrated ? "true" : undefined}
-      className="flex h-[100dvh] flex-col overflow-hidden bg-canvas"
     >
       <Rail />
-      <div className="flex min-h-0 flex-1">
+      <div>
         <Sidebar onOpenFinder={openFinder} />
         <main
           data-scroll-root
-          className="relative min-h-0 min-w-0 flex-1 overflow-y-auto"
         >
           {children}
         </main>

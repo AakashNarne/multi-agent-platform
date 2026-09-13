@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import {
-  Background,
   Controls,
   MarkerType,
   MiniMap,
@@ -20,11 +19,11 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Check, Plus, Trash2 } from "lucide-react";
 
-import { Blanking } from "@/components/panel/blanking";
+
+
 import { PaneSection, PaneTitle } from "@/components/panel/pane";
-import { StatusReadout } from "@/components/panel/status-mark";
+
 import { ToolButton } from "@/components/panel/toolbar";
 import { Input } from "@/components/ui/input";
 import { EdgeInspector, NodeInspector } from "@/components/workflows/inspector";
@@ -37,8 +36,6 @@ import {
   RunComposer,
   type ComposerMode,
 } from "@/components/workflows/run-composer";
-import { graphArrival } from "@/lib/motion/sequences";
-import { useAnimeScope } from "@/lib/motion/use-anime-scope";
 import { deriveRunState } from "@/lib/workflows/run-state";
 import {
   defToFlow,
@@ -93,51 +90,6 @@ function BuilderInner({
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [activeRunId, setActiveRunId] = React.useState<string | null>(null);
 
-  /*
-   * The graph draws itself once per hydration — not on every nodes/edges
-   * change, which would re-draw the whole DAG each time a node is dragged a
-   * pixel. The counter is bumped where the definition is loaded, so it also
-   * fires when the operator navigates between two workflows without the
-   * component unmounting.
-   */
-  const [arrivalSeq, setArrivalSeq] = React.useState(0);
-  const { ref: canvasRef } = useAnimeScope<HTMLDivElement>(
-    (self) => {
-      const root = self.root as HTMLDivElement | null;
-      if (root === null || arrivalSeq === 0 || document.hidden) return;
-      /*
-       * React Flow keeps its own store and paints nodes and edge paths a
-       * render or two after the `nodes`/`edges` props change, so this effect
-       * fires against an empty canvas. Wait for the paths to exist, then
-       * construct the drawables INSIDE the scope (self.add) so the scope still
-       * owns the stroke-dasharray they write.
-       */
-      let frame = 0;
-      let sinceNodes = 0;
-      let raf = 0;
-      const wait = (): void => {
-        // Edges mount after nodes, so seeing a node is not enough — a few
-        // frames of grace after the first node is what gets the edge paths
-        // into the same sequence instead of leaving them undrawn.
-        const hasEdge = root.querySelector(".react-flow__edge-path") !== null;
-        const hasNode = root.querySelector(".react-flow__node") !== null;
-        if (hasNode) sinceNodes += 1;
-        if (hasEdge || sinceNodes > 4 || frame++ > 90) {
-          if (hasEdge || hasNode) {
-            self.add(() => {
-              graphArrival(root);
-            });
-          }
-          return;
-        }
-        raf = requestAnimationFrame(wait);
-      };
-      raf = requestAnimationFrame(wait);
-      return () => cancelAnimationFrame(raf);
-    },
-    [arrivalSeq],
-  );
-
   // Composer state
   const [composerMode, setComposerMode] =
     React.useState<ComposerMode>("simple");
@@ -182,7 +134,6 @@ function BuilderInner({
     );
     setNodes(rfNodes);
     setEdges(rfEdges);
-    setArrivalSeq((n) => n + 1);
     const forms = Object.fromEntries(
       workflow.data.definition.nodes.map((n) => [
         n.id,
@@ -491,11 +442,11 @@ function BuilderInner({
   const selectedNodeForm = selectedNode ? nodeForms[selectedNode] : undefined;
 
   if (workflow.isPending || agents.isPending) {
-    return <div className="text-sm text-muted p-6">loading workflow…</div>;
+    return <div>loading workflow…</div>;
   }
   if (workflow.isError) {
     return (
-      <div role="alert" className="text-sm text-destructive p-6">
+      <div role="alert">
         Failed to load workflow: {workflow.error.message}
       </div>
     );
@@ -504,58 +455,59 @@ function BuilderInner({
   const showConnectHint = nodes.length >= 2 && edges.length === 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div>
       {/* Toolbar. A 32px strip, not a form row: the shell above it is 24px of
           chrome and a 40px toolbar here made the canvas start a third of the
           way down the viewport. */}
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-faint bg-panel px-2.5">
+      <div>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="h-6 w-56 border-faint bg-canvas px-2 font-mono text-[11px]"
           placeholder="workflow name"
           aria-label="Workflow name"
         />
         <Input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="h-6 max-w-md flex-1 border-faint bg-canvas px-2 font-mono text-[11px]"
           placeholder="description (optional)"
           aria-label="Workflow description"
         />
-        <div className="flex-1" />
-        <StatusReadout status={isDirty ? "queued" : "ok"}>
+        <div />
+        
           {isDirty ? "unsaved" : justSaved ? "saved" : "in sync"}
-        </StatusReadout>
+        
         <ToolButton onClick={addNode} disabled={!agents.data?.length}>
-          <Plus className="size-2.5" strokeWidth={1.75} /> step
+           step
         </ToolButton>
         <ToolButton
           onClick={() => void save()}
           disabled={updateMutation.isPending || !isDirty}
-          className={isDirty ? "border-accent/50 text-accent-text" : undefined}
         >
-          <Check className="size-2.5" strokeWidth={1.75} />
+          
           {updateMutation.isPending ? "saving" : "save"}
         </ToolButton>
         <ToolButton
           onClick={deleteWf}
           aria-label="delete workflow"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
-          <Trash2 className="size-2.5" strokeWidth={1.75} /> delete
+           delete
         </ToolButton>
       </div>
 
       {saveError !== null ? (
-        <div className="shrink-0 border-b border-faint bg-destructive/10 px-2.5 py-1.5 font-mono text-[11px] text-destructive">
+        <div>
           {saveError}
         </div>
       ) : null}
 
       {/* Canvas + side panel */}
-      <div className="flex-1 flex min-h-0">
-        <div ref={canvasRef} className="flex-1 min-w-0 bg-canvas">
+      <div>
+        {/* The one inline style left in the app. React Flow measures its
+            container and its own stylesheet sizes the canvas to 100% of it, so
+            a container with no height gives a canvas with no hit area: nodes
+            paint but nothing pans, zooms or drags. This is sizing the library
+            requires, not decoration. */}
+        <div style={{ height: "70vh" }}>
           <ReactFlow
             nodes={nodes.map((n) => ({
               ...n,
@@ -566,13 +518,7 @@ function BuilderInner({
                 outputPreview: previewOf(runState.nodeOutputs[n.data.nodeKey]),
               },
             }))}
-            edges={edges.map((e) => ({
-              ...e,
-              style:
-                e.id === selectedEdge
-                  ? { stroke: "hsl(var(--accent))", strokeWidth: 2 }
-                  : e.style,
-            }))}
+            edges={edges}
             nodeTypes={nodeTypes}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
@@ -591,39 +537,23 @@ function BuilderInner({
             defaultEdgeOptions={{
               type: "smoothstep",
               markerEnd: { type: MarkerType.ArrowClosed },
-              style: { stroke: "hsl(var(--text-muted))", strokeWidth: 1.5 },
-            }}
-            connectionLineStyle={{
-              stroke: "hsl(var(--accent))",
-              strokeWidth: 2,
             }}
             proOptions={{ hideAttribution: true }}
           >
-            {/*
- No colorMode prop: the canvas follows the document theme through
- the --xy-* overrides in globals.css. Setting it would re-enable
- the vendor's hardcoded palette, which outranks those overrides.
- */}
-            <Background gap={16} />
-            <Controls className="border border-faint bg-panel" showInteractive={false} />
-            <MiniMap
-              className="!border !border-faint !bg-panel"
-              maskColor="hsl(var(--bg-canvas) / 0.6)"
-              nodeColor="hsl(var(--accent))"
-              pannable
-            />
+            <Controls showInteractive={false} />
+            <MiniMap pannable />
             {nodes.length === 0 ? (
               <Panel position="top-center">
-                <div className="flex flex-col items-center gap-2 border border-faint bg-panel px-4 py-3 text-center">
-                  <span className="font-mono text-[11px] text-secondary">
+                <div>
+                  <span>
                     this workflow has no steps
                   </span>
                   <ToolButton onClick={addNode} disabled={!agents.data?.length}>
-                    <Plus className="size-2.5" strokeWidth={1.75} /> add the
+                     add the
                     first step
                   </ToolButton>
                   {!agents.data?.length ? (
-                    <span className="font-mono text-[10px] text-metadata">
+                    <span>
                       configure an agent first — My agents
                     </span>
                   ) : null}
@@ -631,10 +561,10 @@ function BuilderInner({
               </Panel>
             ) : showConnectHint ? (
               <Panel position="top-center">
-                <div className="border border-faint bg-panel px-2.5 py-1.5 font-mono text-[11px] text-metadata">
+                <div>
                   drag from the handle at the{" "}
-                  <span className="text-foreground">bottom</span> of a step to
-                  the one at the <span className="text-foreground">top</span> of
+                  <span>bottom</span> of a step to
+                  the one at the <span>top</span> of
                   the next
                 </div>
               </Panel>
@@ -642,8 +572,8 @@ function BuilderInner({
           </ReactFlow>
         </div>
 
-        <aside className="flex w-72 shrink-0 flex-col border-l border-faint bg-panel">
-          <div className="flex h-6 shrink-0 items-center justify-between border-b border-faint px-2.5">
+        <aside>
+          <div>
             <PaneTitle>
               {selectedNode !== null && selectedNodeForm !== undefined
                 ? "step"
@@ -651,11 +581,11 @@ function BuilderInner({
                   ? "connection"
                   : "builder"}
             </PaneTitle>
-            <span className="font-mono text-[10px] tabular-nums text-metadata">
+            <span>
               {nodes.length}n · {edges.length}e
             </span>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+          <div>
           {selectedNode && selectedNodeForm ? (
             <NodeInspector
               nodeId={selectedNode}
@@ -692,12 +622,6 @@ function BuilderInner({
                       ? {
                           ...e,
                           label: cond ?? undefined,
-                          style: {
-                            stroke: cond
-                              ? "hsl(var(--accent))"
-                              : "hsl(var(--text-muted))",
-                            strokeWidth: 1.5,
-                          },
                           data: { condition: cond },
                         }
                       : e,
@@ -714,7 +638,7 @@ function BuilderInner({
           ) : (
             <BuilderHelp />
           )}
-          <Blanking />
+          
           </div>
         </aside>
       </div>
@@ -753,9 +677,9 @@ function BuilderInner({
 
 function BuilderHelp(): React.ReactElement {
   return (
-    <div className="space-y-4">
+    <div>
       <PaneSection label="how it works">
-        <ol className="list-decimal space-y-1 pl-4 pt-0.5 text-[11px] leading-relaxed text-secondary">
+        <ol>
           <li>Add steps and pick an agent for each one.</li>
           <li>
             Connect steps by dragging between the handles — the output of one
@@ -765,19 +689,19 @@ function BuilderHelp(): React.ReactElement {
         </ol>
       </PaneSection>
 
-      <p className="text-[11px] leading-relaxed text-metadata">
+      <p>
         Click a step or connection to edit it here. Click the canvas to
         deselect.
       </p>
 
       <PaneSection label="templates">
-        <p className="pt-0.5 text-[11px] leading-relaxed text-secondary">
+        <p>
           Step input templates read{" "}
-          <span className="font-mono text-accent-text">
+          <span>
             {"{{ inputs.<key> }}"}
           </span>{" "}
           and{" "}
-          <span className="font-mono text-accent-text">
+          <span>
             {"{{ scratchpad.<stepId> }}"}
           </span>
           . Connections can carry conditions — click one to edit. The composer's

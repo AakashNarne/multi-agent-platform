@@ -20,18 +20,6 @@
  * Schedules, and someone looking for "prompt" should land on Agents.
  */
 
-import type { LucideIcon } from "lucide-react";
-import {
-  Activity,
-  Blocks,
-  Bot,
-  CalendarClock,
-  ChartNoAxesColumn,
-  LayoutDashboard,
-  Library,
-  Workflow,
-} from "lucide-react";
-
 /** Which band of the sidebar a destination sits in. */
 export type NavGroup = "overview" | "build" | "observe" | "automate";
 
@@ -43,7 +31,6 @@ export interface Destination {
   label: string;
   /** One line, shown in the finder and on the sitemap. Say what it is FOR. */
   blurb: string;
-  icon: LucideIcon;
   group: NavGroup;
   /** Alternative words someone might search for. Lowercase. */
   keywords: readonly string[];
@@ -62,7 +49,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/",
     label: "Overview",
     blurb: "What this install is doing right now, and whether it is healthy.",
-    icon: LayoutDashboard,
     group: "overview",
     keywords: ["home", "dashboard", "status", "health", "start"],
   },
@@ -71,7 +57,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/agents",
     label: "Agents",
     blurb: "The agents you have configured — create, edit, run, and inspect memory.",
-    icon: Bot,
     group: "build",
     keywords: ["agent", "prompt", "instructions", "role", "model", "memory", "new"],
   },
@@ -80,7 +65,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/library",
     label: "Library",
     blurb: "Prebuilt agents you can try and install into this workspace.",
-    icon: Library,
     group: "build",
     keywords: ["template", "prebuilt", "gallery", "examples", "install", "browse"],
   },
@@ -89,7 +73,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/tools",
     label: "Tools",
     blurb: "Every capability an agent can be granted, and who holds each one.",
-    icon: Blocks,
     group: "build",
     keywords: ["capability", "permission", "grant", "web search", "python", "sql", "file"],
   },
@@ -98,7 +81,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/workflows",
     label: "Workflows",
     blurb: "Multi-agent graphs — build them on a canvas and run them.",
-    icon: Workflow,
     group: "build",
     keywords: ["graph", "dag", "pipeline", "chain", "canvas", "nodes", "builder"],
   },
@@ -107,7 +89,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/runs",
     label: "Runs",
     blurb: "Every execution, live and historical, with its full transcript.",
-    icon: Activity,
     group: "observe",
     keywords: ["history", "log", "transcript", "execution", "activity", "failed", "cancel"],
   },
@@ -116,7 +97,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/insights",
     label: "Insights",
     blurb: "Throughput, token spend and failure rate over time.",
-    icon: ChartNoAxesColumn,
     group: "observe",
     keywords: ["charts", "metrics", "monitoring", "tokens", "cost", "graphs", "stats"],
   },
@@ -125,7 +105,6 @@ export const DESTINATIONS: readonly Destination[] = [
     href: "/schedules",
     label: "Schedules",
     blurb: "Cron and webhook triggers that start runs without you.",
-    icon: CalendarClock,
     group: "automate",
     keywords: ["trigger", "cron", "webhook", "timer", "automation", "recurring"],
   },

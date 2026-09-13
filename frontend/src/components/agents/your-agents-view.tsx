@@ -2,19 +2,19 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Pencil, Play, Plus, Trash2 } from "lucide-react";
+
 
 import { DataTable, type Column } from "@/components/panel/data-table";
 import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
-import { Blanking } from "@/components/panel/blanking";
+
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold, FoldAction, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
-import { StatusMark, type Status } from "@/components/panel/status-mark";
+import { Fold, FoldAction } from "@/components/panel/fold";
+
+
+
+import { type Status } from "@/components/runs/run-status";
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
 import {
@@ -40,24 +40,6 @@ import {
   useRunsByAgent,
 } from "@/lib/api/hooks";
 import type { AgentRead, RunRead } from "@/lib/api/types";
-
-/**
- * Configured agents as a roster.
- *
- * The card stack showed four agents per screen and repeated the same three
- * buttons on each of them. The roster shows thirty, carries each agent's live
- * state in the first column, and puts the actions once — in the detail pane,
- * against the agent they act on.
- *
- * The detail pane is never empty. With nothing selected it reports on the
- * roster as a whole — who is busiest, which tools are granted most often, what
- * has run recently — because a pane that says "select an agent" across 700px
- * is a pane that spent its area asking the operator to do something instead of
- * telling them something.
- */
-
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 2;
 
 interface Line {
   agent: AgentRead;
@@ -140,11 +122,11 @@ function RosterSummary({
   const nameOf = new Map(lines.map((l) => [l.agent.id, l.agent.name]));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+    <div>
+      <div>
       <PaneSection label="busiest · 24h" meta={`${byAgent.length} active`}>
         {byAgent.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             nothing has run today
           </p>
         ) : (
@@ -156,7 +138,7 @@ function RosterSummary({
 
       <PaneSection label="tools granted" meta={`${toolCounts.size} distinct`}>
         {byTool.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             no tools granted
           </p>
         ) : (
@@ -168,17 +150,16 @@ function RosterSummary({
 
       <PaneSection label="recent activity" meta={`${recent.length} runs`}>
         {recent.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             no runs in the window
           </p>
         ) : (
-          <div className="border-t border-faint/40">
+          <div>
             {recent.map((r) => (
               <TapeRow
                 key={r.id}
                 time={clockTime(r.created_at)}
                 phase={r.status}
-                tone={r.status === "failed" ? "danger" : "default"}
               >
                 {nameOf.get(r.target_id) ?? r.target_id}
               </TapeRow>
@@ -187,11 +168,11 @@ function RosterSummary({
         )}
       </PaneSection>
       </div>
-      <p className="mt-4 border-t border-faint pt-3 text-dense leading-relaxed text-metadata">
+      <p>
         {custom} custom, {lines.length - custom} from the catalogue.{" "}
         {remembering} keep long-term memory. {busy} occupied right now.
       </p>
-      <Blanking className="mt-4" />
+      
     </div>
   );
 }
@@ -218,7 +199,7 @@ function Detail({
   if (line === null || agent === null) {
     return (
       <Pane title="agent" meta="none">
-        <p className="font-mono text-dense text-metadata">
+        <p>
           no agents configured — press new agent, or add one from the catalogue
         </p>
       </Pane>
@@ -233,9 +214,9 @@ function Detail({
   return (
     <Pane
       title={
-        <span className="flex min-w-0 items-center gap-2">
-          <StatusMark status={line.status} />
-          <span className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+        <span>
+          <span>{line.status}</span>
+          <span>
             {agent.name}
           </span>
         </span>
@@ -243,24 +224,23 @@ function Detail({
       meta={
         <>
           <ToolButton onClick={() => onRun(agent)}>
-            <Play className="size-3" strokeWidth={1.75} /> run
+             run
           </ToolButton>
           <ToolButton onClick={() => onEdit(agent)}>
-            <Pencil className="size-3" strokeWidth={1.75} /> edit
+             edit
           </ToolButton>
           <ToolButton
             onClick={() => onDelete(agent)}
-            className="hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2 className="size-3" strokeWidth={1.75} /> delete
+             delete
           </ToolButton>
         </>
       }
     >
-      <div className="space-y-5">
-        <ReadoutGroup animateKey={agent.id}>
+      <div>
+        <ReadoutGroup>
           <Readout label="id">{agent.id}</Readout>
-          <Readout label="role" mono={false}>
+          <Readout label="role">
             {agent.role}
           </Readout>
           <Readout label="origin">
@@ -287,15 +267,14 @@ function Detail({
 
         <PaneSection label="tools" meta={String(agent.tools.length)}>
           {agent.tools.length === 0 ? (
-            <p className="py-1 font-mono text-dense text-metadata">
+            <p>
               none granted
             </p>
           ) : (
-            <ul className="flex flex-wrap gap-1 pt-0.5">
+            <ul>
               {agent.tools.map((t) => (
                 <li
                   key={t}
-                  className="border border-faint px-1.5 py-0.5 font-mono text-dense text-accent-text"
                 >
                   {t}
                 </li>
@@ -316,7 +295,7 @@ function Detail({
                 header: "",
                 width: "18px",
                 render: (r: RunRead) => (
-                  <StatusMark status={runStatus(r.status)} />
+                  <span>{runStatus(r.status)}</span>
                 ),
               },
               {
@@ -325,7 +304,7 @@ function Detail({
                 width: "84px",
                 numeric: true,
                 render: (r: RunRead) => (
-                  <span className="text-metadata">
+                  <span>
                     {clockTime(r.created_at)}
                   </span>
                 ),
@@ -334,7 +313,7 @@ function Detail({
                 key: "status",
                 header: "status",
                 render: (r: RunRead) => (
-                  <span className="text-secondary">{r.status}</span>
+                  <span>{r.status}</span>
                 ),
               },
               {
@@ -342,7 +321,7 @@ function Detail({
                 header: "trigger",
                 width: "70px",
                 render: (r: RunRead) => (
-                  <span className="text-metadata">{r.trigger_type}</span>
+                  <span>{r.trigger_type}</span>
                 ),
               },
               {
@@ -352,7 +331,7 @@ function Detail({
                 align: "right",
                 numeric: true,
                 render: (r: RunRead) => (
-                  <span className="text-metadata">
+                  <span>
                     {duration(r.started_at, r.completed_at)}
                   </span>
                 ),
@@ -370,11 +349,11 @@ function Detail({
             meta={`${memories.data?.length ?? 0} stored`}
           >
             {(memories.data ?? []).length === 0 ? (
-              <p className="py-1 font-mono text-dense text-metadata">
+              <p>
                 {memories.isPending ? "loading" : "nothing remembered yet"}
               </p>
             ) : (
-              <Tape className="max-h-40">
+              <Tape>
                 {(memories.data ?? []).slice(0, 12).map((m) => (
                   <TapeRow key={m.id} time={relativeTime(m.created_at)}>
                     {m.content}
@@ -387,7 +366,7 @@ function Detail({
 
         {agent.goals.trim() !== "" ? (
           <PaneSection label="goals">
-            <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+            <p>
               {agent.goals}
             </p>
           </PaneSection>
@@ -395,7 +374,7 @@ function Detail({
 
         {agent.instructions.trim() !== "" ? (
           <PaneSection label="instructions">
-            <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+            <p>
               {agent.instructions}
             </p>
           </PaneSection>
@@ -428,25 +407,25 @@ export function YourAgentsView(): React.ReactElement {
       key: "mark",
       header: "",
       width: "20px",
-      render: (l) => <StatusMark status={l.status} />,
+      render: (l) => <span>{l.status}</span>,
     },
     {
       key: "name",
       header: "agent",
       width: "26%",
-      render: (l) => <span className="text-foreground">{l.agent.name}</span>,
+      render: (l) => <span>{l.agent.name}</span>,
     },
     {
       key: "role",
       header: "role",
-      render: (l) => <span className="text-secondary">{l.agent.role}</span>,
+      render: (l) => <span>{l.agent.role}</span>,
     },
     {
       key: "origin",
       header: "origin",
       width: "72px",
       render: (l) => (
-        <span className="text-metadata">
+        <span>
           {l.agent.template_id === null ? "custom" : "prebuilt"}
         </span>
       ),
@@ -458,7 +437,7 @@ export function YourAgentsView(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (l) => (
-        <span className="text-metadata">{l.agent.tools.length}</span>
+        <span>{l.agent.tools.length}</span>
       ),
     },
     {
@@ -467,7 +446,7 @@ export function YourAgentsView(): React.ReactElement {
       width: "50px",
       align: "right",
       numeric: true,
-      render: (l) => <span className="text-metadata">{l.runs}</span>,
+      render: (l) => <span>{l.runs}</span>,
     },
     {
       key: "last",
@@ -476,7 +455,7 @@ export function YourAgentsView(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (l) => (
-        <span className="text-metadata">
+        <span>
           {l.last === null ? "—" : relativeTime(l.last.created_at)}
         </span>
       ),
@@ -485,20 +464,18 @@ export function YourAgentsView(): React.ReactElement {
 
   const list = (
     <Pane
-      flush
       title="my agents"
       meta={
         <>
           <span>{lines.length} configured</span>
           <ToolButton onClick={() => setShowCreate(true)}>
-            <Plus className="size-3" strokeWidth={1.75} /> new
+             new
           </ToolButton>
         </>
       }
-      blank={false}
     >
       {isError ? (
-        <p role="alert" className="p-3 font-mono text-dense text-destructive">
+        <p role="alert">
           failed to load agents: {error.message}
         </p>
       ) : (
@@ -517,7 +494,6 @@ export function YourAgentsView(): React.ReactElement {
                 no agents yet — press new, or add a pre-built one from the{" "}
                 <Link
                   href="/agents"
-                  className="text-accent-text underline underline-offset-2"
                 >
                   catalog
                 </Link>
@@ -536,25 +512,6 @@ export function YourAgentsView(): React.ReactElement {
     (l) => l.agent.memory_config["enabled"] === true,
   ).length;
 
-  /* Per-agent share of the window's runs, against the busiest. Not lifted onto
-     a tall floor: a floor that puts every column at half height buys legibility
-     for the quietest bar and spends the silhouette, which is the only thing a
-     field of this size is actually read by. An agent that has not run keeps a
-     one-mark base so it stays distinguishable from missing data. */
-  const load = React.useMemo(() => {
-    const counts = lines.map((l) => l.runs);
-    const peak = Math.max(0, ...counts);
-    if (peak === 0) return counts.map(() => 0.06);
-    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
-  }, [lines]);
-
-  /* Drawn in the failure hue when the agent's most recent run failed, which is
-     the thing an operator scanning the roster is looking for. */
-  const failing = React.useMemo(
-    () => lines.map((l) => l.last?.status === "failed"),
-    [lines],
-  );
-
   /* A sentence about this roster, not the route's own name. */
   const headline =
     lines.length === 0
@@ -572,22 +529,20 @@ export function YourAgentsView(): React.ReactElement {
     <>
       <RouteShell>
         <Fold
-          hue={HUE}
           headline={headline}
           lede={lede}
           figures={[
-            { label: "configured", value: <CountUp value={lines.length} /> },
-            { label: "occupied", value: <CountUp value={busy} /> },
-            { label: "with memory", value: <CountUp value={remembering} /> },
+            { label: "configured", value: <span>{lines.length}</span> },
+            { label: "occupied", value: <span>{busy}</span> },
+            { label: "with memory", value: <span>{remembering}</span> },
             {
               label: "runs / 24h",
-              value: <CountUp value={activity.reduce((a, b) => a + b, 0)} />,
+              value: <span>{activity.reduce((a, b) => a + b, 0)}</span>,
             },
           ]}
-          fit="cover"
           actions={
             <FoldAction onClick={() => setShowCreate(true)}>
-              <Plus className="size-4" strokeWidth={1.75} aria-hidden /> New agent
+               New agent
             </FoldAction>
           }
         >
@@ -595,28 +550,17 @@ export function YourAgentsView(): React.ReactElement {
               agents, in no order that means anything and with no seam to wrap
               across. Bending a categorical axis into a circle would imply a
               cycle that does not exist. */}
-          <MarkField
-            layout="grid"
-            cols={Math.max(1, lines.length)}
-              magnitudes={load}
-            alerts={failing}
-            hue={fieldHue(HUE)}
-          />
+          
         </Fold>
 
-        <Reveal>
-        <BandRow cols="3-2" className="min-h-[30rem]">
-          <div className="flex flex-col gap-px bg-faint">
+        
+        <BandRow>
+          <div>
             <Band
-              flush
-              className="shrink-0"
-              bodyClassName="max-h-[26rem] overflow-auto"
             >
               {list}
             </Band>
             <Band
-              className="flex min-h-0 flex-1 flex-col"
-              bodyClassName="flex min-h-0 flex-1 flex-col p-4"
               title="roster"
               meta={`${lines.length} agents`}
             >
@@ -624,9 +568,6 @@ export function YourAgentsView(): React.ReactElement {
             </Band>
           </div>
           <Band
-          flush
-          className="flex min-h-0 flex-col"
-          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
         >
             <Detail
               line={selected}
@@ -636,7 +577,7 @@ export function YourAgentsView(): React.ReactElement {
             />
           </Band>
         </BandRow>
-        </Reveal>
+        
       </RouteShell>
 
       <CreateAgentDialog open={showCreate} onOpenChange={setShowCreate} />

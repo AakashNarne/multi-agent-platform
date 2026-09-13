@@ -1,28 +1,12 @@
 "use client";
 
 import * as React from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-  Legend,
-} from "recharts";
-
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
-import { Sparkline } from "@/components/panel/sparkline";
+import { Fold } from "@/components/panel/fold";
+
+
+
+
 import { Segmented } from "@/components/panel/toolbar";
 import { useRunStats } from "@/lib/api/hooks";
 import type { RunStats } from "@/lib/api/types";
@@ -49,9 +33,6 @@ const RANGES = [
   { label: "30d", hours: 24 * 30, bucket: "day" as const },
 ];
 
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 4;
-
 export function ChartsView(): React.ReactElement {
   const [rangeIdx, setRangeIdx] = React.useState(1);
   const range = RANGES[rangeIdx] ?? RANGES[1]!;
@@ -71,25 +52,7 @@ export function ChartsView(): React.ReactElement {
 
   const buckets = data?.buckets ?? [];
 
-  /* Bucket height against the busiest bucket in the window. An empty bucket
-     keeps a one-mark base: "nothing ran then" is a real answer and must not
-     look like missing data. */
-  const throughput = React.useMemo(() => {
-    const counts = buckets.map((b) => b.runs);
-    const peak = Math.max(0, ...counts);
-    if (peak === 0) return counts.map(() => 0.06);
-    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
 
-  /* Failure hue only where failure was the MAJORITY of the bucket. Colouring
-     every bucket that contains one failure makes a healthy install look like a
-     red wall. */
-  const badBuckets = React.useMemo(
-    () => buckets.map((b) => b.runs > 0 && b.status.failed * 2 > b.runs),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data],
-  );
 
   const successRate =
     data === undefined || data.total_runs === 0
@@ -119,7 +82,6 @@ export function ChartsView(): React.ReactElement {
 
   const header = (
     <Fold
-      hue={HUE}
       headline={headline}
       lede={lede}
       figures={
@@ -133,7 +95,7 @@ export function ChartsView(): React.ReactElement {
           : [
               {
                 label: `runs · ${range.label}`,
-                value: <CountUp value={data.total_runs} />,
+                value: <span>{data.total_runs}</span>,
               },
               {
                 label: "success",
@@ -146,18 +108,11 @@ export function ChartsView(): React.ReactElement {
               { label: "p95", value: fmtMs(data.latency.p95_ms) },
             ]
       }
-      fit="cover"
       actions={meta}
     >
       {/* A GRID, not a dial. The window has a start and an end that are not
           the same instant — 6 hours, 30 days — so it does not close. */}
-      <MarkField
-        layout="grid"
-        cols={Math.max(1, buckets.length)}
-        magnitudes={throughput}
-        alerts={badBuckets}
-        hue={fieldHue(HUE)}
-      />
+      
     </Fold>
   );
 
@@ -166,7 +121,7 @@ export function ChartsView(): React.ReactElement {
       <RouteShell>
         {header}
         <Band title="telemetry">
-          <p className="font-mono text-dense text-destructive">
+          <p>
             failed to load stats: {error.message}
           </p>
         </Band>
@@ -179,7 +134,7 @@ export function ChartsView(): React.ReactElement {
       <RouteShell>
         {header}
         <Band title="telemetry">
-          <p className="font-mono text-dense uppercase tracking-[0.08em] text-metadata">
+          <p>
             loading
           </p>
         </Band>
@@ -191,10 +146,10 @@ export function ChartsView(): React.ReactElement {
     <RouteShell>
       {header}
 
-      <Reveal>
+      
       <Summary stats={data} />
 
-      <BandRow cols="1-1">
+      <BandRow>
         <Chart title="runs · by status">
           <RunsOverTimeChart stats={data} />
         </Chart>
@@ -202,7 +157,7 @@ export function ChartsView(): React.ReactElement {
           <StatusPie stats={data} />
         </Chart>
       </BandRow>
-      <BandRow cols="1-1">
+      <BandRow>
         <Chart title="latency · ms">
           <LatencyChart stats={data} />
         </Chart>
@@ -210,7 +165,7 @@ export function ChartsView(): React.ReactElement {
           <TokensChart stats={data} />
         </Chart>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }
@@ -230,7 +185,7 @@ function Chart({
   // smallest height at which the four-series legend and the y-axis ticks both
   // fit without collision.
   return (
-    <Band title={title} flush bodyClassName="h-[18rem] p-3">
+    <Band title={title}>
       {children}
     </Band>
   );
@@ -249,57 +204,32 @@ function Summary({ stats }: { stats: RunStats }): React.ReactElement {
   const buckets = stats.buckets;
 
   return (
-    <Band flush title="series" meta={`${buckets.length} buckets`}>
-      <div className="grid grid-cols-1 gap-px bg-faint md:grid-cols-3">
-        <Strip
-          label="runs"
-          values={buckets.map((b) => b.runs)}
-          hint={`${stats.total_runs} total`}
-        />
-        <Strip
-          label="p95"
-          values={buckets.map((b) => b.latency.p95_ms)}
-          hint={fmtMs(stats.latency.p95_ms)}
-        />
-        <Strip
-          label="tokens"
-          values={buckets.map((b) => b.tokens_in + b.tokens_out)}
-          hint={fmtNum(stats.tokens_in_total + stats.tokens_out_total)}
-        />
-      </div>
+    <Band title="series" meta={`${buckets.length} buckets`}>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">series</th>
+            <th scope="col">total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">runs</th>
+            <td>{stats.total_runs}</td>
+          </tr>
+          <tr>
+            <th scope="row">p95</th>
+            <td>{fmtMs(stats.latency.p95_ms)}</td>
+          </tr>
+          <tr>
+            <th scope="row">tokens</th>
+            <td>{fmtNum(stats.tokens_in_total + stats.tokens_out_total)}</td>
+          </tr>
+        </tbody>
+      </table>
     </Band>
   );
 }
-
-function Strip({
-  label,
-  values,
-  hint,
-}: {
-  label: string;
-  values: number[];
-  hint: string;
-}): React.ReactElement {
-  return (
-    <div className="flex min-w-0 items-center gap-3 bg-elevated px-3 py-3">
-      <span className="w-12 shrink-0 font-mono text-label uppercase text-metadata">
-        {label}
-      </span>
-      <div className="min-w-0 flex-1 text-accent-text">
-        <Sparkline values={values} height={36} label={`${label} per bucket`} />
-      </div>
-      <span className="shrink-0 font-mono text-label tabular-nums text-metadata">
-        {hint}
-      </span>
-    </div>
-  );
-}
-
-const AXIS_STYLE = {
-  stroke: "hsl(var(--text-muted))",
-  fontSize: 10,
-  tickLine: false,
-};
 
 interface ChartDatum {
   ts: string;
@@ -336,223 +266,126 @@ function makeChartData(stats: RunStats): ChartDatum[] {
 }
 
 /*
- * Run-status series colours. Drawn from the categorical --chart-* ramp, never
- * from --accent or --status-*: "completed" used to be the brand accent and
- * "failed" the destructive red inside one stacked bar, which couples the chart
- * to two tokens that move for unrelated reasons. Declared once so the stacked
- * bar and the pie cannot disagree about what "running" looks like — they
- * previously both drew "running" and "cancelled" in --text-muted, two slices
- * in one colour.
+ * The four charts on this route were Recharts SVGs. The design reset removed
+ * the charting layer, so each one is now the same data as a table — which is
+ * what the chart was a picture of, and is readable with no stylesheet at all.
  */
-const STATUS_SERIES = {
-  completed: "hsl(var(--chart-5))",
-  failed: "hsl(var(--chart-4))",
-  running: "hsl(var(--chart-1))",
-  pending: "hsl(var(--chart-2))",
-  cancelled: "hsl(var(--chart-3))",
-} as const;
 
 function RunsOverTimeChart({ stats }: { stats: RunStats }): React.ReactElement {
   const data = makeChartData(stats);
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data}>
-        <CartesianGrid
-          strokeDasharray="2 4"
-          stroke="hsl(var(--border-default))"
-        />
-        <XAxis dataKey="bucketLabel" {...AXIS_STYLE} />
-        <YAxis allowDecimals={false} {...AXIS_STYLE} />
-        <Tooltip
-          contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--text-muted))" }}
-        />
-        <Legend wrapperStyle={{ fontSize: 10 }} />
-        <Bar
-          isAnimationActive={false}
-          dataKey="completed"
-          stackId="s"
-          fill={STATUS_SERIES.completed}
-          name="completed"
-        />
-        <Bar
-          isAnimationActive={false}
-          dataKey="failed"
-          stackId="s"
-          fill={STATUS_SERIES.failed}
-          name="failed"
-        />
-        <Bar
-          isAnimationActive={false}
-          dataKey="running"
-          stackId="s"
-          fill={STATUS_SERIES.running}
-          name="running"
-        />
-        <Bar
-          isAnimationActive={false}
-          dataKey="pending"
-          stackId="s"
-          fill={STATUS_SERIES.pending}
-          name="pending"
-        />
-      </BarChart>
-    </ResponsiveContainer>
+    <table>
+      <caption>Runs by status, per bucket</caption>
+      <thead>
+        <tr>
+          <th scope="col">bucket</th>
+          <th scope="col">completed</th>
+          <th scope="col">failed</th>
+          <th scope="col">running</th>
+          <th scope="col">pending</th>
+          <th scope="col">cancelled</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((d) => (
+          <tr key={d.ts}>
+            <th scope="row">{d.bucketLabel}</th>
+            <td>{d.completed}</td>
+            <td>{d.failed}</td>
+            <td>{d.running}</td>
+            <td>{d.pending}</td>
+            <td>{d.cancelled}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function StatusPie({ stats }: { stats: RunStats }): React.ReactElement {
-  const entries: Array<{ name: string; value: number; color: string }> = [
-    {
-      name: "completed",
-      value: stats.status.completed,
-      color: STATUS_SERIES.completed,
-    },
-    { name: "failed", value: stats.status.failed, color: STATUS_SERIES.failed },
-    {
-      name: "running",
-      value: stats.status.running,
-      color: STATUS_SERIES.running,
-    },
-    {
-      name: "pending",
-      value: stats.status.pending,
-      color: STATUS_SERIES.pending,
-    },
-    {
-      name: "cancelled",
-      value: stats.status.cancelled,
-      color: STATUS_SERIES.cancelled,
-    },
+  const entries = [
+    { name: "completed", value: stats.status.completed },
+    { name: "failed", value: stats.status.failed },
+    { name: "running", value: stats.status.running },
+    { name: "pending", value: stats.status.pending },
+    { name: "cancelled", value: stats.status.cancelled },
   ].filter((e) => e.value > 0);
 
   if (entries.length === 0) {
-    return (
-      <div className="grid h-full place-items-center font-mono text-dense uppercase tracking-[0.08em] text-metadata">
-        no runs in this window
-      </div>
-    );
+    return <div>no runs in this window</div>;
   }
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Tooltip
-          contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--text-muted))" }}
-        />
-        <Legend wrapperStyle={{ fontSize: 10 }} />
-        <Pie
-          isAnimationActive={false}
-          data={entries}
-          dataKey="value"
-          nameKey="name"
-          outerRadius={70}
-          innerRadius={45}
-          // Gaps separate slices, so a lone slice gets none: with one status
-          // in the window the padding is a notch cut out of an otherwise
-          // complete ring for no reason.
-          paddingAngle={entries.length > 1 ? 2 : 0}
-        >
-          {entries.map((e) => (
-            <Cell key={e.name} fill={e.color} stroke="hsl(var(--bg-wash))" />
-          ))}
-        </Pie>
-      </PieChart>
-    </ResponsiveContainer>
+    <table>
+      <caption>Status mix</caption>
+      <thead>
+        <tr>
+          <th scope="col">status</th>
+          <th scope="col">runs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {entries.map((e) => (
+          <tr key={e.name}>
+            <th scope="row">{e.name}</th>
+            <td>{e.value}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function LatencyChart({ stats }: { stats: RunStats }): React.ReactElement {
   const data = makeChartData(stats);
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={data}>
-        <CartesianGrid
-          strokeDasharray="2 4"
-          stroke="hsl(var(--border-default))"
-        />
-        <XAxis dataKey="bucketLabel" {...AXIS_STYLE} />
-        <YAxis allowDecimals={false} {...AXIS_STYLE} />
-        <Tooltip
-          contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--text-muted))" }}
-          formatter={(value: number) => `${value}ms`}
-        />
-        <Legend wrapperStyle={{ fontSize: 10 }} />
-        <Line
-          isAnimationActive={false}
-          type="monotone"
-          dataKey="p50"
-          stroke="hsl(var(--chart-1))"
-          strokeWidth={1.5}
-          dot={false}
-        />
-        <Line
-          isAnimationActive={false}
-          type="monotone"
-          dataKey="p95"
-          stroke="hsl(var(--chart-2))"
-          strokeWidth={1.5}
-          dot={false}
-        />
-        <Line
-          isAnimationActive={false}
-          type="monotone"
-          dataKey="max"
-          stroke="hsl(var(--chart-3))"
-          strokeWidth={1}
-          strokeDasharray="3 3"
-          dot={false}
-        />
-      </LineChart>
-    </ResponsiveContainer>
+    <table>
+      <caption>Latency percentiles, per bucket (ms)</caption>
+      <thead>
+        <tr>
+          <th scope="col">bucket</th>
+          <th scope="col">p50</th>
+          <th scope="col">p95</th>
+          <th scope="col">max</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((d) => (
+          <tr key={d.ts}>
+            <th scope="row">{d.bucketLabel}</th>
+            <td>{d.p50}</td>
+            <td>{d.p95}</td>
+            <td>{d.max}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
 function TokensChart({ stats }: { stats: RunStats }): React.ReactElement {
   const data = makeChartData(stats);
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data}>
-        <CartesianGrid
-          strokeDasharray="2 4"
-          stroke="hsl(var(--border-default))"
-        />
-        <XAxis dataKey="bucketLabel" {...AXIS_STYLE} />
-        <YAxis {...AXIS_STYLE} />
-        <Tooltip
-          contentStyle={tooltipStyle()}
-          labelStyle={{ color: "hsl(var(--text-muted))" }}
-          formatter={(value: number) => value.toLocaleString()}
-        />
-        <Legend wrapperStyle={{ fontSize: 10 }} />
-        <Bar
-          isAnimationActive={false}
-          dataKey="tokensIn"
-          stackId="t"
-          fill="hsl(var(--chart-1))"
-          name="tokens in"
-        />
-        <Bar
-          isAnimationActive={false}
-          dataKey="tokensOut"
-          stackId="t"
-          fill="hsl(var(--chart-2))"
-          name="tokens out"
-        />
-      </BarChart>
-    </ResponsiveContainer>
+    <table>
+      <caption>Token spend, per bucket</caption>
+      <thead>
+        <tr>
+          <th scope="col">bucket</th>
+          <th scope="col">tokens in</th>
+          <th scope="col">tokens out</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((d) => (
+          <tr key={d.ts}>
+            <th scope="row">{d.bucketLabel}</th>
+            <td>{d.tokensIn.toLocaleString()}</td>
+            <td>{d.tokensOut.toLocaleString()}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
-}
-
-function tooltipStyle(): React.CSSProperties {
-  return {
-    background: "hsl(var(--bg-wash))",
-    border: "1px solid hsl(var(--border-default))",
-    fontSize: 11,
-    color: "hsl(var(--text-primary))",
-  };
 }
 
 function fmtBucketLabel(iso: string, bucket: "hour" | "day"): string {

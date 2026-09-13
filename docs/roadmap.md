@@ -135,6 +135,11 @@ Refund window: 14 days, full refund of platform commission. The creator's portio
 
 ## Design direction
 
+> **Status (2026-09):** neither app currently implements any of this. A full visual
+> reset stripped both `frontend/` and `storefront/` back to unstyled semantic HTML —
+> no Tailwind, no tokens, no motion layer — so the section below describes the intent
+> for the rebuild, not what ships today. See the design-reset note in `CLAUDE.md`.
+
 **Minimalistic but bold.** That phrase came from Kishore and it should be visible in every storefront screen.
 
 Concretely:
@@ -148,7 +153,7 @@ Concretely:
 
 Reference points (visual language, not feature parity): Linear's marketing site, Vercel's pricing page, Stripe's docs, Rauno's portfolio.
 
-The in-product UI follows the same language but adds a dark/light toggle (already in the Phase 6 plan with `next-themes`). Tailwind tokens for both surfaces live in a shared `packages/ui/` if/when we extract one; until then duplicated, with the storefront treated as the source of truth.
+The in-product UI should follow the same language and add a dark/light toggle. Whatever token layer the rebuild lands on can live in a shared `packages/ui/` if we extract one; until then it is duplicated per app, with the storefront treated as the source of truth.
 
 ## Phase build order (canonical)
 

@@ -2,15 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { animate } from "animejs";
-import { CornerDownLeft } from "lucide-react";
+
 
 import { DESTINATIONS, type Destination } from "@/lib/nav/destinations";
 import { useAgents, useWorkflows, useTools, useRuns } from "@/lib/api/hooks";
-import { springTier } from "@/lib/motion/springs";
-import { motionIsOff } from "@/lib/motion/tiers";
-import { useAnimeScope } from "@/lib/motion/use-anime-scope";
-import { cn } from "@/lib/utils";
+
 
 /**
  * One finder for the whole app. ⌘K, or the button at the top of the sidebar.
@@ -193,20 +189,8 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
     }
   };
 
-  // Spring open. One of the six signature moments, and the reason it is a
-  // spring rather than a tier: the panel is being released into place, so a
-  // little overshoot reads as a physical object arriving.
-  const { ref } = useAnimeScope<HTMLDivElement>((self) => {
-    if (motionIsOff()) return;
-    const panel = self.root?.querySelector("[data-finder-panel]");
-    if (panel == null) return;
-    animate(panel, { opacity: [0, 1], scale: [0.97, 1], y: [-6, 0], ...springTier("snap") });
-  }, []);
-
   return (
     <div
-      ref={ref}
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Find anything"
@@ -215,11 +199,9 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
         type="button"
         aria-label="Close finder"
         onClick={onClose}
-        className="absolute inset-0 bg-canvas/70 backdrop-blur-[2px]"
       />
       <div
         data-finder-panel
-        className="relative w-[min(38rem,calc(100vw-2rem))] overflow-hidden rounded-surface border border-border-strong bg-elevated shadow-overlay"
       >
         <input
           ref={inputRef}
@@ -228,11 +210,10 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
           onKeyDown={onKeyDown}
           placeholder="Search screens, agents, workflows, tools, runs…"
           aria-label="Search"
-          className="w-full border-b border-faint bg-transparent px-4 py-3 text-body text-foreground outline-none placeholder:text-metadata"
         />
-        <ul className="max-h-[50vh] overflow-y-auto py-1">
+        <ul>
           {results.length === 0 ? (
-            <li className="px-4 py-6 text-center text-dense text-metadata">
+            <li>
               Nothing matches “{query}”.
             </li>
           ) : (
@@ -242,28 +223,20 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
                   type="button"
                   onMouseEnter={() => setCursor(i)}
                   onClick={() => go(result)}
-                  className={cn(
-                    "flex w-full items-center gap-3 px-4 py-2 text-left",
-                    i === cursor ? "bg-hover" : "",
-                  )}
                 >
-                  <span className="w-16 shrink-0 font-mono text-label uppercase text-metadata">
+                  <span>
                     {KIND_LABEL[result.kind]}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-dense text-foreground">
+                  <span>
+                    <span>
                       {result.title}
                     </span>
-                    <span className="block truncate text-label text-metadata">
+                    <span>
                       {result.detail}
                     </span>
                   </span>
                   {i === cursor ? (
-                    <CornerDownLeft
-                      className="size-3.5 shrink-0 text-metadata"
-                      strokeWidth={1.75}
-                      aria-hidden
-                    />
+                    null
                   ) : null}
                 </button>
               </li>

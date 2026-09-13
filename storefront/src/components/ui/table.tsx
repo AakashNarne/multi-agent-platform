@@ -1,78 +1,44 @@
 import * as React from "react";
 
-import { cn } from "@/lib/utils";
-
-/**
- * A data table.
- *
- * `Table` renders its own `overflow-x-auto` wrapper, which is the reason it
- * exists: the three admin subpages and /account each hand-rolled a table, and
- * none of them scrolled, so a narrow viewport pushed the whole page sideways.
- * The scroll now belongs to the table, never to the body.
- */
-export function Table({
-  className,
-  ...props
-}: React.TableHTMLAttributes<HTMLTableElement>): React.ReactElement {
-  return (
-    <div className="w-full overflow-x-auto">
-      <table className={cn("w-full border-collapse text-sm", className)} {...props} />
-    </div>
-  );
+export function Table(
+  props: React.TableHTMLAttributes<HTMLTableElement>,
+): React.ReactElement {
+  return <table {...props} />;
 }
 
-export function THead({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLTableSectionElement>): React.ReactElement {
-  return <thead className={cn("border-b border-border", className)} {...props} />;
+export function THead(
+  props: React.HTMLAttributes<HTMLTableSectionElement>,
+): React.ReactElement {
+  return <thead {...props} />;
 }
 
-export function TBody({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLTableSectionElement>): React.ReactElement {
-  return <tbody className={cn("divide-y divide-border", className)} {...props} />;
+export function TBody(
+  props: React.HTMLAttributes<HTMLTableSectionElement>,
+): React.ReactElement {
+  return <tbody {...props} />;
 }
 
-export function TR({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLTableRowElement>): React.ReactElement {
-  return <tr className={className} {...props} />;
+export function TR(
+  props: React.HTMLAttributes<HTMLTableRowElement>,
+): React.ReactElement {
+  return <tr {...props} />;
 }
 
-/**
- * `numeric` right-aligns and switches on tabular figures, so a column of
- * amounts lines up on the decimal instead of ragging.
- */
+/** `numeric` is accepted and ignored — it only ever selected an alignment. */
 export function TH({
-  className,
-  numeric,
+  numeric: _numeric,
   ...props
-}: React.ThHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean }): React.ReactElement {
-  return (
-    <th
-      scope="col"
-      className={cn(
-        "px-3 py-2.5 text-left font-mono text-xs font-medium uppercase tracking-wider text-muted",
-        numeric ? "text-right tabular-nums" : null,
-        className,
-      )}
-      {...props}
-    />
-  );
+}: React.ThHTMLAttributes<HTMLTableCellElement> & {
+  numeric?: boolean;
+}): React.ReactElement {
+  return <th scope="col" {...props} />;
 }
 
 export function TD({
-  className,
-  numeric,
+  numeric: _numeric,
   ...props
-}: React.TdHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean }): React.ReactElement {
-  return (
-    <td
-      className={cn("px-3 py-3 align-middle", numeric ? "text-right tabular-nums" : null, className)}
-      {...props}
-    />
-  );
+}: React.TdHTMLAttributes<HTMLTableCellElement> & {
+  numeric?: boolean;
+}): React.ReactElement {
+  return <td {...props} />;
 }

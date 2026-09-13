@@ -3,21 +3,21 @@
 import * as React from "react";
 import Link from "next/link";
 
-import { Blanking } from "@/components/panel/blanking";
+
 import { DataTable, type Column } from "@/components/panel/data-table";
-import { Matrix, type MatrixAxis } from "@/components/panel/matrix";
+
 import { InstrumentReadout } from "@/components/panel/readout-cell";
 import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold, FOLD_LINK, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
+import { Fold } from "@/components/panel/fold";
+
+
+
 import { useAgents, useTools } from "@/lib/api/hooks";
 import type { AgentRead, ToolDescriptor } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+
 
 /**
  * Tools as a reference sheet rather than a gallery.
@@ -50,9 +50,6 @@ const CONFINEMENT: Record<string, { label: string; tone: string }> = {
   web_search: { label: "network", tone: "text-accent-text" },
   mcp_call: { label: "network", tone: "text-accent-text" },
 };
-
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 5;
 
 interface Param {
   name: string;
@@ -132,10 +129,10 @@ function RegistrySummary({
   const agentMax = byAgent[0]?.tools.length ?? 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div>
       <PaneSection label="tools per agent" meta={`${byAgent.length} shown`}>
           {byAgent.length === 0 ? (
-            <p className="py-1 font-mono text-dense text-metadata">
+            <p>
               no agent holds a tool
             </p>
           ) : (
@@ -150,11 +147,11 @@ function RegistrySummary({
           )}
       </PaneSection>
 
-      <p className="mt-4 border-t border-faint pt-3 text-dense leading-relaxed text-metadata">
+      <p>
         Network-reaching tools leave this machine. Workspace-confined tools
         cannot see anything outside the configured workspace directory.
       </p>
-      <Blanking className="mt-4" />
+      
     </div>
   );
 }
@@ -171,7 +168,7 @@ function Detail({
   if (tool === null) {
     return (
       <Pane title="tool" meta="none">
-        <p className="font-mono text-dense text-metadata">
+        <p>
           registry empty — no tool to describe
         </p>
       </Pane>
@@ -184,12 +181,12 @@ function Detail({
 
   return (
     <Pane title={tool.name} meta={confinement?.label ?? "unclassified"}>
-      <div className="space-y-5">
-        <p className="text-xs leading-relaxed text-secondary">
+      <div>
+        <p>
           {tool.description}
         </p>
 
-        <ReadoutGroup animateKey={tool.name}>
+        <ReadoutGroup>
           <Readout label="signature">{signature(tool)}</Readout>
           <Readout label="arguments">{rows.length}</Readout>
           <Readout label="required">
@@ -213,7 +210,7 @@ function Detail({
                   header: "arg",
                   width: "28%",
                   render: (p: Param) => (
-                    <span className="font-mono text-accent-text">{p.name}</span>
+                    <span>{p.name}</span>
                   ),
                 },
                 {
@@ -221,7 +218,7 @@ function Detail({
                   header: "type",
                   width: "18%",
                   render: (p: Param) => (
-                    <span className="font-mono text-metadata">{p.type}</span>
+                    <span>{p.type}</span>
                   ),
                 },
                 {
@@ -230,9 +227,6 @@ function Detail({
                   width: "72px",
                   render: (p: Param) => (
                     <span
-                      className={
-                        p.required ? "text-secondary" : "text-metadata"
-                      }
                     >
                       {p.required ? "required" : "optional"}
                     </span>
@@ -242,7 +236,7 @@ function Detail({
                   key: "description",
                   header: "what it is",
                   render: (p: Param) => (
-                    <span className="text-secondary">{p.description}</span>
+                    <span>{p.description}</span>
                   ),
                 },
               ]}
@@ -254,15 +248,14 @@ function Detail({
 
         <PaneSection label="granted to" meta={String(holders.length)}>
           {holders.length === 0 ? (
-            <p className="py-1 font-mono text-dense text-metadata">
+            <p>
               no configured agent holds this tool
             </p>
           ) : (
-            <ul className="flex flex-wrap gap-1 pt-0.5">
+            <ul>
               {holders.map((a) => (
                 <li
                   key={a.id}
-                  className="border border-faint px-1.5 py-0.5 font-mono text-dense text-secondary"
                 >
                   {a.name}
                 </li>
@@ -271,11 +264,11 @@ function Detail({
           )}
         </PaneSection>
 
-        <details className="border-t border-faint pt-3">
-          <summary className="cursor-pointer select-none font-mono text-label uppercase text-metadata hover:text-foreground">
+        <details>
+          <summary>
             json schema
           </summary>
-          <pre className="mt-2 overflow-x-auto border border-faint bg-canvas p-3 font-mono text-dense leading-relaxed text-secondary">
+          <pre>
             {JSON.stringify(tool.parameters, null, 2)}
           </pre>
         </details>
@@ -309,7 +302,7 @@ export function ToolsView(): React.ReactElement {
       header: "tool",
       width: "142px",
       render: (t) => (
-        <span className="font-mono text-accent-text">{t.name}</span>
+        <span>{t.name}</span>
       ),
     },
     {
@@ -319,7 +312,7 @@ export function ToolsView(): React.ReactElement {
       render: (t) => {
         const p = params(t);
         return (
-          <span className="font-mono text-metadata">
+          <span>
             {p.length === 0
               ? "()"
               : `(${p.map((x) => (x.required ? x.name : `${x.name}?`)).join(", ")})`}
@@ -334,7 +327,7 @@ export function ToolsView(): React.ReactElement {
       render: (t) => {
         const c = CONFINEMENT[t.name];
         return (
-          <span className={cn("font-mono", c?.tone ?? "text-metadata")}>
+          <span>
             {c?.label ?? "unclassified"}
           </span>
         );
@@ -347,25 +340,23 @@ export function ToolsView(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (t) => (
-        <span className="text-metadata">{grants.get(t.name)?.length ?? 0}</span>
+        <span>{grants.get(t.name)?.length ?? 0}</span>
       ),
     },
     {
       key: "description",
       header: "what it does",
-      render: (t) => <span className="text-secondary">{t.description}</span>,
+      render: (t) => <span>{t.description}</span>,
     },
   ];
 
   const list = (
     <Pane
-      flush
       title="tools"
       meta={`${rows.length} registered`}
-      blank={false}
     >
       {isError ? (
-        <p role="alert" className="p-3 font-mono text-dense text-destructive">
+        <p role="alert">
           failed to load tools: {error.message}
         </p>
       ) : (
@@ -390,28 +381,8 @@ export function ToolsView(): React.ReactElement {
   ).length;
   const armed = (agents.data ?? []).filter((a) => a.tools.length > 0);
 
-  const toolAxis: MatrixAxis[] = rows.map((t) => ({
-    key: t.name,
-    label: t.name,
-  }));
-  const agentAxis: MatrixAxis[] = armed.map((a) => ({
-    key: a.id,
-    label: a.name,
-  }));
-
   const grantTotal = [...grants.values()].reduce((n, a) => n + a.length, 0);
   const inUse = rows.filter((t) => (grants.get(t.name)?.length ?? 0) > 0).length;
-
-  /* Column height is how many configured agents hold this tool. A tool nobody
-     has been given keeps a one-mark base so it stays distinguishable from
-     missing data, and the field reads as a skyline of what this install
-     actually leans on. */
-  const demand = React.useMemo(() => {
-    const counts = rows.map((t) => grants.get(t.name)?.length ?? 0);
-    const peak = Math.max(0, ...counts);
-    if (peak === 0) return counts.map(() => 0.06);
-    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
-  }, [rows, grants]);
 
   /* A sentence about this registry, not the route's own name. */
   const headline =
@@ -429,60 +400,36 @@ export function ToolsView(): React.ReactElement {
   return (
     <RouteShell>
       <Fold
-        hue={HUE}
         headline={headline}
         lede={lede}
         figures={[
-          { label: "registered", value: <CountUp value={rows.length} /> },
-          { label: "workspace-confined", value: <CountUp value={confined} /> },
-          { label: "network-reaching", value: <CountUp value={networked} /> },
-          { label: "grants", value: <CountUp value={grantTotal} /> },
+          { label: "registered", value: <span>{rows.length}</span> },
+          { label: "workspace-confined", value: <span>{confined}</span> },
+          { label: "network-reaching", value: <span>{networked}</span> },
+          { label: "grants", value: <span>{grantTotal}</span> },
         ]}
-        fit="cover"
         actions={
-          <Link href="/agents" className={FOLD_LINK.primary}>
+          <Link href="/agents">
             Grant one to an agent
           </Link>
         }
       >
         {/* A GRID, not a dial. A registry is a set — no order that means
             anything, and no seam to wrap across. */}
-        <MarkField
-          layout="grid"
-          cols={Math.max(1, rows.length)}
-          magnitudes={demand}
-          hue={fieldHue(HUE)}
-        />
+        
       </Fold>
 
-      <Reveal>
+      
       {/*
         The centerpiece. A registry has no time axis, so the honest large
         object here is the relation itself rather than a trace — every grant
         in the install, readable in both directions at once.
       */}
       <Band
-        flush
         title="grant matrix"
         meta={`${rows.length} tools × ${armed.length} agents`}
       >
-        <Matrix
-          hue={5}
-          rows={toolAxis}
-          cols={agentAxis}
-          has={(toolName, agentId) =>
-            (grants.get(toolName) ?? []).some((a) => a.id === agentId)
-          }
-          rowHeader="tool"
-          colHeader="agent"
-          trail={{
-            header: "held by",
-            of: (toolName) => grants.get(toolName)?.length ?? 0,
-            max: Math.max(1, ...rows.map((t) => grants.get(t.name)?.length ?? 0)),
-          }}
-          emptyLabel="no agent holds a tool yet — grant one from the agent builder"
-          readouts={
-            <>
+        <>
               <InstrumentReadout
                 label="grants issued"
                 value={armed.reduce((n, a) => n + a.tools.length, 0)}
@@ -507,24 +454,17 @@ export function ToolsView(): React.ReactElement {
                 hint="hold a network tool"
               />
             </>
-          }
-        />
       </Band>
-      </Reveal>
+      
 
-      <Reveal>
-      <BandRow cols="3-2" className="min-h-[30rem]">
-        <div className="flex flex-col gap-px bg-faint">
+      
+      <BandRow>
+        <div>
           <Band
-            flush
-            className="shrink-0"
-            bodyClassName="max-h-[26rem] overflow-auto"
           >
             {list}
           </Band>
           <Band
-            className="flex min-h-0 flex-1 flex-col"
-            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
             title="armament"
             meta={`${(agents.data ?? []).length} agents`}
           >
@@ -532,9 +472,6 @@ export function ToolsView(): React.ReactElement {
           </Band>
         </div>
         <Band
-          flush
-          className="flex min-h-0 flex-col"
-          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
         >
           <Detail
             tool={current}
@@ -543,7 +480,7 @@ export function ToolsView(): React.ReactElement {
           />
         </Band>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }

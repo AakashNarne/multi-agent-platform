@@ -1,19 +1,9 @@
-import { cn } from "@/lib/utils";
-
-function Skeleton({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>): React.ReactElement {
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden bg-hover/60",
-        "after:absolute after:inset-0 after:-translate-x-full after:animate-[shimmer_1.6s_infinite] after:bg-gradient-to-r after:from-transparent after:via-foreground/[0.06] after:to-transparent",
-        className,
-      )}
-      {...props}
-    />
-  );
+/**
+ * A loading placeholder. It had a shimmer; the design reset removed it, so
+ * this is an empty box that occupies the slot until content arrives.
+ */
+export function Skeleton(
+  props: React.HTMLAttributes<HTMLDivElement>,
+): React.ReactElement {
+  return <div {...props} />;
 }
-
-export { Skeleton };

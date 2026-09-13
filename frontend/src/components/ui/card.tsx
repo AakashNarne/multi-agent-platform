@@ -1,63 +1,35 @@
 import * as React from "react";
-import { cn } from "@/lib/utils";
+
+/** Unstyled since the design reset; kept as structure. */
 
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(" border border-faint bg-panel edge-highlight", className)}
-    {...props}
-  />
-));
+>((props, ref) => <div ref={ref} {...props} />);
 Card.displayName = "Card";
 
 const CardHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex flex-col space-y-1 p-6", className)}
-    {...props}
-  />
-));
+>((props, ref) => <div ref={ref} {...props} />);
 CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      "font-mono text-[11px] uppercase tracking-wider text-muted",
-      className,
-    )}
-    {...props}
-  />
-));
+>((props, ref) => <div ref={ref} {...props} />);
 CardTitle.displayName = "CardTitle";
 
 const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-6 pt-0", className)} {...props} />
-));
+>((props, ref) => <div ref={ref} {...props} />);
 CardContent.displayName = "CardContent";
 
 const CardFooter = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn("flex items-center p-6 pt-0", className)}
-    {...props}
-  />
-));
+>((props, ref) => <div ref={ref} {...props} />);
 CardFooter.displayName = "CardFooter";
 
 export { Card, CardHeader, CardTitle, CardContent, CardFooter };

@@ -22,7 +22,6 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
     return (
       <div
         role="alert"
-        className="border border-destructive/30 bg-destructive/5 p-4 text-sm"
       >
         Couldn&apos;t load admin stats: {error}
       </div>
@@ -56,14 +55,14 @@ export default async function AdminOverviewPage(): Promise<React.ReactElement> {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div>
       {tiles.map((t) => (
-        <Card key={t.label} variant="raised" padding="sm" className="space-y-1 p-5">
+        <Card key={t.label} variant="raised" padding="sm">
           <Eyebrow>{t.label}</Eyebrow>
-          <p className="font-display text-3xl font-bold tracking-tightest tabular-nums">
+          <p>
             {t.value}
           </p>
-          {t.sub ? <p className="text-xs text-muted">{t.sub}</p> : null}
+          {t.sub ? <p>{t.sub}</p> : null}
         </Card>
       ))}
     </div>

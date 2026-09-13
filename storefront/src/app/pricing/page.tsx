@@ -1,8 +1,8 @@
 import { Section } from "@/components/layout/section";
 import { SectionHeader } from "@/components/layout/section-header";
-import { Stack } from "@/components/layout/stack";
+
 import { PricingCard } from "@/components/pricing-card";
-import { Reveal } from "@/components/motion/reveal";
+
 
 export const metadata = {
   title: "Pricing — Multi-Agent Platform",
@@ -13,7 +13,7 @@ export const metadata = {
 export default function PricingPage(): React.ReactElement {
   return (
     <>
-      <Section rhythm="loose" className="pb-12">
+      <Section>
         <SectionHeader
           as="h1"
           eyebrow="Pricing"
@@ -22,11 +22,8 @@ export default function PricingPage(): React.ReactElement {
         />
       </Section>
 
-      <Section rhythm="tight" className="pt-0">
-        {/* Both cards are marked data-reveal, so this Reveal is load-bearing —
-            see the note on PricingCard. */}
-        <Reveal stepMs={110} travel={18}>
-          <div className="grid max-w-3xl grid-cols-1 gap-6 md:grid-cols-2">
+      <Section>
+          <div>
             <PricingCard
               name="Basic"
               price={10}
@@ -65,15 +62,15 @@ export default function PricingPage(): React.ReactElement {
               cta={{ label: "Get Pro", href: "/sign-in" }}
             />
           </div>
-        </Reveal>
+        
       </Section>
 
-      <Section rule>
-        <Stack gap="xl">
+      <Section>
+        
           <SectionHeader eyebrow="FAQ" title="Common questions." />
 
-          <Reveal stepMs={60} travel={12}>
-            <div className="grid grid-cols-1 gap-x-12 gap-y-10 md:grid-cols-2">
+          
+            <div>
               <Faq
                 q="Is this really a one-time purchase?"
                 a="Yes. No subscriptions, no usage charges, no per-seat fees. You buy the license and you keep it. Updates are included for the lifetime of the major version."
@@ -99,8 +96,8 @@ export default function PricingPage(): React.ReactElement {
                 a="Every dependency is open source. The platform itself is source-available to license holders: you can read and modify everything you run, you just cannot redistribute it as a competing product."
               />
             </div>
-          </Reveal>
-        </Stack>
+          
+        
       </Section>
     </>
   );
@@ -108,9 +105,9 @@ export default function PricingPage(): React.ReactElement {
 
 function Faq({ q, a }: { q: string; a: string }): React.ReactElement {
   return (
-    <div data-reveal>
-      <h3 className="font-display text-base font-semibold tracking-tightest">{q}</h3>
-      <p className="mt-2 text-sm leading-relaxed text-muted">{a}</p>
+    <div>
+      <h3>{q}</h3>
+      <p>{a}</p>
     </div>
   );
 }

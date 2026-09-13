@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { destinationFor } from "@/lib/nav/destinations";
 import { useHealth, useRuns, useSchedulerStatus } from "@/lib/api/hooks";
-import { StatusMark } from "@/components/panel/status-mark";
+
 
 /**
  * The status rail: where you are, and whether the machine underneath is
@@ -30,23 +30,19 @@ export function Rail(): React.ReactElement {
   const activeRuns = running.data?.length ?? 0;
 
   return (
-    <header className="flex h-7 shrink-0 items-center gap-3 border-b border-faint bg-panel px-3 font-mono text-label uppercase tracking-[0.08em]">
-      <span className="text-foreground">{here?.label ?? "Agent Platform"}</span>
-      {here === undefined ? null : (
-        <span className="hidden min-w-0 flex-1 truncate normal-case tracking-normal text-metadata md:block">
-          {here.blurb}
-        </span>
-      )}
-      <span className="ml-auto flex items-center gap-3 text-metadata">
-        <span className="flex items-center gap-1.5">
-          <StatusMark status={backendUp ? "ok" : "failed"} />
-          backend {backendUp ? "ok" : "down"}
-        </span>
-        <span className="flex items-center gap-1.5">
-          <StatusMark status={activeRuns > 0 ? "running" : "idle"} />
-          {activeRuns} running
-        </span>
-        <span className="hidden lg:inline">
+    <header>
+      <span>{here?.label ?? "Agent Platform"}</span>{" "}
+      {here === undefined ? null : <span>{here.blurb}</span>}
+      <span>
+        <span>
+          <span>{backendUp ? "ok" : "failed"}</span>{" "}
+          <span>backend {backendUp ? "ok" : "down"}</span>
+        </span>{" "}
+        <span>
+          <span>{activeRuns > 0 ? "running" : "idle"}</span>{" "}
+          <span>{activeRuns} running</span>
+        </span>{" "}
+        <span>
           {scheduler.data?.jobs.length ?? 0} scheduled
         </span>
       </span>

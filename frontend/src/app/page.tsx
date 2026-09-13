@@ -15,32 +15,11 @@
  */
 
 import Link from "next/link";
-import {
-  ArrowRight,
-  Bot,
-  CalendarClock,
-  Hammer,
-  Library,
-  Workflow as WorkflowIcon,
-} from "lucide-react";
+
 import * as React from "react";
 
-import {
-  Band,
-  BandRow,
-  CountUp,
-  fieldHue,
-  Fold,
-  FOLD_LINK,
-  MarkField,
-  Meter,
-  Reveal,
-  RouteShell,
-  StatusMark,
-  Tape,
-  TapeRow,
-  type Status,
-} from "@/components/panel";
+import { Band, BandRow, Fold, Meter, RouteShell, Tape, TapeRow } from "@/components/panel";
+import type { Status } from "@/components/runs/run-status";
 import {
   useAgents,
   useHealth,
@@ -53,15 +32,6 @@ import {
 import type { AgentRead, RunRead } from "@/lib/api/types";
 
 const HOURS = 24;
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 1;
-
-interface DialHour {
-  /** Runs started in this hour. */
-  runs: number;
-  /** Of those, how many failed. */
-  failed: number;
-}
 
 const RUN_STATUS: Record<RunRead["status"], Status> = {
   pending: "queued",
@@ -102,43 +72,6 @@ export default function OverviewPage(): React.ReactElement {
   const agentList = React.useMemo(() => agents.data ?? [], [agents.data]);
   const runList = React.useMemo(() => runs.data ?? [], [runs.data]);
 
-  /* The dial's 24 sectors, oldest first. Built from the stats buckets rather
-     than from the run list, because the run list is capped at 100 rows and
-     would silently under-report a busy day. */
-  const hours: DialHour[] = React.useMemo(() => {
-    const buckets = stats.data?.buckets ?? [];
-    const tail = buckets.slice(-HOURS);
-    const padded: DialHour[] = Array.from({ length: HOURS }, () => ({
-      runs: 0,
-      failed: 0,
-    }));
-    const offset = HOURS - tail.length;
-    tail.forEach((bucket, i) => {
-      padded[offset + i] = {
-        runs: bucket.runs,
-        failed: bucket.status.failed,
-      };
-    });
-    return padded;
-  }, [stats.data]);
-
-  /* Normalised against the busiest hour, so a quiet install still reads as a
-     shape rather than as a flat ring. Any activity at all gets a visible
-     floor: "one run" and "no runs" must not look the same. */
-  const magnitudes = React.useMemo(() => {
-    const peak = Math.max(...hours.map((h) => h.runs));
-    if (peak === 0) return hours.map(() => 0);
-    return hours.map((h) => (h.runs === 0 ? 0 : 0.18 + 0.82 * (h.runs / peak)));
-  }, [hours]);
-
-  /* An hour is drawn in the failure hue only when failure was the MAJORITY of
-     what happened in it. Recolouring on a single failure would paint a normal
-     day red. */
-  const alerts = React.useMemo(
-    () => hours.map((h) => h.runs > 0 && h.failed / h.runs > 0.5),
-    [hours],
-  );
-
   const totals = stats.data;
   const settled =
     (totals?.status.completed ?? 0) +
@@ -175,23 +108,22 @@ export default function OverviewPage(): React.ReactElement {
   return (
     <RouteShell>
       <Fold
-        hue={HUE}
         headline={headline}
         lede={lede}
         figures={[
-          { label: "runs / 24h", value: <CountUp value={totals?.total_runs ?? 0} /> },
+          { label: "runs / 24h", value: <span>{totals?.total_runs ?? 0}</span> },
           { label: "worked", value: worked === null ? "—" : `${worked}%` },
-          { label: "tokens", value: <CountUp value={tokens} /> },
-          { label: "in flight", value: <CountUp value={running} /> },
+          { label: "tokens", value: <span>{tokens}</span> },
+          { label: "in flight", value: <span>{running}</span> },
         ]}
         actions={
           <>
-            <Link href="/agents" className={FOLD_LINK.primary}>
-              <Bot className="size-4" strokeWidth={1.75} aria-hidden />
+            <Link href="/agents">
+              
               Build an agent
             </Link>
-            <Link href="/library" className={FOLD_LINK.secondary}>
-              <Library className="size-4" strokeWidth={1.75} aria-hidden />
+            <Link href="/library">
+              
               Browse pre-built
             </Link>
           </>
@@ -200,30 +132,22 @@ export default function OverviewPage(): React.ReactElement {
         {/* A dial, not a line: 24 hours is a period that WRAPS, and a line
             draws the wrap as a cliff at midnight that is an artefact of the
             drawing rather than of the data. */}
-        <MarkField
-          layout="dial"
-          cols={HOURS}
-          rows={22}
-          magnitudes={magnitudes}
-          alerts={alerts}
-          hue={fieldHue(HUE)}
-        />
+        
       </Fold>
 
-      <Reveal>
+      
         <NextSteps
           agents={agentList}
           workflows={workflows.data?.length ?? 0}
           triggers={triggers.data?.length ?? 0}
         />
-      </Reveal>
+      
 
-      <Reveal>
-      <BandRow cols="3-2">
+      
+      <BandRow>
         <Band
           title="Live log"
           meta={`${runList.length} in ${HOURS}h`}
-          flush
         >
           {runList.length === 0 ? (
             <Empty>
@@ -231,15 +155,14 @@ export default function OverviewPage(): React.ReactElement {
               moment they start, whether you started them or a schedule did.
             </Empty>
           ) : (
-            <Tape className="max-h-[22rem]" tailKey={runList[0]?.id}>
+            <Tape tailKey={runList[0]?.id}>
               {runList.slice(0, 40).map((run) => (
                 <TapeRow
                   key={run.id}
                   time={clock(run.created_at)}
                   phase={
-                    <StatusMark status={RUN_STATUS[run.status]} label={run.status} />
+                    <span>{RUN_STATUS[run.status]}</span>
                   }
-                  tone={run.status === "failed" ? "danger" : "default"}
                   figure={run.trigger_type}
                 >
                   {run.type} · {run.error ?? run.status}
@@ -250,7 +173,7 @@ export default function OverviewPage(): React.ReactElement {
         </Band>
 
         <Band title="This computer">
-          <dl className="grid gap-3">
+          <dl>
             <Fact
               label="backend"
               status={health.isError ? "failed" : health.isPending ? "queued" : "ok"}
@@ -277,15 +200,15 @@ export default function OverviewPage(): React.ReactElement {
           </dl>
         </Band>
       </BandRow>
-      </Reveal>
+      
 
-      <Reveal>
-      <BandRow cols="1-1-1">
+      
+      <BandRow>
         <Band title="How runs ended" meta={`${totals?.total_runs ?? 0} total`}>
           {settled === 0 && running === 0 ? (
             <Empty>No runs to summarise yet.</Empty>
           ) : (
-            <div className="grid gap-2.5">
+            <div>
               <Meter
                 label="completed"
                 value={totals?.status.completed ?? 0}
@@ -295,7 +218,6 @@ export default function OverviewPage(): React.ReactElement {
                 label="failed"
                 value={totals?.status.failed ?? 0}
                 max={Math.max(1, totals?.total_runs ?? 1)}
-                barClassName="bg-state-failed"
               />
               <Meter
                 label="cancelled"
@@ -306,7 +228,6 @@ export default function OverviewPage(): React.ReactElement {
                 label="still running"
                 value={totals?.status.running ?? 0}
                 max={Math.max(1, totals?.total_runs ?? 1)}
-                barClassName="bg-state-running"
               />
             </div>
           )}
@@ -321,7 +242,7 @@ export default function OverviewPage(): React.ReactElement {
           <Failures runs={runList} agents={agentList} />
         </Band>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }
@@ -348,25 +269,21 @@ function NextSteps({
       label: "Install a pre-built agent",
       done: agents.some((a) => a.template_id !== null),
       href: "/library",
-      icon: Library,
     },
     {
       label: "Write one of your own",
       done: agents.some((a) => a.template_id === null),
       href: "/agents",
-      icon: Bot,
     },
     {
       label: "Chain agents into a workflow",
       done: workflows > 0,
       href: "/workflows",
-      icon: WorkflowIcon,
     },
     {
       label: "Put it on a schedule",
       done: triggers > 0,
       href: "/schedules",
-      icon: CalendarClock,
     },
   ];
 
@@ -378,44 +295,23 @@ function NextSteps({
     <Band
       title="What to do next"
       meta={`${steps.length - remaining.length} of ${steps.length} done`}
-      flush
     >
-      <ul className="divide-y divide-faint">
+      <ul>
         {steps.map((step) => (
           <li key={step.label}>
             <Link
               href={step.href}
-              className="group flex items-center gap-3 px-5 py-3 transition-colors hover:bg-hover"
             >
               <span
                 aria-hidden
-                className={
-                  step.done
-                    ? "grid size-5 shrink-0 place-items-center rounded-mark bg-state-success/15 font-mono text-label text-success"
-                    : "grid size-5 shrink-0 place-items-center rounded-mark border border-faint font-mono text-label text-metadata"
-                }
               >
                 {step.done ? "✓" : ""}
               </span>
-              <step.icon
-                className="size-4 shrink-0 text-metadata"
-                strokeWidth={1.75}
-                aria-hidden
-              />
               <span
-                className={
-                  step.done
-                    ? "flex-1 text-dense text-metadata line-through"
-                    : "flex-1 text-dense text-foreground"
-                }
               >
                 {step.label}
               </span>
-              <ArrowRight
-                className="size-4 shrink-0 -translate-x-1 text-metadata opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100"
-                strokeWidth={1.75}
-                aria-hidden
-              />
+              
             </Link>
           </li>
         ))}
@@ -450,7 +346,7 @@ function Busiest({
       {rows.length === 0 ? (
         <Empty>No agent has run in the last {HOURS} hours.</Empty>
       ) : (
-        <div className="grid gap-2.5">
+        <div>
           {rows.map((row) => (
             <Meter key={row.name} label={row.name} value={row.count} max={peak} />
           ))}
@@ -472,18 +368,18 @@ function Failures({
     return <Empty>Nothing has failed. That is the good case.</Empty>;
   }
   return (
-    <ul className="grid gap-3">
+    <ul>
       {failed.map((run) => (
-        <li key={run.id} className="grid gap-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-dense text-foreground">
+        <li key={run.id}>
+          <div>
+            <span>
               {agents.find((a) => a.id === run.target_id)?.name ?? run.type}
             </span>
-            <span className="shrink-0 font-mono text-label text-metadata">
+            <span>
               {clock(run.created_at)}
             </span>
           </div>
-          <p className="line-clamp-2 font-mono text-label text-destructive">
+          <p>
             {run.error ?? "no message recorded"}
           </p>
         </li>
@@ -502,10 +398,10 @@ function Fact({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="font-mono text-label uppercase text-metadata">{label}</dt>
-      <dd className="flex items-center gap-2 text-dense text-foreground">
-        <StatusMark status={status} label={status} />
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <span>{status}</span>
         {children}
       </dd>
     </div>
@@ -519,9 +415,9 @@ function Fact({
  */
 function Empty({ children }: { children: React.ReactNode }): React.ReactElement {
   return (
-    <div className="flex items-center gap-3 px-5 py-6 text-dense text-metadata">
-      <Hammer className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-      <p className="max-w-[48ch]">{children}</p>
+    <div>
+      
+      <p>{children}</p>
     </div>
   );
 }

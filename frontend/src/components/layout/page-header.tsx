@@ -1,7 +1,7 @@
 import * as React from "react";
 
-import { cn } from "@/lib/utils";
-import { Reveal } from "@/components/motion/reveal";
+
+
 
 /**
  * The micro-label above a heading. Mono, uppercase, tracked out — the same
@@ -10,17 +10,11 @@ import { Reveal } from "@/components/motion/reveal";
  */
 export function Eyebrow({
   children,
-  className,
 }: {
   children: React.ReactNode;
-  className?: string;
 }): React.ReactElement {
   return (
     <span
-      className={cn(
-        "block font-mono text-[10px] uppercase tracking-[0.14em] text-muted",
-        className,
-      )}
     >
       {children}
     </span>
@@ -55,17 +49,17 @@ export function PageHeader({
   action,
 }: PageHeaderProps): React.ReactElement {
   return (
-    <Reveal>
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="max-w-2xl">
+    
+      <div>
+        <div>
           <Eyebrow>{eyebrow}</Eyebrow>
-          <h2 className="mt-2 font-display text-3xl font-bold tracking-tightest">
+          <h2>
             {title}
           </h2>
-          <p className="mt-2.5 text-sm leading-relaxed text-muted">{lede}</p>
+          <p>{lede}</p>
         </div>
-        {action ? <div className="shrink-0 pb-0.5">{action}</div> : null}
+        {action ? <div>{action}</div> : null}
       </div>
-    </Reveal>
+    
   );
 }

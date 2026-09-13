@@ -28,11 +28,11 @@ export function RunDialog({
 }): React.ReactElement {
   return (
     <Dialog open={run !== null} onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent className="h-[80dvh] max-w-3xl gap-0 p-0">
-        <DialogHeader className="sr-only">
+      <DialogContent>
+        <DialogHeader>
           <DialogTitle>Run {run?.id.slice(0, 8) ?? ""}</DialogTitle>
         </DialogHeader>
-        <div className="min-h-0 flex-1">
+        <div>
           <RunDetail run={run} />
         </div>
       </DialogContent>

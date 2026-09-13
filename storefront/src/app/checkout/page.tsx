@@ -10,13 +10,12 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Section } from "@/components/layout/section";
-import { Stack } from "@/components/layout/stack";
+
 import { Eyebrow } from "@/components/layout/section-header";
 import { StripePaymentForm } from "@/components/stripe-payment-form";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/api";
 import { getStripe, stripeConfigured } from "@/lib/stripe";
-import { stripeAppearance, themeKey } from "@/lib/stripe-appearance";
 
 interface PaymentIntent {
   client_secret: string;
@@ -120,15 +119,14 @@ export default function CheckoutPage(): React.ReactElement {
 
   if (mounted && items.length === 0 && intents.length === 0) {
     return (
-      <Section rhythm="default">
-        <div className="max-w-md">
-          <h1 className="font-display text-3xl font-bold tracking-tightest">
+      <Section>
+        <div>
+          <h1>
             Nothing to check out.
           </h1>
-          <p className="mt-3 text-sm text-muted">
+          <p>
             <Link
               href="/marketplace"
-              className="text-accent-text underline underline-offset-4"
             >
               Browse the marketplace
             </Link>{" "}
@@ -140,24 +138,22 @@ export default function CheckoutPage(): React.ReactElement {
   }
 
   return (
-    // No motion on this page by design: an animated payment step reads as the
-    // form still loading, which is the last thing anyone wants to see here.
-    <Section rhythm="default">
-      <div className="grid max-w-3xl grid-cols-1 gap-10 md:grid-cols-2">
-        <div className="space-y-4">
+    <Section>
+      <div>
+        <div>
           <Eyebrow>Checkout</Eyebrow>
-          <h1 className="font-display text-3xl font-bold tracking-tightest">
+          <h1>
             Almost there.
           </h1>
 
           {intents.length === 0 ? (
-            <form onSubmit={startCheckout} className="space-y-4">
-              <p className="text-sm text-muted leading-relaxed">
+            <form onSubmit={startCheckout}>
+              <p>
                 {stripeConfigured()
                   ? "We'll collect card details next via Stripe Elements."
                   : "Stripe isn't configured in your env yet — orders will be created in 'pending' status, no charge."}
               </p>
-              <Stack gap="md" className="pt-4">
+              
                 <Field id="name" label="Full name">
                   {(props) => (
                     <Input
@@ -180,11 +176,10 @@ export default function CheckoutPage(): React.ReactElement {
                     />
                   )}
                 </Field>
-              </Stack>
+              
               {error ? (
                 <div
                   role="alert"
-                  className="border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
                 >
                   {error}
                 </div>
@@ -193,7 +188,6 @@ export default function CheckoutPage(): React.ReactElement {
                 type="submit"
                 variant="accent"
                 size="lg"
-                className="mt-2 w-full"
                 disabled={submitting}
               >
                 {submitting
@@ -210,34 +204,32 @@ export default function CheckoutPage(): React.ReactElement {
           {error && intents.length > 0 ? (
             <div
               role="alert"
-              className="border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
             >
               {error}
             </div>
           ) : null}
         </div>
 
-        <Card asChild variant="raised" padding="md" className="h-fit">
+        <Card asChild variant="raised" padding="md">
           <aside>
             <Eyebrow>Order summary</Eyebrow>
             {mounted ? (
-              <ul className="mt-4 divide-y divide-border">
+              <ul>
                 {items.map((i) => (
                   <li
                     key={i.listingId}
-                    className="flex items-baseline justify-between gap-3 py-3 text-sm"
                   >
-                    <span className="truncate">{i.name}</span>
-                    <span className="shrink-0 font-mono tabular-nums">
+                    <span>{i.name}</span>
+                    <span>
                       {formatPrice(i.priceCents, i.currency)}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : null}
-            <div className="mt-2 flex items-baseline justify-between border-t border-border pt-4">
+            <div>
               <Eyebrow>Total</Eyebrow>
-              <span className="font-mono text-xl font-bold tabular-nums">
+              <span>
                 {mounted ? formatPrice(subtotal) : "…"}
               </span>
             </div>
@@ -261,21 +253,6 @@ function PaymentStep({
   const stripePromise = React.useMemo(() => getStripe(), []);
   const done = idx >= intents.length;
 
-  // The card field lives in a cross-origin iframe and cannot read this page's
-  // CSS variables, so its palette has to be resolved to concrete colours here.
-  // getComputedStyle needs a document, hence the effect rather than useMemo;
-  // until it runs there is no appearance and Elements is not mounted.
-  const [theme, setTheme] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    setTheme(themeKey());
-    const observer = new MutationObserver(() => setTheme(themeKey()));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-    return () => observer.disconnect();
-  }, []);
-
   // onAllPaid clears the cart store and navigates. Calling it from the render
   // body updates another component mid-render, and StrictMode's double render
   // fired both the clear and the navigation twice.
@@ -286,28 +263,23 @@ function PaymentStep({
   }, [done]);
 
   if (done) {
-    return <p className="text-sm">Finalising…</p>;
+    return <p>Finalising…</p>;
   }
 
   const current = intents[idx];
   if (!current) return <p>—</p>;
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted">
+    <div>
+      <p>
         Payment {idx + 1} of {intents.length}.
       </p>
-      {theme === null ? (
-        <p className="text-sm text-muted">Loading payment form…</p>
-      ) : (
+      {/* No `appearance`: the design reset removed the palette this used to
+          resolve, so Stripe's own default iframe styling applies. */}
       <Elements
-        // appearance is read once at mount, so a theme flip mid-checkout needs
-        // a remount to take effect. Same clientSecret, so the PaymentIntent is
-        // untouched; anything already typed into the card field is cleared,
-        // which is the accepted cost of not leaving it in the wrong palette.
-        key={`${idx}-${theme}`}
+        key={idx}
         stripe={stripePromise}
-        options={{ clientSecret: current.client_secret, appearance: stripeAppearance() }}
+        options={{ clientSecret: current.client_secret }}
       >
         <StripePaymentForm
           onSuccess={() => {
@@ -317,7 +289,6 @@ function PaymentStep({
           onFailure={(msg) => setError(msg)}
         />
       </Elements>
-      )}
     </div>
   );
 }

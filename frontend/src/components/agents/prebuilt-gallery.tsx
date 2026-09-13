@@ -2,20 +2,20 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, MessageCircle, Plus } from "lucide-react";
 
-import { Blanking } from "@/components/panel/blanking";
+
+
 import { DataTable, type Column } from "@/components/panel/data-table";
-import { Matrix, type MatrixAxis } from "@/components/panel/matrix";
+
 import { InstrumentReadout } from "@/components/panel/readout-cell";
 import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold, FoldAction, FOLD_LINK, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
+import { Fold, FoldAction } from "@/components/panel/fold";
+
+
+
 import { ToolButton } from "@/components/panel/toolbar";
 import {
   useAgents,
@@ -23,38 +23,11 @@ import {
   useInstallTemplate,
 } from "@/lib/api/hooks";
 import type { AgentTemplate, Tier } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
-
-/**
- * The first-party catalogue.
- *
- * Was a three-column card grid, which meant six agents filled a screen and
- * comparing two of them on tier or tools was a scrolling exercise. As a table
- * the whole catalogue is one scan down a column, and the detail pane carries
- * the prose the cards were spending their area on.
- *
- * "Try it" opens a preview chat and saves nothing; "Add" puts an editable copy
- * in My agents, once per template.
- *
- * With nothing selected the detail pane reports on the catalogue itself —
- * what it covers, what tier gates what, which tools the templates lean on —
- * rather than asking the operator to click something before it will say
- * anything at all.
- */
-
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 2;
 
 const TIER_LABEL: Record<Tier, string> = {
   free: "free",
   starter: "starter",
   pro: "pro",
-};
-
-const TIER_TONE: Record<Tier, string> = {
-  free: "text-metadata",
-  starter: "text-secondary",
-  pro: "text-accent-text",
 };
 
 interface PrebuiltGalleryProps {
@@ -100,13 +73,10 @@ export function PrebuiltGallery({
       header: "agent",
       width: "28%",
       render: (t) => (
-        <span className="flex items-center gap-1.5">
-          <span className="truncate text-foreground">{t.name}</span>
+        <span>
+          <span>{t.name}</span>
           {installedIds.has(t.id) ? (
-            <Check
-              className="size-3 shrink-0 text-accent-text"
-              strokeWidth={2}
-            />
+            null
           ) : null}
         </span>
       ),
@@ -116,20 +86,20 @@ export function PrebuiltGallery({
       header: "category",
       width: "110px",
       render: (t) => (
-        <span className="font-mono text-metadata">{t.category}</span>
+        <span>{t.category}</span>
       ),
     },
     {
       key: "summary",
       header: "what it does",
-      render: (t) => <span className="text-secondary">{t.summary}</span>,
+      render: (t) => <span>{t.summary}</span>,
     },
     {
       key: "tier",
       header: "tier",
       width: "64px",
       render: (t) => (
-        <span className={cn("font-mono", TIER_TONE[t.min_tier])}>
+        <span>
           {TIER_LABEL[t.min_tier]}
         </span>
       ),
@@ -140,19 +110,17 @@ export function PrebuiltGallery({
       width: "50px",
       align: "right",
       numeric: true,
-      render: (t) => <span className="text-metadata">{t.tools.length}</span>,
+      render: (t) => <span>{t.tools.length}</span>,
     },
   ];
 
   const list = (
     <Pane
-      flush
       title="pre-built agents"
       meta={`${rows.length} available · ${installedIds.size} added`}
-      blank={false}
     >
       {templates.isError ? (
-        <p role="alert" className="p-3 font-mono text-dense text-destructive">
+        <p role="alert">
           failed to load pre-built agents: {templates.error.message}
         </p>
       ) : (
@@ -170,12 +138,6 @@ export function PrebuiltGallery({
   );
 
   const toolNames = [...new Set(rows.flatMap((t) => t.tools))].sort();
-  const templateAxis: MatrixAxis[] = rows.map((t) => ({
-    key: t.id,
-    label: t.name,
-  }));
-  const toolAxis: MatrixAxis[] = toolNames.map((n) => ({ key: n, label: n }));
-  const requires = new Map(rows.map((t) => [t.id, new Set(t.tools)]));
 
   const toolDemand = new Map<string, number>();
   for (const t of rows) {
@@ -190,19 +152,6 @@ export function PrebuiltGallery({
   const networked = rows.filter((t) =>
     t.tools.some((tool) => NETWORK_TOOLS.has(tool)),
   ).length;
-
-  /* Column height is how much the template wants to be able to DO — its tool
-     count against the hungriest in the catalogue. Deliberately NOT lifted onto
-     a tall floor: a floor that puts every column at half height buys legibility
-     for the quietest bar and spends the silhouette, which is the only thing a
-     field of this size is actually read by. An agent that asks for nothing
-     keeps a one-mark base so it stays distinguishable from missing data. */
-  const appetite = React.useMemo(() => {
-    const counts = rows.map((t) => t.tools.length);
-    const peak = Math.max(0, ...counts);
-    if (peak === 0) return counts.map(() => 0.06);
-    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
-  }, [rows]);
 
   /* A sentence about this catalogue, not the route's own name. */
   const headline =
@@ -222,28 +171,26 @@ export function PrebuiltGallery({
   return (
     <RouteShell>
       <Fold
-        hue={HUE}
         headline={headline}
         lede={lede}
         figures={[
-          { label: "available", value: <CountUp value={rows.length} /> },
-          { label: "added", value: <CountUp value={installedIds.size} /> },
+          { label: "available", value: <span>{rows.length}</span> },
+          { label: "added", value: <span>{installedIds.size}</span> },
           {
             label: "categories",
-            value: <CountUp value={new Set(rows.map((t) => t.category)).size} />,
+            value: <span>{new Set(rows.map((t) => t.category)).size}</span>,
           },
-          { label: "tools relied on", value: <CountUp value={toolNames.length} /> },
+          { label: "tools relied on", value: <span>{toolNames.length}</span> },
         ]}
-        fit="cover"
         actions={
           <>
             {selected === null ? null : (
               <FoldAction onClick={() => onTryTemplate(selected)}>
-                <MessageCircle className="size-4" strokeWidth={1.75} aria-hidden />{" "}
+                {" "}
                 Try {selected.name}
               </FoldAction>
             )}
-            <Link href="/agents" className={FOLD_LINK.secondary}>
+            <Link href="/agents">
               Your agents
             </Link>
           </>
@@ -251,15 +198,10 @@ export function PrebuiltGallery({
       >
         {/* A GRID, not a dial. A catalogue is a set, in no order that means
             anything and with no seam to wrap across. */}
-        <MarkField
-          layout="grid"
-          cols={Math.max(1, rows.length)}
-          magnitudes={appetite}
-          hue={fieldHue(HUE)}
-        />
+        
       </Fold>
 
-      <Reveal>
+      
       {/*
         What each template wants to be able to do. A catalogue has no time
         axis, so the honest large object is the requirement relation — and it
@@ -267,28 +209,10 @@ export function PrebuiltGallery({
         means granting it the network.
       */}
       <Band
-        flush
         title="tool requirements"
         meta={`${rows.length} agents × ${toolNames.length} tools`}
       >
-        <Matrix
-          hue={2}
-          rows={templateAxis}
-          cols={toolAxis}
-          has={(templateId, tool) =>
-            requires.get(templateId)?.has(tool) === true
-          }
-          rowHeader="agent"
-          colHeader="tool"
-          trail={{
-            header: "tools",
-            of: (templateId) =>
-              rows.find((t) => t.id === templateId)?.tools.length ?? 0,
-            max: Math.max(1, ...rows.map((t) => t.tools.length)),
-          }}
-          emptyLabel="catalogue is empty"
-          readouts={
-            <>
+        <>
               <InstrumentReadout
                 label="most required"
                 value={topTool?.[0] ?? "—"}
@@ -304,24 +228,17 @@ export function PrebuiltGallery({
                 value={rows.filter((t) => t.tools.length === 0).length}
               />
             </>
-          }
-        />
       </Band>
-      </Reveal>
+      
 
-      <Reveal>
-      <BandRow cols="3-2" className="min-h-[30rem]">
-        <div className="flex flex-col gap-px bg-faint">
+      
+      <BandRow>
+        <div>
           <Band
-            flush
-            className="shrink-0"
-            bodyClassName="max-h-[28rem] overflow-auto"
           >
             {list}
           </Band>
           <Band
-            className="flex min-h-0 flex-1 flex-col"
-            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
             title="catalogue"
             meta={`${rows.length} agents`}
           >
@@ -332,9 +249,6 @@ export function PrebuiltGallery({
           </Band>
         </div>
         <Band
-          flush
-          className="flex min-h-0 flex-col"
-          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
         >
           <Detail
             template={selected}
@@ -345,7 +259,7 @@ export function PrebuiltGallery({
           />
         </Band>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }
@@ -382,11 +296,11 @@ function CatalogueSummary({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+    <div>
+      <div>
       <PaneSection label="by category" meta={`${byCategory.size} groups`}>
         {categories.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             catalogue is empty
           </p>
         ) : (
@@ -398,7 +312,7 @@ function CatalogueSummary({
 
       <PaneSection label="tools relied on" meta={`${byTool.size} distinct`}>
         {tools.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             no tools requested
           </p>
         ) : (
@@ -409,13 +323,13 @@ function CatalogueSummary({
       </PaneSection>
 
       </div>
-      <p className="mt-4 border-t border-faint pt-3 text-dense leading-relaxed text-metadata">
+      <p>
         {installedCount} of {templates.length} added.{" "}
         {tiers.map(([tier, n]) => `${n} ${TIER_LABEL[tier]}`).join(" · ")}. Try
         runs a template without saving anything; Add puts an editable copy in My
         agents — once per template.
       </p>
-      <Blanking className="mt-4" />
+      
     </div>
   );
 }
@@ -436,7 +350,7 @@ function Detail({
   if (template === null) {
     return (
       <Pane title="agent" meta="none">
-        <p className="font-mono text-dense text-metadata">
+        <p>
           catalogue is empty
         </p>
       </Pane>
@@ -452,7 +366,7 @@ function Detail({
             onClick={() => onTry(template)}
             aria-label={`Try ${template.name}`}
           >
-            <MessageCircle className="size-3" strokeWidth={1.75} /> try
+             try
           </ToolButton>
           <ToolButton
             onClick={() => onAdd(template)}
@@ -464,40 +378,39 @@ function Detail({
             }
           >
             {installed ? (
-              <Check className="size-3" strokeWidth={1.75} />
+              null
             ) : (
-              <Plus className="size-3" strokeWidth={1.75} />
+              null
             )}
             {pending ? "adding" : installed ? "added" : "add"}
           </ToolButton>
         </>
       }
     >
-      <div className="space-y-5">
-        <p className="text-xs leading-relaxed text-secondary">
+      <div>
+        <p>
           {template.summary}
         </p>
 
-        <ReadoutGroup animateKey={template.id}>
+        <ReadoutGroup>
           <Readout label="category">{template.category}</Readout>
           <Readout label="min tier">{TIER_LABEL[template.min_tier]}</Readout>
           <Readout label="model tier">{template.model_tier}</Readout>
-          <Readout label="role" mono={false}>
+          <Readout label="role">
             {template.role}
           </Readout>
         </ReadoutGroup>
 
         <PaneSection label="tools" meta={String(template.tools.length)}>
           {template.tools.length === 0 ? (
-            <p className="py-1 font-mono text-dense text-metadata">
+            <p>
               none granted
             </p>
           ) : (
-            <ul className="flex flex-wrap gap-1 pt-0.5">
+            <ul>
               {template.tools.map((t) => (
                 <li
                   key={t}
-                  className="border border-faint px-1.5 py-0.5 font-mono text-dense text-accent-text"
                 >
                   {t}
                 </li>
@@ -508,7 +421,7 @@ function Detail({
 
         {template.goals.trim() !== "" ? (
           <PaneSection label="goals">
-            <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+            <p>
               {template.goals}
             </p>
           </PaneSection>
@@ -516,7 +429,7 @@ function Detail({
 
         {template.instructions.trim() !== "" ? (
           <PaneSection label="instructions">
-            <p className="whitespace-pre-wrap pt-0.5 text-xs leading-relaxed text-secondary">
+            <p>
               {template.instructions}
             </p>
           </PaneSection>

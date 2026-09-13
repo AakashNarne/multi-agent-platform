@@ -157,8 +157,8 @@ export function AgentForm({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="divide-y divide-faint border border-faint bg-elevated">
+    <div>
+      <div>
         <Field id="agent-name" label="name">
           <Input
             id="agent-name"
@@ -209,13 +209,13 @@ export function AgentForm({
           }
         >
           {toolsLoading ? (
-            <p className="font-mono text-[11px] text-metadata">loading</p>
+            <p>loading</p>
           ) : tools.length === 0 ? (
-            <p className="font-mono text-[11px] text-metadata">
+            <p>
               no tools registered
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-px border border-faint bg-faint/40 sm:grid-cols-2">
+            <div>
               {tools.map((t) => {
                 const id = `tool-${t.name}`;
                 const checked = value.tools.includes(t.name);
@@ -225,7 +225,6 @@ export function AgentForm({
                     key={t.name}
                     htmlFor={id}
                     data-tool={t.name}
-                    className="flex cursor-pointer select-none items-start gap-2 bg-elevated px-2 py-1.5 hover:bg-hover"
                   >
                     <Checkbox
                       id={id}
@@ -233,13 +232,12 @@ export function AgentForm({
                       onCheckedChange={(state) =>
                         toggleTool(t.name, state === true)
                       }
-                      className="mt-0.5"
                     />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="font-mono text-[11px] text-foreground">
+                    <span>
+                      <span>
                         {label}
                       </span>
-                      <span className="text-[11px] leading-snug text-metadata">
+                      <span>
                         {t.description}
                       </span>
                     </span>
@@ -266,26 +264,24 @@ export function AgentForm({
       </div>
 
       <details>
-        <summary className="cursor-pointer select-none font-mono text-[10px] uppercase tracking-[0.1em] text-metadata hover:text-foreground">
+        <summary>
           advanced: raw memory + LLM config (JSON)
         </summary>
-        <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-1">
+        <div>
+          <div>
             <Label htmlFor="agent-memory">Memory config</Label>
             <Textarea
               id="agent-memory"
               rows={4}
-              className="font-mono text-xs"
               value={value.memoryConfigJson}
               onChange={(e) => setField("memoryConfigJson", e.target.value)}
             />
           </div>
-          <div className="space-y-1">
+          <div>
             <Label htmlFor="agent-llm">LLM config</Label>
             <Textarea
               id="agent-llm"
               rows={4}
-              className="font-mono text-xs"
               value={value.llmConfigJson}
               onChange={(e) => setField("llmConfigJson", e.target.value)}
             />
@@ -321,24 +317,23 @@ function Field({
   children: React.ReactNode;
 }): React.ReactElement {
   const heading = (
-    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-metadata">
+    <span>
       {label}
     </span>
   );
   return (
     <div
       data-field={label}
-      className="flex flex-col gap-1.5 px-3 py-2.5 sm:flex-row sm:gap-3"
     >
-      <div className="flex shrink-0 items-baseline gap-2 pt-1.5 sm:w-24 sm:flex-col sm:gap-0.5">
+      <div>
         {id === undefined ? heading : <Label htmlFor={id}>{heading}</Label>}
         {meta !== undefined ? (
-          <span className="font-mono text-[10px] tabular-nums text-metadata">
+          <span>
             {meta}
           </span>
         ) : null}
       </div>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div>{children}</div>
     </div>
   );
 }
@@ -426,20 +421,18 @@ function MemorySettings({
   };
 
   return (
-    <div className="space-y-2 border border-faint p-3">
+    <div>
       <label
         htmlFor="agent-memory-enabled"
-        className="flex items-start gap-2 text-sm cursor-pointer select-none"
       >
         <Checkbox
           id="agent-memory-enabled"
           checked={cfg.enabled}
           onCheckedChange={(state) => setEnabled(state === true)}
-          className="mt-0.5"
         />
-        <span className="flex flex-col">
-          <span className="font-medium">Remember past conversations</span>
-          <span className="text-xs text-muted">
+        <span>
+          <span>Remember past conversations</span>
+          <span>
             When on, this agent recalls relevant past exchanges before each
             reply and saves new ones after. Off by default — no extra cost until
             enabled.
@@ -471,12 +464,11 @@ function LlmSettings({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 border border-faint p-3 md:grid-cols-2">
-      <div className="space-y-1">
+    <div>
+      <div>
         <Label htmlFor="agent-llm-provider">Provider</Label>
         <select
           id="agent-llm-provider"
-          className="w-full border bg-background px-2 py-1.5 text-sm"
           value={cfg.provider}
           onChange={(e) => update({ provider: e.target.value })}
         >
@@ -486,11 +478,11 @@ function LlmSettings({
             </option>
           ))}
         </select>
-        <p className="text-xs text-muted">
+        <p>
           Which AI service answers for this agent.
         </p>
       </div>
-      <div className="space-y-1">
+      <div>
         <Label htmlFor="agent-llm-model">Model (optional)</Label>
         <Input
           id="agent-llm-model"
@@ -499,7 +491,7 @@ function LlmSettings({
           placeholder="leave blank for the provider's default"
         />
       </div>
-      <div className="space-y-1">
+      <div>
         <Label htmlFor="agent-llm-temperature">
           Creativity ({cfg.temperature.toFixed(2)})
         </Label>
@@ -511,9 +503,8 @@ function LlmSettings({
           step={0.05}
           value={cfg.temperature}
           onChange={(e) => update({ temperature: Number(e.target.value) })}
-          className="w-full"
         />
-        <p className="text-xs text-muted">
+        <p>
           Lower = precise and consistent. Higher = varied and creative.
         </p>
       </div>

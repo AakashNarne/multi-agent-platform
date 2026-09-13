@@ -11,21 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 import type { AgentRead } from "@/lib/api/types";
 import type { NodeFormState } from "@/lib/workflows/translate";
 
-/**
- * The right-hand pane of the builder: what the selected step or connection is,
- * and the controls that change it.
- *
- * Same properties-inspector shape as the agent form — a mono label above each
- * control and a hairline between fields — so a click on the canvas lands on a
- * surface that reads like the rest of the app rather than like a settings
- * dialog embedded in a diagram.
- */
-
-const HINT = "text-[10px] leading-snug text-metadata";
-const FIELD_LABEL =
-  "font-mono text-[10px] uppercase tracking-[0.08em] text-metadata";
-const CONTROL = "h-7 border-faint bg-canvas px-2 font-mono text-[11px]";
-
 interface NodeInspectorProps {
   nodeId: string;
   form: NodeFormState;
@@ -45,19 +30,18 @@ export function NodeInspector({
   output,
 }: NodeInspectorProps): React.ReactElement {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[11px] text-accent-text">{nodeId}</span>
+    <div>
+      <div>
+        <span>{nodeId}</span>
         <ToolButton
           onClick={onDelete}
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           delete step
         </ToolButton>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="node-key" className={FIELD_LABEL}>
+      <div>
+        <Label htmlFor="node-key">
           step id
         </Label>
         <Input
@@ -67,21 +51,19 @@ export function NodeInspector({
             onChange({ ...form, nodeKey: sanitiseId(e.target.value) })
           }
           maxLength={64}
-          className={CONTROL}
         />
-        <p className={HINT}>
+        <p>
           used by conditions and{" "}
-          <span className="font-mono">scratchpad.&lt;id&gt;</span> templates
+          <span>scratchpad.&lt;id&gt;</span> templates
         </p>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="node-agent" className={FIELD_LABEL}>
+      <div>
+        <Label htmlFor="node-agent">
           agent
         </Label>
         <select
           id="node-agent"
-          className="flex h-7 w-full border border-faint bg-canvas px-2 font-mono text-[11px]"
           value={form.agentId ?? ""}
           onChange={(e) =>
             onChange({ ...form, agentId: e.target.value || null })
@@ -94,33 +76,32 @@ export function NodeInspector({
             </option>
           ))}
         </select>
-        <p className={HINT}>the agent that runs this step</p>
+        <p>the agent that runs this step</p>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="node-input" className={FIELD_LABEL}>
+      <div>
+        <Label htmlFor="node-input">
           input template
         </Label>
         <Textarea
           id="node-input"
           rows={4}
-          className="border-faint bg-canvas font-mono text-[11px]"
           value={form.input}
           onChange={(e) => onChange({ ...form, input: e.target.value })}
           placeholder={
             "{{ inputs.text }}\nor\nSummarise: {{ scratchpad.fetch }}"
           }
         />
-        <p className={HINT}>
-          tokens: <span className="font-mono">{"{{ inputs.<key> }}"}</span> /{" "}
-          <span className="font-mono">{"{{ scratchpad.<nodeId> }}"}</span> —
+        <p>
+          tokens: <span>{"{{ inputs.<key> }}"}</span> /{" "}
+          <span>{"{{ scratchpad.<nodeId> }}"}</span> —
           upstream outputs land in the scratchpad keyed by step id
         </p>
       </div>
 
       {output ? (
         <PaneSection label="latest output">
-          <div className="max-h-64 overflow-y-auto border border-faint bg-canvas p-2 text-xs">
+          <div>
             <MarkdownContent content={output} />
           </div>
         </PaneSection>
@@ -145,21 +126,20 @@ export function EdgeInspector({
   onDelete,
 }: EdgeInspectorProps): React.ReactElement {
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate font-mono text-[11px] text-accent-text">
+    <div>
+      <div>
+        <span>
           {source} ▸ {target}
         </span>
         <ToolButton
           onClick={onDelete}
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           delete
         </ToolButton>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="edge-cond" className={FIELD_LABEL}>
+      <div>
+        <Label htmlFor="edge-cond">
           run the next step only if
         </Label>
         <Input
@@ -167,23 +147,22 @@ export function EdgeInspector({
           value={condition ?? ""}
           onChange={(e) => onChange(e.target.value ? e.target.value : null)}
           placeholder="not_empty:scratchpad.fetch"
-          className={CONTROL}
         />
-        <details className={HINT}>
-          <summary className="cursor-pointer select-none font-mono uppercase tracking-[0.08em] hover:text-foreground">
+        <details>
+          <summary>
             condition syntax
           </summary>
-          <div className="mt-1 leading-relaxed">
+          <div>
             Empty = always continue. Atomic ops:{" "}
-            <span className="font-mono">not_empty</span>,{" "}
-            <span className="font-mono">empty</span>,{" "}
-            <span className="font-mono">equals:k:v</span>,{" "}
-            <span className="font-mono">contains:k:s</span>,{" "}
-            <span className="font-mono">gt|gte|lt|lte:k:n</span>,{" "}
-            <span className="font-mono">matches:k:regex</span>. Combinators:{" "}
-            <span className="font-mono">and(...)</span> /{" "}
-            <span className="font-mono">or(...)</span> /{" "}
-            <span className="font-mono">not(...)</span>.
+            <span>not_empty</span>,{" "}
+            <span>empty</span>,{" "}
+            <span>equals:k:v</span>,{" "}
+            <span>contains:k:s</span>,{" "}
+            <span>gt|gte|lt|lte:k:n</span>,{" "}
+            <span>matches:k:regex</span>. Combinators:{" "}
+            <span>and(...)</span> /{" "}
+            <span>or(...)</span> /{" "}
+            <span>not(...)</span>.
           </div>
         </details>
       </div>

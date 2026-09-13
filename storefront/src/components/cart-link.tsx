@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ShoppingCart } from "lucide-react";
+
 
 import { useCart } from "@/lib/cart";
 
@@ -20,12 +20,11 @@ export function CartLink(): React.ReactElement {
   return (
     <Link
       href="/cart"
-      className="inline-flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"
     >
-      <ShoppingCart className="size-4" />
+      
       <span>Cart</span>
       {mounted && count > 0 ? (
-        <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 bg-accent text-accent-foreground text-[10px] font-mono">
+        <span>
           {count}
         </span>
       ) : null}

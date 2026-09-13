@@ -14,11 +14,10 @@ export default async function AdminUsersPage(): Promise<React.ReactElement> {
   }
 
   return (
-    <div className="space-y-5">
+    <div>
       {error ? (
         <div
           role="alert"
-          className="border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
           Couldn&apos;t load users: {error}
         </div>
@@ -38,7 +37,7 @@ export default async function AdminUsersPage(): Promise<React.ReactElement> {
           <TBody>
             {users.length === 0 ? (
               <TR>
-                <TD colSpan={5} className="py-10 text-center text-muted">
+                <TD colSpan={5}>
                   No users.
                 </TD>
               </TR>
@@ -46,21 +45,20 @@ export default async function AdminUsersPage(): Promise<React.ReactElement> {
               users.map((u) => (
                 <TR
                   key={u.id}
-                  className="transition-colors duration-standard ease-morph hover:bg-foreground/[.02]"
                 >
                   <TD>
                     <div>{u.email}</div>
-                    <div className="font-mono text-[10px] text-muted">{u.id}</div>
+                    <div>{u.id}</div>
                   </TD>
                   <TD>
-                    <Badge variant={u.role === "admin" ? "accent" : "outline"}>
+                    <Badge>
                       {u.role}
                     </Badge>
                   </TD>
-                  <TD className="font-mono text-xs text-muted">
+                  <TD>
                     {u.stripe_connect_account_id ?? "—"}
                   </TD>
-                  <TD className="text-xs text-muted">
+                  <TD>
                     {new Date(u.created_at).toLocaleDateString()}
                   </TD>
                   <TD numeric>

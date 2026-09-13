@@ -18,12 +18,6 @@ function dollars(cents: number): string {
   }).format(cents / 100);
 }
 
-function statusVariant(s: string): "accent" | "outline" | "destructive" {
-  if (s === "approved") return "accent";
-  if (s === "rejected") return "destructive";
-  return "outline";
-}
-
 export default async function AdminListingsPage({
   searchParams,
 }: PageProps): Promise<React.ReactElement> {
@@ -43,13 +37,12 @@ export default async function AdminListingsPage({
   }
 
   return (
-    <div className="space-y-5">
+    <div>
       <FilterPills basePath="/admin/listings" filters={FILTERS} active={status} />
 
       {error ? (
         <div
           role="alert"
-          className="border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
           Couldn&apos;t load listings: {error}
         </div>
@@ -68,7 +61,7 @@ export default async function AdminListingsPage({
           <TBody>
             {listings.length === 0 ? (
               <TR>
-                <TD colSpan={4} className="py-10 text-center text-muted">
+                <TD colSpan={4}>
                   No listings.
                 </TD>
               </TR>
@@ -76,16 +69,15 @@ export default async function AdminListingsPage({
               listings.map((l) => (
                 <TR
                   key={l.id}
-                  className="transition-colors duration-standard ease-morph hover:bg-foreground/[.02]"
                 >
                   <TD>
-                    <div className="font-medium">{l.name}</div>
-                    <div className="font-mono text-xs text-muted">
+                    <div>{l.name}</div>
+                    <div>
                       {l.slug} · {l.type}
                     </div>
                   </TD>
                   <TD>
-                    <Badge variant={statusVariant(l.status)}>{l.status}</Badge>
+                    <Badge>{l.status}</Badge>
                   </TD>
                   <TD numeric>{dollars(l.price_cents)}</TD>
                   <TD numeric>

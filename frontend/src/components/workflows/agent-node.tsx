@@ -3,8 +3,8 @@
 import * as React from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 
-import { StatusMark, type Status } from "@/components/panel/status-mark";
-import { cn } from "@/lib/utils";
+import { type Status } from "@/components/runs/run-status";
+
 
 /**
  * A workflow step on the canvas.
@@ -44,68 +44,42 @@ const STATUS_MARK: Record<NodeRunStatus, Status> = {
   skipped: "idle",
 };
 
-const STATUS_BORDER: Record<NodeRunStatus, string> = {
-  idle: "border-faint",
-  pending: "border-faint",
-  running: "border-state-running",
-  completed: "border-state-success",
-  failed: "border-state-failed",
-  skipped: "border-faint",
-};
-
-// `!` throughout because React Flow ships its own handle geometry inline.
-const HANDLE_CLASS =
-  "!size-2.5 !rounded-none !border !border-faint !bg-panel transition-colors duration-motion-fast ease-morph hover:!bg-accent";
-
 export function AgentNode({ data }: NodeProps): React.ReactElement {
   const d = data as unknown as AgentNodeData;
   return (
     <div
-      className={cn(
-        "w-[220px] border bg-elevated transition-colors duration-motion-standard ease-morph",
-        STATUS_BORDER[d.status],
-        d.selected === true &&
-          "border-accent [box-shadow:inset_2px_0_0_0_hsl(var(--accent))]",
-      )}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className={HANDLE_CLASS}
         aria-label="drop a connection here"
       />
 
-      <div className="flex h-5 items-center justify-between gap-2 border-b border-faint bg-panel px-2">
-        <span className="truncate font-mono text-[10px] uppercase tracking-[0.1em] text-metadata">
+      <div>
+        <span>
           {d.nodeKey}
         </span>
         {d.status !== "idle" ? (
-          <span className="flex shrink-0 items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-metadata">
-            <StatusMark status={STATUS_MARK[d.status]} />
+          <span>
+            <span>{STATUS_MARK[d.status]}</span>
             {STATUS_LABEL[d.status]}
           </span>
         ) : null}
       </div>
 
-      <div className="px-2 py-1.5">
+      <div>
         <div
-          className={cn(
-            "truncate font-mono text-[12px] leading-5",
-            d.bound ? "text-foreground" : "text-destructive",
-          )}
           title={d.agentName}
         >
           {d.agentName}
         </div>
         <div
-          className="truncate font-mono text-[10px] leading-4 text-metadata"
           title={d.inputPreview}
         >
           {d.inputPreview === "" ? "no input template" : d.inputPreview}
         </div>
         {d.outputPreview !== undefined ? (
           <div
-            className="mt-1.5 truncate border-t border-faint pt-1.5 font-mono text-[10px] leading-4 text-accent-text"
             title={d.outputPreview}
           >
             {d.outputPreview}
@@ -116,7 +90,6 @@ export function AgentNode({ data }: NodeProps): React.ReactElement {
       <Handle
         type="source"
         position={Position.Bottom}
-        className={HANDLE_CLASS}
         aria-label="drag to connect to another step"
       />
     </div>

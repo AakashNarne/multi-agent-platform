@@ -35,13 +35,12 @@ export default async function AdminOrdersPage({
   }
 
   return (
-    <div className="space-y-5">
+    <div>
       <FilterPills basePath="/admin/orders" filters={FILTERS} active={status} />
 
       {error ? (
         <div
           role="alert"
-          className="border border-destructive/30 bg-destructive/5 p-4 text-sm"
         >
           Couldn&apos;t load orders: {error}
         </div>
@@ -61,7 +60,7 @@ export default async function AdminOrdersPage({
           <TBody>
             {orders.length === 0 ? (
               <TR>
-                <TD colSpan={5} className="py-10 text-center text-muted">
+                <TD colSpan={5}>
                   No orders.
                 </TD>
               </TR>
@@ -69,29 +68,21 @@ export default async function AdminOrdersPage({
               orders.map((o) => (
                 <TR
                   key={o.id}
-                  className="transition-colors duration-standard ease-morph hover:bg-foreground/[.02]"
                 >
                   <TD>
-                    <div className="font-mono text-xs">{o.id.slice(0, 8)}…</div>
-                    <div className="text-xs text-muted">
+                    <div>{o.id.slice(0, 8)}…</div>
+                    <div>
                       {new Date(o.created_at).toLocaleString()}
                     </div>
                     {o.stripe_payment_intent_id ? (
-                      <div className="font-mono text-[10px] text-muted">
+                      <div>
                         {o.stripe_payment_intent_id}
                       </div>
                     ) : null}
                   </TD>
-                  <TD className="text-xs">{o.kind}</TD>
+                  <TD>{o.kind}</TD>
                   <TD>
                     <Badge
-                      variant={
-                        o.status === "paid"
-                          ? "accent"
-                          : o.status === "failed"
-                            ? "destructive"
-                            : "outline"
-                      }
                     >
                       {o.status}
                     </Badge>

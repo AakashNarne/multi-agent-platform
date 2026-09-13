@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Section } from "@/components/layout/section";
-import { Stack } from "@/components/layout/stack";
+
 import { Eyebrow } from "@/components/layout/section-header";
 import { signIn } from "../../../auth";
 
@@ -43,30 +43,29 @@ export default function SignInPage({
   const hasError = searchParams.error === "credentials";
 
   return (
-    <Section rhythm="default">
-      <div className="mx-auto max-w-sm">
-        <Stack gap="sm">
+    <Section>
+      <div>
+        
           <Eyebrow>Account</Eyebrow>
-          <h1 className="font-display text-3xl font-bold tracking-tightest">
+          <h1>
             Sign in
           </h1>
-          <p className="text-sm leading-relaxed text-muted">
+          <p>
             Your licenses, marketplace purchases and creator payouts live here.
           </p>
-        </Stack>
+        
 
         {hasError ? (
           <div
             role="alert"
-            className="mt-6 border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive"
           >
             Invalid email or password.
           </div>
         ) : null}
 
-        <Card variant="raised" padding="md" className="mt-8">
+        <Card variant="raised" padding="md">
           <form action={handleSignIn}>
-            <Stack gap="md">
+            
               <Field id="email" label="Email">
                 {(props) => (
                   <Input
@@ -92,10 +91,10 @@ export default function SignInPage({
                   />
                 )}
               </Field>
-              <Button type="submit" size="lg" variant="accent" className="w-full">
+              <Button type="submit" size="lg" variant="accent">
                 Sign in
               </Button>
-            </Stack>
+            
           </form>
         </Card>
       </div>

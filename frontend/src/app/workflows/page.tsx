@@ -2,21 +2,21 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Plus, Trash2 } from "lucide-react";
 
-import { Blanking } from "@/components/panel/blanking";
+
+
 import { DataTable, type Column } from "@/components/panel/data-table";
-import { Matrix, type MatrixAxis } from "@/components/panel/matrix";
+
 import { Meter } from "@/components/panel/meter";
 import { Pane, PaneSection } from "@/components/panel/pane";
 import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold, FoldAction, fieldHue } from "@/components/panel/fold";
-import { MarkField } from "@/components/panel/markfield";
-import { Reveal } from "@/components/panel/reveal";
-import { CountUp } from "@/components/panel/count-up";
+import { Fold, FoldAction } from "@/components/panel/fold";
+
+
+
 import { InstrumentReadout } from "@/components/panel/readout-cell";
-import { StatusMark } from "@/components/panel/status-mark";
+
 import { TapeRow } from "@/components/panel/tape";
 import { ToolButton } from "@/components/panel/toolbar";
 import {
@@ -88,11 +88,11 @@ function ManifestSummary({
     .slice(0, 10);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-x-8 gap-y-5 xl:grid-cols-2">
+    <div>
+      <div>
       <PaneSection label="largest graphs" meta={`${bySize.length} shown`}>
         {bySize.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             nothing built yet
           </p>
         ) : (
@@ -110,17 +110,16 @@ function ManifestSummary({
 
       <PaneSection label="recent runs" meta={`${recent.length} shown`}>
         {recent.length === 0 ? (
-          <p className="py-1 font-mono text-dense text-metadata">
+          <p>
             no workflow runs in the window
           </p>
         ) : (
-          <div className="border-t border-faint/40">
+          <div>
             {recent.map((r) => (
               <TapeRow
                 key={r.id}
                 time={clockTime(r.created_at)}
                 phase={r.status}
-                tone={r.status === "failed" ? "danger" : "default"}
               >
                 {nameOf.get(r.target_id) ?? r.target_id}
               </TapeRow>
@@ -129,12 +128,12 @@ function ManifestSummary({
         )}
       </PaneSection>
       </div>
-      <p className="mt-4 border-t border-faint pt-3 text-dense leading-relaxed text-metadata">
+      <p>
         {nodes} nodes and {edges} edges across {workflows.length} graphs,{" "}
         {conditional} of those edges conditional. {failed} of the last{" "}
         {runs.length} runs failed.
       </p>
-      <Blanking className="mt-4" />
+      
     </div>
   );
 }
@@ -155,7 +154,7 @@ function Detail({
   if (workflow === null) {
     return (
       <Pane title="workflow" meta="none">
-        <p className="font-mono text-dense text-metadata">
+        <p>
           nothing built yet — press new to start a graph
         </p>
       </Pane>
@@ -181,25 +180,24 @@ function Detail({
       meta={
         <>
           <ToolButton onClick={() => onOpen(workflow)}>
-            <Pencil className="size-3" strokeWidth={1.75} /> open
+             open
           </ToolButton>
           <ToolButton
             onClick={() => onDelete(workflow)}
-            className="hover:bg-destructive/10 hover:text-destructive"
           >
-            <Trash2 className="size-3" strokeWidth={1.75} /> delete
+             delete
           </ToolButton>
         </>
       }
     >
-      <div className="space-y-5">
+      <div>
         {workflow.description.trim() !== "" ? (
-          <p className="text-xs leading-relaxed text-secondary">
+          <p>
             {workflow.description}
           </p>
         ) : null}
 
-        <ReadoutGroup animateKey={workflow.id}>
+        <ReadoutGroup>
           <Readout label="id">{workflow.id}</Readout>
           <Readout label="nodes">{nodes.length}</Readout>
           <Readout label="edges">{edges.length}</Readout>
@@ -217,14 +215,14 @@ function Detail({
                 header: "node",
                 width: "28%",
                 render: (n: { id: string }) => (
-                  <span className="font-mono text-accent-text">{n.id}</span>
+                  <span>{n.id}</span>
                 ),
               },
               {
                 key: "agent",
                 header: "agent",
                 render: (n: { agent_id: string }) => (
-                  <span className="text-secondary">
+                  <span>
                     {agentName(n.agent_id)}
                   </span>
                 ),
@@ -245,7 +243,7 @@ function Detail({
                 header: "",
                 width: "18px",
                 render: (r: RunRead) => (
-                  <StatusMark status={runStatus(r.status)} />
+                  <span>{runStatus(r.status)}</span>
                 ),
               },
               {
@@ -254,7 +252,7 @@ function Detail({
                 width: "84px",
                 numeric: true,
                 render: (r: RunRead) => (
-                  <span className="text-metadata">
+                  <span>
                     {clockTime(r.created_at)}
                   </span>
                 ),
@@ -263,7 +261,7 @@ function Detail({
                 key: "status",
                 header: "status",
                 render: (r: RunRead) => (
-                  <span className="text-secondary">{r.status}</span>
+                  <span>{r.status}</span>
                 ),
               },
               {
@@ -271,7 +269,7 @@ function Detail({
                 header: "trigger",
                 width: "70px",
                 render: (r: RunRead) => (
-                  <span className="text-metadata">{r.trigger_type}</span>
+                  <span>{r.trigger_type}</span>
                 ),
               },
               {
@@ -281,7 +279,7 @@ function Detail({
                 align: "right",
                 numeric: true,
                 render: (r: RunRead) => (
-                  <span className="text-metadata">
+                  <span>
                     {duration(r.started_at, r.completed_at)}
                   </span>
                 ),
@@ -295,18 +293,17 @@ function Detail({
 
         {edges.length > 0 ? (
           <PaneSection label="edges" meta={String(edges.length)}>
-            <ul className="space-y-1 pt-0.5 font-mono text-dense">
+            <ul>
               {edges.map((e, i) => (
                 <li
                   key={`${e.source}-${e.target}-${i}`}
-                  className="flex items-baseline gap-2"
                 >
-                  <span className="text-secondary">
+                  <span>
                     {e.source} ▸ {e.target}
                   </span>
                   {typeof e.condition === "string" &&
                   e.condition.trim() !== "" ? (
-                    <span className="truncate text-accent-text">
+                    <span>
                       when {e.condition}
                     </span>
                   ) : null}
@@ -319,9 +316,6 @@ function Detail({
     </Pane>
   );
 }
-
-/** This route's identity hue (CLAUDE.md §route vocabulary). */
-const HUE = 3;
 
 export default function WorkflowsPage(): React.ReactElement {
   const router = useRouter();
@@ -392,13 +386,13 @@ export default function WorkflowsPage(): React.ReactElement {
       key: "name",
       header: "workflow",
       width: "30%",
-      render: (w) => <span className="text-foreground">{w.name}</span>,
+      render: (w) => <span>{w.name}</span>,
     },
     {
       key: "description",
       header: "description",
       render: (w) => (
-        <span className="text-secondary">{w.description || "—"}</span>
+        <span>{w.description || "—"}</span>
       ),
     },
     {
@@ -408,7 +402,7 @@ export default function WorkflowsPage(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (w) => (
-        <span className="text-metadata">{w.definition.nodes.length}</span>
+        <span>{w.definition.nodes.length}</span>
       ),
     },
     {
@@ -418,7 +412,7 @@ export default function WorkflowsPage(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (w) => (
-        <span className="text-metadata">{w.definition.edges.length}</span>
+        <span>{w.definition.edges.length}</span>
       ),
     },
     {
@@ -428,20 +422,18 @@ export default function WorkflowsPage(): React.ReactElement {
       align: "right",
       numeric: true,
       render: (w) => (
-        <span className="text-metadata">{relativeTime(w.updated_at)}</span>
+        <span>{relativeTime(w.updated_at)}</span>
       ),
     },
   ];
 
   const list = (
     <Pane
-      flush
       title="workflows"
       meta={`${rows.length} defined`}
-      blank={false}
     >
         {isError ? (
-          <p className="p-3 font-mono text-dense text-destructive">
+          <p>
             failed to load workflows: {error.message}
           </p>
         ) : (
@@ -468,8 +460,7 @@ export default function WorkflowsPage(): React.ReactElement {
   const boundIds = new Set(
     rows.flatMap((w) => w.definition.nodes.map((n) => n.agent_id)),
   );
-  const wfAxis: MatrixAxis[] = rows.map((w) => ({ key: w.id, label: w.name }));
-  const agentAxis: MatrixAxis[] = (agents.data ?? [])
+  const agentAxis: { key: string; label: string }[] = (agents.data ?? [])
     .filter((a) => boundIds.has(a.id))
     .map((a) => ({ key: a.id, label: a.name }));
   const binds = new Map(
@@ -496,32 +487,6 @@ export default function WorkflowsPage(): React.ReactElement {
     (r) => r.status === "running" || r.status === "pending",
   ).length;
 
-  /* Column height is the SIZE of the graph — its node count against the
-     largest. This is the manifest's own subject: which of these is a two-step
-     chain and which is a twelve-node pipeline. An empty graph keeps a one-mark
-     base so "defined but not wired yet" stays distinguishable from missing
-     data. */
-  const shape = React.useMemo(() => {
-    const counts = rows.map((w) => w.definition.nodes.length);
-    const peak = Math.max(0, ...counts);
-    if (peak === 0) return counts.map(() => 0.06);
-    return counts.map((n) => (n === 0 ? 0.06 : n / peak));
-  }, [rows]);
-
-  /* Failure hue when that workflow's most recent run failed, which is what
-     someone scanning a manifest is looking for. */
-  const broken = React.useMemo(
-    () =>
-      rows.map((w) => {
-        const last = wfRuns
-          .filter((r) => r.target_id === w.id)
-          .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
-        return last?.status === "failed";
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, runs.data],
-  );
-
   /* A sentence about this install's graphs, not the route's own name. */
   const headline =
     rows.length === 0
@@ -538,69 +503,45 @@ export default function WorkflowsPage(): React.ReactElement {
   return (
     <RouteShell>
       <Fold
-        hue={HUE}
         headline={headline}
         lede={lede}
         figures={[
-          { label: "defined", value: <CountUp value={rows.length} /> },
-          { label: "nodes", value: <CountUp value={nodeTotal} /> },
-          { label: "edges", value: <CountUp value={edgeTotal} /> },
-          { label: "runs · 24h", value: <CountUp value={wfRuns.length} /> },
+          { label: "defined", value: <span>{rows.length}</span> },
+          { label: "nodes", value: <span>{nodeTotal}</span> },
+          { label: "edges", value: <span>{edgeTotal}</span> },
+          { label: "runs · 24h", value: <span>{wfRuns.length}</span> },
         ]}
-        fit="cover"
         actions={
           <FoldAction onClick={() => void createBlank()} disabled={creating}>
-            <Plus className="size-4" strokeWidth={1.75} aria-hidden />
+            
             {creating ? "Creating" : "New workflow"}
           </FoldAction>
         }
       >
         {/* A GRID, not a dial. The axis is the manifest — a set of graphs, in
             no order that means anything and with no seam to wrap across. */}
-        <MarkField
-          layout="grid"
-          cols={Math.max(1, rows.length)}
-          magnitudes={shape}
-          alerts={broken}
-          hue={fieldHue(HUE)}
-        />
+        
       </Fold>
 
       {notice === null ? null : (
-        <Band flush>
-          <p role="alert" className="p-3 font-mono text-dense text-destructive">
+        <Band>
+          <p role="alert">
             {notice}
           </p>
         </Band>
       )}
 
-      <Reveal>
+      
       {/*
         Which graph binds which agent — the relation the list columns can only
         summarise as a node count, and the fastest way to see that one agent is
         load-bearing across four workflows.
       */}
       <Band
-        flush
         title="agent bindings"
         meta={`${rows.length} graphs × ${agentAxis.length} agents`}
       >
-        <Matrix
-          hue={3}
-          rows={wfAxis}
-          cols={agentAxis}
-          has={(wfId, agentId) => binds.get(wfId)?.has(agentId) === true}
-          rowHeader="workflow"
-          colHeader="agent"
-          trail={{
-            header: "nodes",
-            of: (wfId) =>
-              rows.find((w) => w.id === wfId)?.definition.nodes.length ?? 0,
-            max: Math.max(1, ...rows.map((w) => w.definition.nodes.length)),
-          }}
-          emptyLabel="no graph binds an agent yet"
-          readouts={
-            <>
+        <>
               <InstrumentReadout
                 label="agents bound"
                 value={agentAxis.length}
@@ -630,22 +571,15 @@ export default function WorkflowsPage(): React.ReactElement {
                 hint={`of ${edgeTotal}`}
               />
             </>
-          }
-        />
       </Band>
 
-      <BandRow cols="3-2" className="min-h-[30rem]">
-        <div className="flex flex-col gap-px bg-faint">
+      <BandRow>
+        <div>
           <Band
-            flush
-            className="shrink-0"
-            bodyClassName="max-h-[26rem] overflow-auto"
           >
             {list}
           </Band>
           <Band
-            className="flex min-h-0 flex-1 flex-col"
-            bodyClassName="flex min-h-0 flex-1 flex-col p-4"
             title="manifest"
             meta={`${rows.length} workflows`}
           >
@@ -653,9 +587,6 @@ export default function WorkflowsPage(): React.ReactElement {
           </Band>
         </div>
         <Band
-          flush
-          className="flex min-h-0 flex-col"
-          bodyClassName="flex min-h-0 max-h-[44rem] flex-1 flex-col overflow-auto"
         >
           <Detail
             workflow={selected}
@@ -666,7 +597,7 @@ export default function WorkflowsPage(): React.ReactElement {
           />
         </Band>
       </BandRow>
-      </Reveal>
+      
     </RouteShell>
   );
 }

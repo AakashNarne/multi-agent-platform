@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Sparkles } from "lucide-react";
+
 
 import { Button } from "@/components/ui/button";
 import {
@@ -22,9 +22,7 @@ import {
   toFormPayload,
   type AgentFormState,
 } from "@/components/agents/agent-form";
-import { Trash2 } from "lucide-react";
-import { draftArrival } from "@/lib/motion/sequences";
-import { useAnimeScope } from "@/lib/motion/use-anime-scope";
+
 import {
   useAgentMemories,
   useClearAgentMemories,
@@ -54,30 +52,6 @@ export function CreateAgentDialog({
   const mutation = useCreateAgent();
   const draft = useDraftAgent();
 
-  // A counter rather than a boolean: drafting twice must replay the sequence,
-  // and the scope has to be rebuilt each time so the previous run's inline
-  // styles are reverted before the next one reads them.
-  const [draftSeq, setDraftSeq] = React.useState(0);
-  const grantedRef = React.useRef<string[]>([]);
-  const { ref: bodyRef } = useAnimeScope<HTMLDivElement>(
-    (self) => {
-      const root = self.root as HTMLDivElement | null;
-      if (root === null || draftSeq === 0 || document.hidden) return;
-      draftArrival({
-        panel: root.querySelector("[data-draft-panel]"),
-        note: root.querySelector("[data-draft-note]"),
-        fields: root.querySelectorAll("[data-field]"),
-        // The Radix checkbox renders a button; the label around it is a grid
-        // cell, and scaling that would push its neighbours.
-        grants: grantedRef.current.flatMap((name) => {
-          const el = root.querySelector(`[data-tool="${name}"] button`);
-          return el === null ? [] : [el];
-        }),
-      });
-    },
-    [draftSeq],
-  );
-
   // Reset whenever the dialog opens so the form doesn't carry stale data
   // from a previous create / cancel cycle.
   React.useEffect(() => {
@@ -86,7 +60,6 @@ export function CreateAgentDialog({
       setError(null);
       setDescription("");
       setDraftNote(null);
-      setDraftSeq(0);
     }
   }, [open]);
 
@@ -109,8 +82,6 @@ export function CreateAgentDialog({
           }
           const drafted = formStateFromDraft(data);
           setState(drafted);
-          grantedRef.current = drafted.tools;
-          setDraftSeq((n) => n + 1);
           setDraftNote(
             data.source === "fallback"
               ? data.notes || "Heuristic draft. Review and edit, then create."
@@ -146,30 +117,26 @@ export function CreateAgentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div ref={bodyRef} className="contents">
+        <div>
           <div
             data-draft-panel
-            className=" border border-accent/30 bg-accent/[0.06] p-3"
           >
             <Label
               htmlFor="agent-describe"
-              className="flex items-center gap-1.5 text-accent-text"
             >
-              <Sparkles className="size-3.5" strokeWidth={1.75} />
+              
               Draft with AI
             </Label>
             <Textarea
               id="agent-describe"
               rows={2}
-              className="mt-1.5"
               placeholder="e.g. Watch a Postgres table for new support tickets, summarize each, and save a daily digest to a file."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
-            <div className="mt-2 flex items-center justify-between gap-3">
+            <div>
               <p
                 data-draft-note
-                className="min-w-0 flex-1 truncate text-xs text-muted"
               >
                 {draftNote ??
                   "The assistant picks a role, tools, and instructions for you."}
@@ -181,7 +148,7 @@ export function CreateAgentDialog({
                 onClick={runDraft}
                 disabled={draft.isPending || description.trim().length === 0}
               >
-                <Sparkles strokeWidth={1.75} />
+                
                 {draft.isPending ? "Drafting..." : "Draft"}
               </Button>
             </div>
@@ -195,9 +162,9 @@ export function CreateAgentDialog({
         />
         </div>
         {error !== null ? (
-          <div className="text-xs text-destructive">{error}</div>
+          <div>{error}</div>
         ) : null}
-        <DialogFooter className="gap-2">
+        <DialogFooter>
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -272,9 +239,9 @@ export function EditAgentDialog({
           <MemoryPanel agentId={agent.id} />
         ) : null}
         {error !== null ? (
-          <div className="text-xs text-destructive">{error}</div>
+          <div>{error}</div>
         ) : null}
-        <DialogFooter className="gap-2">
+        <DialogFooter>
           <Button
             variant="outline"
             onClick={onClose}
@@ -300,23 +267,23 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
   const [error, setError] = React.useState<string | null>(null);
 
   return (
-    <details className=" border p-3">
-      <summary className="cursor-pointer text-sm font-medium">
+    <details>
+      <summary>
         Memory{memories.data ? ` (${memories.data.length})` : ""}
       </summary>
-      <div className="mt-3 space-y-2">
+      <div>
         {error !== null ? (
-          <p className="text-xs text-destructive">{error}</p>
+          <p>{error}</p>
         ) : null}
         {memories.isPending ? (
-          <div className="text-xs text-muted">loading…</div>
+          <div>loading…</div>
         ) : memories.data === undefined || memories.data.length === 0 ? (
-          <div className="text-xs text-muted">
+          <div>
             No memories stored yet — they build up as this agent completes runs.
           </div>
         ) : (
           <>
-            <div className="flex justify-end">
+            <div>
               <Button
                 variant="outline"
                 size="sm"
@@ -331,17 +298,16 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
                 {clearAll.isPending ? "Clearing..." : "Clear all"}
               </Button>
             </div>
-            <ul className="max-h-56 space-y-2 overflow-y-auto">
+            <ul>
               {memories.data.map((m) => (
                 <li
                   key={m.id}
-                  className="flex items-start justify-between gap-2 border border-faint bg-canvas p-2 text-xs"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-3 whitespace-pre-wrap break-words text-foreground">
+                  <div>
+                    <p>
                       {m.content}
                     </p>
-                    <p className="mt-1 font-mono text-[10px] text-muted">
+                    <p>
                       {new Date(m.created_at).toLocaleString()}
                     </p>
                   </div>
@@ -356,9 +322,8 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
                     }}
                     aria-label="Delete memory"
                     title="Delete"
-                    className="shrink-0 p-1 text-muted hover:bg-elevated hover:text-destructive"
                   >
-                    <Trash2 className="size-3.5" strokeWidth={1.75} />
+                    
                   </button>
                 </li>
               ))}
@@ -397,13 +362,13 @@ export function DeleteAgentDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Delete agent?</DialogTitle>
           <DialogDescription>
             {agent === null ? null : (
               <>
-                <span className="font-mono">{agent.name}</span> will be removed.
+                <span>{agent.name}</span> will be removed.
                 Past runs stay in the database (they only carry the agent&apos;s
                 id as a UUID, not a foreign key) so history is preserved. This
                 action cannot be undone.
@@ -412,9 +377,9 @@ export function DeleteAgentDialog({
           </DialogDescription>
         </DialogHeader>
         {error !== null ? (
-          <div className="text-xs text-destructive">{error}</div>
+          <div>{error}</div>
         ) : null}
-        <DialogFooter className="gap-2">
+        <DialogFooter>
           <Button
             variant="outline"
             onClick={onClose}

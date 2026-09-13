@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+
 
 /**
  * Label + control + help/error, wired together.
@@ -23,7 +23,6 @@ interface FieldProps {
     "aria-describedby": string | undefined;
     "aria-invalid": boolean | undefined;
   }) => React.ReactNode;
-  className?: string;
 }
 
 export function Field({
@@ -32,12 +31,11 @@ export function Field({
   hint,
   error,
   children,
-  className,
 }: FieldProps): React.ReactElement {
   const messageId = error || hint ? `${id}-message` : undefined;
 
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div>
       <Label htmlFor={id}>{label}</Label>
       {children({
         id,
@@ -45,11 +43,11 @@ export function Field({
         "aria-invalid": error ? true : undefined,
       })}
       {error ? (
-        <p id={messageId} role="alert" className="text-xs text-destructive">
+        <p id={messageId} role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p id={messageId} className="text-xs text-muted">
+        <p id={messageId}>
           {hint}
         </p>
       ) : null}

@@ -16,8 +16,8 @@ export default function ThanksPage({
   const paid = searchParams.paid === "1";
 
   return (
-    <Section rhythm="default">
-      <div className="max-w-2xl">
+    <Section>
+      <div>
         <SectionHeader
           as="h1"
           eyebrow={paid ? "Payment confirmed" : "Order received"}
@@ -37,7 +37,7 @@ export default function ThanksPage({
                 We&apos;ve created {ids.length} pending order
                 {ids.length === 1 ? "" : "s"} on your account. Stripe is not
                 configured in this install, so no card was charged — orders stay
-                at status <span className="font-mono">pending</span> until a
+                at status <span>pending</span> until a
                 Stripe key is added.
               </>
             )
@@ -45,11 +45,11 @@ export default function ThanksPage({
         />
 
         {ids.length > 0 ? (
-          <Card variant="raised" padding="md" className="mt-8">
+          <Card variant="raised" padding="md">
             <Eyebrow>Order IDs</Eyebrow>
-            <ul className="mt-2 space-y-1">
+            <ul>
               {ids.map((id) => (
-                <li key={id} className="font-mono text-xs">
+                <li key={id}>
                   {id}
                 </li>
               ))}
@@ -57,7 +57,7 @@ export default function ThanksPage({
           </Card>
         ) : null}
 
-        <div className="mt-10 flex flex-wrap gap-3">
+        <div>
           <Button size="lg" asChild>
             <Link href="/marketplace">Back to marketplace</Link>
           </Button>

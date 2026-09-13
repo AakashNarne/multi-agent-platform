@@ -71,17 +71,17 @@ test("a run can be selected and its detail read", async ({ page, api }) => {
   ).toBeVisible();
 });
 
-test("the charts tab renders its plots", async ({ page, failedCalls }) => {
+test("the charts tab renders its series", async ({ page, failedCalls }) => {
   await visit(page, "/insights");
   await expectNoLoadFailure(page);
 
-  // Every chart in the app draws to either an svg or a canvas. Asserting on the
-  // element rather than the library lets the rebuild switch between them.
-  // `.first()` with toBeVisible, not `.count()`: count is a one-shot read and
-  // the plots are still mounting when the heading lands.
+  // The design reset removed the charting layer, so the four plots are now the
+  // same series rendered as tables. The assertion is on the series being on the
+  // screen at all, which is what a rebuilt chart has to keep true — it does not
+  // care whether that is a table, an svg or a canvas.
   await expect(
-    page.locator("main svg, main canvas").first(),
-    "the charts tab drew nothing",
+    page.locator("main table, main svg, main canvas").first(),
+    "the charts tab rendered no series",
   ).toBeVisible();
 
   expect(failedCalls).toEqual([]);
