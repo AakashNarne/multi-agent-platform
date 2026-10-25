@@ -45,6 +45,15 @@ function localZone(): string {
   }
 }
 
+/** A whole number from a number input, clamped to [min, max]; null when the
+ *  field is empty or not a number, so a half-typed value never reaches cron. */
+function boundedInt(raw: string, min: number, max: number): number | null {
+  if (raw.trim() === "") return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return null;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
 /**
  * Create or edit a trigger, on the stone ground. The schedule is built from
  * plain choices and read back in words as you go; the cron expression is
@@ -260,7 +269,10 @@ export function TriggerForm({
                         min={1}
                         max={59}
                         value={parts.everyMinutes}
-                        onChange={(e) => set("everyMinutes", Number(e.target.value))}
+                        onChange={(e) => {
+                          const v = boundedInt(e.target.value, 1, 59);
+                          if (v !== null) set("everyMinutes", v);
+                        }}
                       />
                     </div>
                   ) : null}
@@ -273,7 +285,10 @@ export function TriggerForm({
                         min={0}
                         max={59}
                         value={parts.minute}
-                        onChange={(e) => set("minute", Number(e.target.value))}
+                        onChange={(e) => {
+                          const v = boundedInt(e.target.value, 0, 59);
+                          if (v !== null) set("minute", v);
+                        }}
                       />
                     </div>
                   ) : null}

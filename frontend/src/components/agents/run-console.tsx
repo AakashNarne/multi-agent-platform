@@ -491,6 +491,8 @@ export function RunConsole({
       } else if (ev.type === "tool.called") {
         const toolName = str(payload, "tool") ?? "tool";
         const label = TOOL_LABELS[toolName] ?? toolName;
+        // Drawn outside the updater: React may replay it (StrictMode).
+        const fallbackKey = nextToolKey();
         patch((t) => {
           const tools = [...(t.tools ?? [])];
           const i = tools.findIndex(
@@ -501,7 +503,7 @@ export function RunConsole({
             tools[i] = { ...hit, state: "running" };
           } else {
             tools.push({
-              key: nextToolKey(),
+              key: fallbackKey,
               callId: null,
               name: toolName,
               args: payload["arguments"],
@@ -644,11 +646,12 @@ export function RunConsole({
       .map((t) => ({ role: t.role, content: t.content }));
 
     const assistantId = nextId();
+    const userId = nextId();
     armRun(assistantId);
     const at = Date.now();
     setTurns((prev) => [
       ...prev,
-      { id: nextId(), role: "user", content: text, at },
+      { id: userId, role: "user", content: text, at },
       {
         id: assistantId,
         role: "assistant",

@@ -300,14 +300,17 @@ function WindowCharts({ stats, rangeLabel }: { stats: RunStats; rangeLabel: stri
         <Numbers
           summary="Show runs over time as a table"
           head={["Done", "Failed", "Stopped", "Running", "Queued"]}
-          rows={b.map((x, i) => [
-            labels[i] ?? "",
-            x.status.completed,
-            x.status.failed,
-            x.status.cancelled,
-            x.status.running,
-            x.status.pending,
-          ])}
+          rows={b.map((x, i) => ({
+            key: x.ts,
+            cells: [
+              labels[i] ?? "",
+              x.status.completed,
+              x.status.failed,
+              x.status.cancelled,
+              x.status.running,
+              x.status.pending,
+            ],
+          }))}
         />
       </Band>
 
@@ -336,7 +339,7 @@ function WindowCharts({ stats, rangeLabel }: { stats: RunStats; rangeLabel: stri
             summary="Show run times as a table"
             head={["Typical", "Slow", "Slowest"]}
             rows={b
-              .map((x, i) => [labels[i] ?? "", fmtMs(x.latency.p50_ms), fmtMs(x.latency.p95_ms), fmtMs(x.latency.max_ms)] as const)
+              .map((x, i) => ({ key: x.ts, cells: [labels[i] ?? "", fmtMs(x.latency.p50_ms), fmtMs(x.latency.p95_ms), fmtMs(x.latency.max_ms)] }))
               .filter((_, i) => (b[i]?.latency.samples ?? 0) > 0)}
           />
         </Band>
@@ -362,7 +365,7 @@ function WindowCharts({ stats, rangeLabel }: { stats: RunStats; rangeLabel: stri
             summary="Show tokens as a table"
             head={["Read", "Written"]}
             rows={b
-              .map((x, i) => [labels[i] ?? "", x.tokens_in.toLocaleString(), x.tokens_out.toLocaleString()] as const)
+              .map((x, i) => ({ key: x.ts, cells: [labels[i] ?? "", x.tokens_in.toLocaleString(), x.tokens_out.toLocaleString()] }))
               .filter((_, i) => ((b[i]?.tokens_in ?? 0) + (b[i]?.tokens_out ?? 0)) > 0)}
           />
         </Band>
@@ -382,7 +385,8 @@ function Numbers({
 }: {
   summary: string;
   head: readonly string[];
-  rows: ReadonlyArray<ReadonlyArray<string | number>>;
+  /** One row per bucket, keyed by its timestamp; the first cell is the row heading. */
+  rows: ReadonlyArray<{ key: string; cells: ReadonlyArray<string | number> }>;
 }): React.ReactElement {
   return (
     <details className={styles.numbers}>
@@ -402,11 +406,11 @@ function Numbers({
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i}>
-                <th scope="row">{r[0]}</th>
-                {r.slice(1).map((c, j) => (
-                  <td key={j}>{c}</td>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <th scope="row">{r.cells[0]}</th>
+                {r.cells.slice(1).map((c, j) => (
+                  <td key={head[j] ?? j}>{c}</td>
                 ))}
               </tr>
             ))}

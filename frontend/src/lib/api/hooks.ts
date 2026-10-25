@@ -265,6 +265,9 @@ export function useDraftAgent(): UseMutationResult<
   Error,
   DraftAgentInput
 > {
+  // Read-only: draft-agent only computes a suggested config and persists
+  // nothing, so there is no cached query to invalidate.
+  // oxlint-disable-next-line react-doctor/query-mutation-missing-invalidation
   return useMutation({
     mutationFn: (body) =>
       sendJson<DraftAgentResult>("POST", "/api/v1/assistant/draft-agent", body),
@@ -302,12 +305,19 @@ export function useTryTemplate(): UseMutationResult<
   Error,
   { id: string; input: string; history?: ChatTurn[] }
 > {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input, history }) =>
       sendJson<AgentRunResult>("POST", `/api/v1/agent-templates/${id}/try`, {
         input,
         history: history ?? [],
       }),
+    // A preview installs nothing, but the run it launches is recorded, so
+    // Activity's run lists and stats are stale from here on.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["run-stats"] });
+    },
   });
 }
 
@@ -380,9 +390,15 @@ export function useClearAgentMemories(): UseMutationResult<
 }
 
 export function useCancelRun(): UseMutationResult<void, Error, string> {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (runId) =>
       sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
+    onSuccess: (_data, runId) => {
+      void qc.invalidateQueries({ queryKey: ["run", runId] });
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["run-stats"] });
+    },
   });
 }
 
@@ -437,6 +453,10 @@ export function useRunEventStream(
   const [connected, setConnected] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  // The returned teardown below clears the pending reconnect timer and closes
+  // the live socket (whichever attempt created it); the detector can't see
+  // through the nested connect() closure.
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup
   React.useEffect(() => {
     if (runId === null) {
       setEvents([]);
@@ -528,13 +548,11 @@ export function useRunEventStream(
     return () => {
       cancelled = true;
       if (retryTimer !== null) clearTimeout(retryTimer);
-      if (
-        socket !== null &&
-        (socket.readyState === WebSocket.OPEN ||
-          socket.readyState === WebSocket.CONNECTING)
-      ) {
-        socket.close();
-      }
+      retryTimer = null;
+      // close() is a no-op on an already CLOSING/CLOSED socket, so this always
+      // releases the current connection, whichever attempt it belongs to.
+      if (socket !== null) socket.close();
+      socket = null;
     };
   }, [runId]);
 

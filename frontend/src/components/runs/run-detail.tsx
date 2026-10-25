@@ -20,6 +20,7 @@ import {
   useWorkflows,
 } from "@/lib/api/hooks";
 import type { MessageRead, RunRead } from "@/lib/api/types";
+import { eventKey } from "@/lib/api/event-key";
 
 import styles from "./run-detail.module.css";
 
@@ -192,9 +193,9 @@ export function RunDetail({ run }: { run: RunRead | null }): React.ReactElement 
               Started running
             </TapeRow>
           ) : null}
-          {stream.events.map((e, i) => (
+          {stream.events.map((e) => (
             <TapeRow
-              key={i}
+              key={eventKey(e)}
               time={e.ts === undefined ? "" : clockTime(new Date(e.ts * 1000).toISOString())}
               phase={eventPhase(e.type)}
               tone={eventTone(e.type)}

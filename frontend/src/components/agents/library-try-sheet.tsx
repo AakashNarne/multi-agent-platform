@@ -38,6 +38,16 @@ function str(p: Record<string, unknown>, k: string): string | null {
   return typeof v === "string" ? v : null;
 }
 
+/** Pairs each tool with "name#n" (its nth use) — stable as the list grows. */
+function occurrenceKeys(tools: readonly string[]): Array<[string, string]> {
+  const seen = new Map<string, number>();
+  return tools.map((tool) => {
+    const n = (seen.get(tool) ?? 0) + 1;
+    seen.set(tool, n);
+    return [tool, `${tool}#${n}`];
+  });
+}
+
 export function LibraryTrySheet({
   template,
   installer,
@@ -49,10 +59,11 @@ export function LibraryTrySheet({
 }): React.ReactElement {
   const open = template !== null;
   // Keep the last template while the sheet animates closed.
-  const [shown, setShown] = React.useState<AgentTemplate | null>(template);
-  React.useEffect(() => {
-    if (template !== null) setShown(template);
-  }, [template]);
+  // Remembered during render (React's "previous props" pattern), not via an
+  // effect, so an opening sheet never paints a frame with a stale template.
+  const [lastShown, setLastShown] = React.useState<AgentTemplate | null>(template);
+  if (template !== null && template !== lastShown) setLastShown(template);
+  const shown = template ?? lastShown;
 
   const [turns, setTurns] = React.useState<Turn[]>([]);
   const [input, setInput] = React.useState("");
@@ -173,11 +184,12 @@ export function LibraryTrySheet({
       .filter((t) => t.status === undefined && t.content !== "")
       .map((t) => ({ role: t.role, content: t.content }));
     const replyId = nextId();
+    const userId = nextId();
     pendingRef.current = replyId;
     seenRef.current = 0;
     setTurns((prev) => [
       ...prev,
-      { id: nextId(), role: "user", content: text },
+      { id: userId, role: "user", content: text },
       { id: replyId, role: "assistant", content: "", status: "pending", using: null, used: [] },
     ]);
     setInput("");
@@ -242,8 +254,8 @@ export function LibraryTrySheet({
                       <div className={styles.body}>
                         {turn.used !== undefined && turn.used.length > 0 ? (
                           <ul className={styles.used} aria-label="Tools it used">
-                            {turn.used.map((tool, i) => (
-                              <li key={`${tool}-${i}`}>
+                            {occurrenceKeys(turn.used).map(([tool, key]) => (
+                              <li key={key}>
                                 <ToolGlyph tool={tool} size={14} />
                                 {toolWords(tool)}
                               </li>

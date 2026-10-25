@@ -313,7 +313,9 @@ function BuilderInner({
   // through a ref — otherwise the listener would be torn down and re-added on
   // every keystroke, drag frame, and run event.
   const saveRef = React.useRef(save);
-  saveRef.current = save;
+  React.useEffect(() => {
+    saveRef.current = save;
+  });
   React.useEffect(() => {
     const handler = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && e.key === "s") {

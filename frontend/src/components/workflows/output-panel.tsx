@@ -10,6 +10,7 @@ import { Tape, TapeRow } from "@/components/panel/tape";
 import { Button } from "@/components/ui/button";
 import type { WorkflowRunState } from "@/lib/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
+import { eventKey } from "@/lib/api/event-key";
 
 import { CheckIcon, ChevronIcon, CloseIcon, CopyIcon } from "./icons";
 import styles from "./output-panel.module.css";
@@ -106,9 +107,9 @@ export function OutputPanel({
             <p className={styles.quiet}>No events yet. They stream in here as each step starts and finishes.</p>
           ) : (
             <Tape tailKey={events.length}>
-              {events.map((e, i) => (
+              {events.map((e) => (
                 <TapeRow
-                  key={i}
+                  key={eventKey(e)}
                   time={e.ts !== undefined ? new Date(e.ts * 1000).toLocaleTimeString("en-GB") : ""}
                   phase={family(e.type)}
                   tone={e.type.includes("failed") ? "danger" : e.type.includes("skipped") ? "muted" : "default"}
