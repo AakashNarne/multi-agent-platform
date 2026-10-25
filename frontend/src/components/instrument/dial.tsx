@@ -77,7 +77,7 @@ export function Dial({
         rotate: [-30, 0],
         opacity: [0, 1],
         duration: 900,
-        ease: EASE.spring,
+        ease: EASE.out,
       });
     },
     [markKey],

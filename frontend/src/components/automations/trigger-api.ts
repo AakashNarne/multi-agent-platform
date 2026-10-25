@@ -53,8 +53,9 @@ async function send<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?:
     }
     throw new Error(message);
   }
-  if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  const text = await res.text();
+  if (text === "") return undefined as T;
+  return JSON.parse(text) as T;
 }
 
 function useInvalidate(): () => void {
@@ -80,7 +81,7 @@ export function useUpdateTrigger(): UseMutationResult<
 > {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: ({ id, patch }) => send<TriggerRead>("PATCH", `/api/v1/triggers/${id}`, patch),
+    mutationFn: ({ id, patch }) => send<TriggerRead>("PATCH", `/api/v1/triggers/${encodeURIComponent(id)}`, patch),
     onSuccess: invalidate,
   });
 }
@@ -88,7 +89,7 @@ export function useUpdateTrigger(): UseMutationResult<
 export function useDeleteTrigger(): UseMutationResult<void, Error, string> {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (id) => send<void>("DELETE", `/api/v1/triggers/${id}`),
+    mutationFn: (id) => send<void>("DELETE", `/api/v1/triggers/${encodeURIComponent(id)}`),
     onSuccess: invalidate,
   });
 }
@@ -96,7 +97,7 @@ export function useDeleteTrigger(): UseMutationResult<void, Error, string> {
 export function useFireTrigger(): UseMutationResult<{ run_id: string; status: string }, Error, string> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id) => send<{ run_id: string; status: string }>("POST", `/api/v1/triggers/${id}/fire`),
+    mutationFn: (id) => send<{ run_id: string; status: string }>("POST", `/api/v1/triggers/${encodeURIComponent(id)}/fire`),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["triggers"] });
       void qc.invalidateQueries({ queryKey: ["runs"] });

@@ -1004,7 +1004,7 @@ export function RunConsole({
                 onKeyDown={onKeyDown}
                 placeholder={
                   busy
-                    ? `${name ?? "The agent"} is working. You can type your next message.`
+                    ? `${name ?? "The agent"} is working. Draft your next message; send it when this reply ends.`
                     : `Message ${name ?? "the agent"}`
                 }
               />

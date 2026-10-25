@@ -34,6 +34,9 @@ const STATE_OPTIONS = [
   { label: "All", value: "all" },
   { label: "Failed", value: "failed" },
   { label: "Running", value: "running" },
+  { label: "Done", value: "completed" },
+  { label: "Queued", value: "pending" },
+  { label: "Stopped", value: "cancelled" },
 ] as const;
 const TYPE_OPTIONS = [
   { label: "All", value: "all" },
@@ -293,7 +296,7 @@ export function RunsView(): React.ReactElement {
           { label: "Failed today", value: failedToday.length },
         ]}
         actions={
-          <Button onClick={() => void Promise.all([runs.refetch(), day.refetch()])}>
+          <Button onClick={() => void Promise.all([runs.refetch(), day.refetch(), linked.refetch()])}>
             Refresh
           </Button>
         }

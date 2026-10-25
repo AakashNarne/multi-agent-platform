@@ -31,7 +31,8 @@ import {
   RunConsole,
   type ConsoleSubject,
 } from "@/components/agents/run-console";
-import { useAgents, useRuns } from "@/lib/api/hooks";
+import { useAgents, useRuns,
+  useRunsByAgent } from "@/lib/api/hooks";
 import type { AgentRead, RunRead } from "@/lib/api/types";
 
 import styles from "./agents.module.css";
@@ -152,6 +153,8 @@ export function YourAgentsView(): React.ReactElement {
     if (agentParam !== null) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Never steal focus out of an open dialog or sheet.
+      if (document.querySelector('[role="dialog"][data-state="open"], [aria-modal="true"]')) return;
       const t = e.target as HTMLElement | null;
       if (
         t !== null &&
@@ -168,6 +171,7 @@ export function YourAgentsView(): React.ReactElement {
 
   const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
     const i = FILTERS.findIndex((f) => f.id === filter);
     const nextIndex =
       (i + (e.key === "ArrowRight" ? 1 : FILTERS.length - 1)) % FILTERS.length;
@@ -205,13 +209,16 @@ export function YourAgentsView(): React.ReactElement {
       ? null
       : (agentList.find((a) => a.id === agentParam) ?? null);
 
+  // The roster only loads the last day; the detail view needs the agent's own recent history.
+  const selectedRuns = useRunsByAgent(selected?.id ?? null, 50);
+
   let body: React.ReactNode;
   if (agentParam !== null) {
     body =
       selected !== null ? (
         <AgentDetail
           agent={selected}
-          runs={runsByAgent.get(selected.id) ?? []}
+          runs={selectedRuns.data ?? runsByAgent.get(selected.id) ?? []}
           now={now}
           onRun={runAgent}
           onEdit={setEditing}

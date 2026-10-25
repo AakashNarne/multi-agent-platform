@@ -75,7 +75,10 @@ export function TopBar({ onOpenFinder }: { onOpenFinder: () => void }): React.Re
           >
             <span>{d.label}</span>
             {d.id === "runs" && live > 0 ? (
-              <span className={styles.liveDot} aria-label={`${live} running`} />
+              <>
+                <span className={styles.liveDot} aria-hidden="true" />
+                <span className="sr-only">{live} running</span>
+              </>
             ) : counts[d.id] !== undefined ? (
               <span className={styles.count}>{counts[d.id]}</span>
             ) : null}

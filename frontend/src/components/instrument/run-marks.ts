@@ -35,9 +35,11 @@ export function todaysMarks(runs: readonly RunRead[], now: Date): RunMark[] {
   const nowF = (now.getTime() - day0) / 86_400_000;
   const out: RunMark[] = [];
   for (const r of runs) {
-    const t0 = new Date(r.started_at ?? r.created_at).getTime();
-    if (t0 < day0) continue;
     const kind = markKind(r.status);
+    const raw = new Date(r.started_at ?? r.created_at).getTime();
+    // A run still going from before midnight is shown from 00:00.
+    if (raw < day0 && kind !== "live") continue;
+    const t0 = Math.max(raw, day0);
     const start = (t0 - day0) / 86_400_000;
     const endT = r.completed_at ? new Date(r.completed_at).getTime() : null;
     let end = endT !== null ? (endT - day0) / 86_400_000 : kind === "live" ? nowF : start;
