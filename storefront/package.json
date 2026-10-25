@@ -12,11 +12,11 @@
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.1.0",
-    "@sentry/nextjs": "^10.57.0",
+    "@sentry/nextjs": "^10.75.2",
     "@stripe/react-stripe-js": "^2.8.0",
     "@stripe/stripe-js": "^4.8.0",
-    "next": "14.2.15",
-    "next-auth": "5.0.0-beta.22",
+    "next": "14.2.35",
+    "next-auth": "5.0.0-beta.32",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zustand": "^5.0.0"
@@ -27,12 +27,26 @@
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.1",
-    "eslint-config-next": "14.2.15",
+    "eslint-config-next": "14.2.35",
     "postcss": "^8.4.47",
     "typescript": "^5.6.3"
   },
   "packageManager": "pnpm@9.12.1",
   "engines": {
     "node": ">=20"
+  },
+  "pnpm": {
+    "overrides": {
+      "brace-expansion@>=1 <2": "^1.1.21",
+      "brace-expansion@>=2 <3": "^2.1.7",
+      "brace-expansion@>=5 <6": "^5.0.12",
+      "nanoid@<4": "^3.3.18",
+      "postcss@>=8 <9": "^8.5.23",
+      "source-map-js": "^1.2.2",
+      "glob@>=10 <11": "^10.5.0",
+      "js-yaml@>=4 <5": "^4.3.2",
+      "fast-uri@>=3 <4": "^3.1.9",
+      "browserslist": "^4.28.7"
+    }
   }
 }

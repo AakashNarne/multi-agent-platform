@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -13,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.base import AgentSpec
 from app.core.logging import get_logger
 from app.llm import LLMMessage, get_provider
-from app.llm.base import LLMProvider, ToolCall
+from app.llm.base import LLMProvider, LLMProviderError, ToolCall
 from app.llm.factory import MAX_TOKENS_CEILING
 from app.memory.store import MemoryStore
 from app.models import Message, Run
@@ -52,7 +53,18 @@ def _humanize_llm_error(exc: Exception, provider: str) -> str:
 
     raw = str(exc).strip()
     first_line = raw.splitlines()[0].strip() if raw else ""
-    clean = (first_line or exc.__class__.__name__)[:280]
+    clean = (first_line or exc.__class__.__name__)[:280].rstrip(".")
+    return (
+        f"The agent's LLM provider ({provider}) returned an error: {clean}. "
+        "Try running again, or check the agent's configuration."
+    )
+
+
+def _humanize_provider_message(message: str, provider: str) -> str:
+    """Clean an adapter's in-band error ("[openai error] openai call failed:
+    Connection error.") into the same actionable wording as a raised one."""
+
+    clean = re.sub(r"^\[[a-z]+ error\]\s*", "", message.strip()).splitlines()[0][:280].rstrip(".")
     return (
         f"The agent's LLM provider ({provider}) returned an error: {clean}. "
         "Try running again, or check the agent's configuration."
@@ -161,7 +173,11 @@ class AgentRuntime:
                 provider=provider_label,
                 error=str(exc),
             )
-            friendly = _humanize_run_error(exc, provider_label)
+            friendly = (
+                _humanize_provider_message(str(exc), provider_label)
+                if isinstance(exc, LLMProviderError)
+                else _humanize_run_error(exc, provider_label)
+            )
             if manage_run_state:
                 run.status = "failed"
                 run.error = friendly
@@ -275,6 +291,11 @@ class AgentRuntime:
                 tokens_out = response.tokens_out
                 latency_ms = response.latency_ms
                 finish_reason = response.finish_reason
+
+            if finish_reason == "error":
+                # In-band provider failure: fail the run instead of saving
+                # the error text as the agent's reply.
+                raise LLMProviderError(content or "the provider returned no detail")
 
             new_msg = LLMMessage(
                 role="assistant",

@@ -30,6 +30,15 @@ class LLMResponse:
     finish_reason: Literal["stop", "tool_calls", "length", "error"] = "stop"
 
 
+class LLMProviderError(RuntimeError):
+    """A provider reported failure in-band (``finish_reason == "error"``).
+
+    Adapters return their failures as an ``LLMResponse`` rather than raising,
+    so the fallback provider can try the next one. Once a response like that
+    reaches the agent runtime it is a failed run, never a reply.
+    """
+
+
 class LLMProvider(Protocol):
     """Async LLM provider contract. Adapters live in app.llm.*"""
 
