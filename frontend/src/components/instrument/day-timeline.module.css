@@ -36,8 +36,8 @@
   bottom: -3px;
   translate: -50% 0;
   font-family: var(--font-mono);
-  font-size: 9px;
-  color: rgba(236, 232, 226, 0.45);
+  font-size: 10px;
+  color: rgba(236, 232, 226, 0.66);
 }
 .run {
   position: absolute;
@@ -92,7 +92,7 @@
     white-space: normal;
   }
   .hour {
-    font-size: 8px;
+    font-size: 9px;
   }
 }
 .end {

@@ -123,8 +123,8 @@ ol {
   --ground-raised: var(--charcoal-850);
   --ground-hover: var(--charcoal-800);
   --ink: #ece8e2;
-  --ink-2: #b9b3ab;
-  --ink-3: #8f8982;
+  --ink-2: #cbc5bd;
+  --ink-3: #a19b93;
   --line: rgba(236, 232, 226, 0.13);
   --line-strong: rgba(236, 232, 226, 0.3);
   --line-art: rgba(236, 232, 226, 0.62);
@@ -154,7 +154,7 @@ ol {
   --ground-hover: #cfcac4;
   --ink: var(--charcoal-900);
   --ink-2: #4c4843;
-  --ink-3: #66615b;
+  --ink-3: #57534d;
   --line: rgba(37, 36, 35, 0.15);
   --line-strong: rgba(37, 36, 35, 0.34);
   --line-art: rgba(37, 36, 35, 0.68);

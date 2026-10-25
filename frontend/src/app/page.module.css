@@ -3,6 +3,11 @@
   bottom: var(--space-4);
   z-index: 5;
 }
+@media (max-width: 760px) {
+  .hud {
+    position: static;
+  }
+}
 .needs {
   display: grid;
 }
