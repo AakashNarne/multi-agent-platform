@@ -1,17 +1,15 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  border-top: var(--hair) solid var(--line);
-  border-left: var(--hair) solid var(--line);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+  overflow: hidden; /* clips the dividers on the outer edges, leaving only internal rules */
 }
 .cell {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
-  padding: var(--space-5);
-  border-right: var(--hair) solid var(--line);
-  border-bottom: var(--hair) solid var(--line);
+  padding: var(--space-5) var(--space-5) var(--space-5) 0;
+  box-shadow: 1px 0 0 var(--line), 0 1px 0 var(--line);
   text-decoration: none;
   color: inherit;
   transition: background-color var(--dur-short) var(--ease-out);

@@ -27,7 +27,7 @@
 }
 .arc {
   fill: none;
-  stroke-width: 7;
+  stroke-width: 9;
   stroke-linecap: butt;
 }
 .ok {
@@ -61,15 +61,20 @@
   stroke-width: 1;
 }
 .hub {
-  stroke: var(--ground);
-  stroke-width: 2;
+  fill: var(--ground);
+  stroke-width: 2.5;
 }
 .hubText {
   font-family: var(--font-cond);
-  font-weight: 600;
-  font-size: 11px;
-  fill: var(--charcoal-900);
-  letter-spacing: 0.02em;
+  font-weight: 500;
+  font-size: 12px;
+  fill: var(--ink);
+}
+.hubCaption {
+  font-family: var(--font-mono);
+  font-size: 5px;
+  fill: var(--ink-3);
+  letter-spacing: 0.06em;
 }
 .progress {
   fill: none;

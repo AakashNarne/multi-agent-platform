@@ -33,7 +33,7 @@ export function Fold({
       <p className={styles.foldLede}>{lede}</p>
 
       {figures === undefined || figures.length === 0 ? null : (
-        <dl className={styles.foldFigures}>
+        <dl className={styles.foldStatus}>
           {figures.map((figure) => (
             <div key={figure.label}>
               <dt>{figure.label}</dt>

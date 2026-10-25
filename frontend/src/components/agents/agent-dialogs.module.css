@@ -18,10 +18,7 @@
   display: grid;
   gap: var(--space-2);
   margin-bottom: var(--space-5);
-  padding: var(--space-4);
-  background: var(--ground-sunken);
-  border: var(--hair) solid var(--line);
-  border-radius: var(--radius-sm);
+  padding: 0;
 }
 .draftLabel {
   display: inline-flex;

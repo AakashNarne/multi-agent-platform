@@ -11,7 +11,7 @@ See `docs/roadmap.md` for the canonical business model, tier definitions, and ma
 ## Stack
 
 - Backend: Python 3.11, FastAPI, LangGraph, SQLAlchemy (async), Alembic, APScheduler, pydantic-settings, structlog, slowapi, prometheus-client.
-- In-product frontend (`frontend/`): Next.js 14 (App Router), TypeScript (strict), Radix UI primitives, Zustand, TanStack Query, React Flow. No stylesheet of our own — see the note on the design reset below. Runs on the customer's machine; this is the UI the buyer interacts with after install.
+- In-product frontend (`frontend/`): Next.js 14 (App Router), TypeScript (strict), Radix UI primitives, Zustand, TanStack Query, React Flow, anime.js v4, CSS Modules. Design system in `DESIGN.md`. Runs on the customer's machine; this is the UI the buyer interacts with after install.
 - Storefront (`storefront/`): Next.js 14 (App Router), TypeScript (strict), Radix UI primitives, NextAuth.js, Stripe + Stripe Connect, Prisma (for storefront-only tables) or shared FastAPI API. Deployed publicly (Vercel free tier). Also unstyled — see the design reset note.
 - Data: PostgreSQL 17 with pgvector, Redis 7.
 - LLM: Ollama (local) and OpenRouter (free-tier).
@@ -127,18 +127,18 @@ Cross-cutting: **`app/licensing/keys.py`** centralizes license-key validation (n
 
 On the frontend (`frontend/src/`), `components/agents/agent-form.tsx` renders the tool checklist with each tool's backend-supplied `description` (not just its raw name) and a structured "AI settings" panel (provider/model/temperature) that reads and writes the same `llm_config` JSON object underneath — a raw-JSON `<details>` fallback stays available for keys the structured panel doesn't expose (e.g. `max_tokens`, deliberately omitted from the structured UI). The workflow builder (`components/workflows/builder.tsx`) is the most structurally involved surface: it holds React Flow canvas state, a per-node form-state map, dirty-tracking against a last-saved snapshot, and a `run-state.ts` reducer that derives node statuses/outputs purely from the accumulated WebSocket event log (`lib/api/hooks.ts`'s `useRunEventStream`) — so a page refresh mid-run or a reconnect still reconstructs full state from the server-replayed snapshot rather than local state. `components/workflows/translate.ts` is the one place that converts between the backend's `WorkflowDefinition` JSON and React Flow's node/edge shapes (including resolving edges through user-renamed node IDs) — go there first for any node/edge shape bug.
 
-**Both UIs are deliberately unstyled.** A full design reset stripped every visual layer out of `frontend/` and `storefront/`: no Tailwind (both `tailwind.config.ts` files and the PostCSS plugin are gone), no design tokens, no theme or accent or motion preferences, no anime.js motion layer, no `cn()`/`cva`, no icon set, no charting library. `src/app/globals.css` in each app is an intentionally empty file, kept only because Next.js imports it. What renders is semantic HTML with browser default styling, and that is the current intended state — it is not a regression to be patched over with ad-hoc classes. A new visual language will be built on top of this later.
+**The in-product UI has a built design system: the instrument world.** `DESIGN.md` at the repo root is the authoritative spec (tokens in its YAML frontmatter, rules in prose); `.impeccable/design.json` is its sidecar; `PRODUCT.md` holds product truth and `.impeccable/surfaces/frontend-src-app.md` the direction contract. Read DESIGN.md before adding or restyling any screen in `frontend/`.
 
-What survived the reset, and why:
+- **Tokens** live in `frontend/src/app/globals.css`. Components read semantic names only (`--ground`, `--ink`/`--ink-2`/`--ink-3`, `--line`/`--line-strong`/`--line-art`, `--ok`/`--failed`/`--scheduled`/`--live`, `--*-text`, `--primary-*`). Two grounds: charcoal (default, screens you watch) and stone (`data-ground="stone"`: dialogs, sheets, finder, builder side panel).
+- **Colour means state or identity only.** Teal = ok, rust = failed/live, ochre (dashed) = scheduled/queued. Agent identity colours come from `identityColor()` in `components/instrument/identity.ts`. No blue/purple accents, no decorative gradients, no glass, no shadows on cards (overlays only).
+- **Type:** Barlow for words, Barlow Semi Condensed for figures, JetBrains Mono only for data. Sentence case, no eyebrow labels. Fonts self-hosted via `next/font` in `app/layout.tsx`.
+- **Styling:** CSS Modules next to each component; no Tailwind, `cn()` or `cva` (`lib/css.ts` has a tiny `cx`). `components/ui/*` are Radix primitives with real `variant`/`size` styles. `components/panel/*` (`panel.module.css`) is the route layout kit (`RouteShell`/`Band`/`BandRow`, `Fold` with a one-line status, `Readout`, `Meter`, `Tape`, `DataTable`, `Segmented`, `Split`). Sections are ruled, not boxed; never add a stat-tile row.
+- **Signature components (reuse, don't reinvent):** `components/instrument/` (`Dial`, `DayTimeline`, `StatusChip`, `AgentInstrument`), `components/agents/agent-machine.tsx`, `components/agents/tool-glyph.tsx` (the only icon vocabulary for tools), `components/workflows/schematic.tsx`, `components/activity/instrument-charts.tsx`. Every figure a drawing encodes is also printed as text.
+- **Motion:** anime.js v4 only, through `useAnimeScope()` from `@/lib/motion` (wraps `createScope({ root })`, reverts on unmount). One entrance per route; transform, opacity and stroke-draw only; reduced motion skips to end state.
+- **Vendor CSS:** `@xyflow/react/dist/style.css` and `katex/dist/katex.min.css` are imported for rendering correctness; React Flow is themed via the `--xy-*` block at the end of `globals.css`.
+- React Query devtools render only with `NEXT_PUBLIC_RQ_DEVTOOLS=1`.
 
-- `components/panel/` still exists as a small set of semantic wrappers — `Pane`, `RouteShell`/`Band`/`BandRow`, `Fold`, `DataTable`, `Readout`, `Tape`, `Meter`, `Segmented`/`ToolButton`, `Split`, `InstrumentReadout`. They carry structure and behaviour (table selection and keyboard activation, the tape's tail-follow scroll, the tab URL state) but no appearance. The canvas-painted centrepieces (`MarkField`, `Matrix`, `Sparkline`, `Schematic`) are gone; every figure they encoded was also printed as text, and the text is what remains.
-- `components/ui/*` keeps its Radix primitives, `forwardRef`s, ARIA and portal/focus-trap behaviour. `variant` and `size` are still accepted on `Button`, `Badge` and friends, as ignored no-ops, so call sites typecheck unchanged.
-- Two vendor stylesheets are still imported on purpose, because they are rendering correctness rather than decoration: `@xyflow/react/dist/style.css` (it positions the workflow canvas) and `katex/dist/katex.min.css` (without it the math in `markdown-content.tsx` collapses into unreadable inline text). Our own `--xy-*` theming over React Flow was removed.
-- The four charts on `/insights` render the same series as plain `<table>`s.
-
-The `frontend/` ESLint config no longer carries the `no-restricted-syntax` motion rules; there is no motion layer left for them to guard.
-
-The storefront (`storefront/`) and in-product frontend (`frontend/`) are separate Next.js apps with separate `package.json`s and no shared component code; both call the same FastAPI backend.
+The storefront (`storefront/`) is still unstyled; it will take on the instrument world later. It and `frontend/` are separate Next.js apps with separate `package.json`s and no shared component code; both call the same FastAPI backend.
 
 ## Conventions
 

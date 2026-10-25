@@ -12,7 +12,7 @@ export interface RunMark {
   end: number;
 }
 
-const MIN_SPAN = 1 / 288; // five minutes, so a 200ms run is still visible
+const MIN_SPAN = 1 / 96; // fifteen minutes, so a 200ms run still reads as a mark on the dial
 
 export function markKind(status: RunRead["status"]): MarkKind {
   switch (status) {

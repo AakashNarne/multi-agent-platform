@@ -147,26 +147,29 @@ export default function OverviewPage(): React.ReactElement {
         }
       />
 
-      <NextSteps agents={agentList} workflows={workflows.data?.length ?? 0} triggers={triggers.data?.length ?? 0} />
-
-      {failed.length > 0 ? (
-        <Band title="Needs you" meta={`${failed.length} failed in the last day`}>
-          <ul className={styles.needs}>
-            {failed.slice(0, 5).map((r) => (
-              <li key={r.id} className={styles.need}>
-                <span className={styles.needTime}>{clock(r.created_at)}</span>
-                <span>
-                  <span className={styles.needTitle}>{nameOf(r)} failed</span>
-                  <span className={styles.needError}>{r.error ?? "No error message was recorded."}</span>
-                </span>
-                <Link href={`/runs?run=${r.id}`} className={`${styles.secondary} ${styles.small}`}>
-                  Open run
+      <div className={styles.hud}>
+        <DayTimeline
+          marks={dayMarks}
+          scheduled={scheduled}
+          now={now}
+          from={0}
+          to={24}
+          end={
+            failed[0] ? (
+              <>
+                <span>Needs you: {nameOf(failed[0])} failed at {clock(failed[0].created_at)}</span>
+                <Link href={`/runs?run=${failed[0].id}`} className={`${styles.primary} ${styles.small}`}>
+                  Open
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </Band>
-      ) : null}
+              </>
+            ) : (
+              <span>
+                {dayMarks.length} {dayMarks.length === 1 ? "run" : "runs"} today
+              </span>
+            )
+          }
+        />
+      </div>
 
       <Band
         title="Agents"
@@ -198,6 +201,27 @@ export default function OverviewPage(): React.ReactElement {
           </AgentInstrumentGrid>
         )}
       </Band>
+
+      {failed.length > 0 ? (
+        <Band title="Needs you" meta={`${failed.length} failed in the last day`}>
+          <ul className={styles.needs}>
+            {failed.slice(0, 5).map((r) => (
+              <li key={r.id} className={styles.need}>
+                <span className={styles.needTime}>{clock(r.created_at)}</span>
+                <span>
+                  <span className={styles.needTitle}>{nameOf(r)} failed</span>
+                  <span className={styles.needError}>{r.error ?? "No error message was recorded."}</span>
+                </span>
+                <Link href={`/runs?run=${r.id}`} className={`${styles.secondary} ${styles.small}`}>
+                  Open run
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Band>
+      ) : null}
+
+      <NextSteps agents={agentList} workflows={workflows.data?.length ?? 0} triggers={triggers.data?.length ?? 0} />
 
       <BandRow>
         <Band title="Live log" meta={`${runList.length} in ${HOURS}h`}>
@@ -241,29 +265,6 @@ export default function OverviewPage(): React.ReactElement {
         </Band>
       </BandRow>
 
-      <div className={styles.hud}>
-        <DayTimeline
-          marks={dayMarks}
-          scheduled={scheduled}
-          now={now}
-          from={0}
-          to={24}
-          end={
-            failed[0] ? (
-              <>
-                <span>Needs you: {nameOf(failed[0])} failed at {clock(failed[0].created_at)}</span>
-                <Link href={`/runs?run=${failed[0].id}`} className={`${styles.primary} ${styles.small}`}>
-                  Open
-                </Link>
-              </>
-            ) : (
-              <span>
-                {dayMarks.length} {dayMarks.length === 1 ? "run" : "runs"} today
-              </span>
-            )
-          }
-        />
-      </div>
     </RouteShell>
   );
 }

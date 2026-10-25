@@ -7,7 +7,7 @@ import type { AgentRead, RunRead } from "@/lib/api/types";
 import { runStatus, type Status } from "@/components/runs/run-status";
 
 import { Dial } from "./dial";
-import { identityColor, monogram } from "./identity";
+import { identityColor } from "./identity";
 import { todaysMarks } from "./run-marks";
 import { StatusChip } from "./status-chip";
 import { dayFraction } from "./use-now";
@@ -61,7 +61,8 @@ export function AgentInstrument({
         <Dial
           marks={marks}
           now={now === null ? null : dayFraction(now)}
-          label={monogram(agent.name)}
+          label={String(today).padStart(2, "0")}
+          caption={today === 1 ? "RUN" : "RUNS"}
           color={identityColor(agent.id)}
           progress={live ? null : null}
           title={summary}

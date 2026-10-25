@@ -1,6 +1,6 @@
 # UI Rebuild Plan — in-product app (`frontend/`)
 
-Status: **direction locked (instrument dials), Phase 0 done 2026-10-25.** Next up: Phase 2 foundations.
+Status: **Phases 0–6 done for `frontend/` (2026-10-25).** Left: storefront on the same world; machine-view scroll-explode; live/failed states checked against a working model provider.
 Scope: `frontend/` only. Storefront comes after, on the same world.
 Product truth: `PRODUCT.md` (written 2026-10-25 from your answers). Direction: picked on the decision page (Phase 1).
 

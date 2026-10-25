@@ -23,8 +23,10 @@ export interface DialProps {
   scheduled?: readonly number[];
   /** 0..1 of the day; null hides the hand (pre-hydration). */
   now: number | null;
-  /** Hub monogram and its identity colour. */
+  /** Hub readout (e.g. today's run count) and a short caption under it. */
   label: string;
+  caption?: string;
+  /** Agent identity colour, drawn as the hub ring. */
   color: string;
   /** 0..1 progress of a live run; draws the inner progress ring. */
   progress?: number | null;
@@ -57,9 +59,10 @@ export function Dial({
   scheduled = [],
   now,
   label,
+  caption,
   color,
   progress = null,
-  size = 136,
+  size = 184,
   title,
   className,
 }: DialProps): React.ReactElement {
@@ -146,10 +149,15 @@ export function Dial({
           </g>
         </g>
       ) : null}
-      <circle className={styles.hub} cx={C} cy={C} r={16} fill={color} />
-      <text className={styles.hubText} x={C} y={C + 4} textAnchor="middle">
+      <circle className={styles.hub} cx={C} cy={C} r={17} stroke={color} />
+      <text className={styles.hubText} x={C} y={caption ? C + 2 : C + 4} textAnchor="middle">
         {label}
       </text>
+      {caption ? (
+        <text className={styles.hubCaption} x={C} y={C + 9.5} textAnchor="middle">
+          {caption}
+        </text>
+      ) : null}
     </svg>
   );
 }

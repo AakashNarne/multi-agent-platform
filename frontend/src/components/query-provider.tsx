@@ -45,7 +45,7 @@ export function QueryProvider({
   return (
     <QueryClientProvider client={client}>
       {children}
-      {process.env.NODE_ENV === "development" ? (
+      {process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_RQ_DEVTOOLS === "1" ? (
         <ReactQueryDevtools
           initialIsOpen={false}
           buttonPosition="bottom-right"

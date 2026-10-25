@@ -1,0 +1,795 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-25T10:51:44.348301+00:00",
+  "title": "Design System: Agent Platform",
+  "extensions": {
+    "colorMeta": {
+      "charcoal-950": {
+        "role": "neutral",
+        "displayName": "Deep Charcoal",
+        "canonical": "#1b1a19",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "charcoal-900": {
+        "role": "primary",
+        "displayName": "Warm Charcoal",
+        "canonical": "#252423",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "charcoal-850": {
+        "role": "neutral",
+        "displayName": "Raised Charcoal",
+        "canonical": "#2c2b29",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "charcoal-800": {
+        "role": "neutral",
+        "displayName": "Hover Charcoal",
+        "canonical": "#343230",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "charcoal-700": {
+        "role": "neutral",
+        "displayName": "Charcoal Rule",
+        "canonical": "#45423f",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "stone-100": {
+        "role": "neutral",
+        "displayName": "Pale Stone",
+        "canonical": "#e7e4e0",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "stone-200": {
+        "role": "primary",
+        "displayName": "Warm Stone",
+        "canonical": "#dad6d1",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "stone-300": {
+        "role": "neutral",
+        "displayName": "Mid Stone",
+        "canonical": "#c9c4bd",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "stone-500": {
+        "role": "neutral",
+        "displayName": "Dusk Stone",
+        "canonical": "#8f8982",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "stone-600": {
+        "role": "neutral",
+        "displayName": "Idle Stone",
+        "canonical": "#6f6a64",
+        "tonalRamp": [
+          "#1b1a19",
+          "#252423",
+          "#343230",
+          "#45423f",
+          "#6f6a64",
+          "#8f8982",
+          "#c9c4bd",
+          "#e7e4e0"
+        ]
+      },
+      "ink-on-charcoal": {
+        "role": "neutral",
+        "displayName": "Ink On Charcoal",
+        "canonical": "#ece8e2",
+        "tonalRamp": [
+          "#2e281e",
+          "#514635",
+          "#75654c",
+          "#988363",
+          "#b09f86",
+          "#c7bba9",
+          "#ded7cc",
+          "#f5f3f0"
+        ]
+      },
+      "ink-2-on-charcoal": {
+        "role": "neutral",
+        "displayName": "Ink 2 On Charcoal",
+        "canonical": "#cbc5bd",
+        "tonalRamp": [
+          "#2b2722",
+          "#4b453b",
+          "#6c6255",
+          "#8d806f",
+          "#a79d8f",
+          "#c0b9b0",
+          "#dad6d0",
+          "#f4f2f1"
+        ]
+      },
+      "ink-3-on-charcoal": {
+        "role": "neutral",
+        "displayName": "Ink 3 On Charcoal",
+        "canonical": "#a19b93",
+        "tonalRamp": [
+          "#292724",
+          "#48443f",
+          "#67615a",
+          "#867f75",
+          "#a29c94",
+          "#bdb9b3",
+          "#d8d6d2",
+          "#f3f2f1"
+        ]
+      },
+      "ink-2-on-stone": {
+        "role": "neutral",
+        "displayName": "Ink 2 On Stone",
+        "canonical": "#4c4843",
+        "tonalRamp": [
+          "#292724",
+          "#48443f",
+          "#67615a",
+          "#867f76",
+          "#a19c95",
+          "#bcb8b3",
+          "#d8d5d2",
+          "#f3f2f1"
+        ]
+      },
+      "ink-3-on-stone": {
+        "role": "neutral",
+        "displayName": "Ink 3 On Stone",
+        "canonical": "#57534d",
+        "tonalRamp": [
+          "#292724",
+          "#48443f",
+          "#66625b",
+          "#857f76",
+          "#a19c95",
+          "#bcb9b4",
+          "#d8d6d3",
+          "#f3f2f1"
+        ]
+      },
+      "line-on-charcoal": {
+        "role": "neutral",
+        "displayName": "Line On Charcoal",
+        "canonical": "rgba(236, 232, 226, 0.13)"
+      },
+      "line-strong-on-charcoal": {
+        "role": "neutral",
+        "displayName": "Line Strong On Charcoal",
+        "canonical": "rgba(236, 232, 226, 0.3)"
+      },
+      "line-art-on-charcoal": {
+        "role": "neutral",
+        "displayName": "Line Art On Charcoal",
+        "canonical": "rgba(236, 232, 226, 0.62)"
+      },
+      "line-on-stone": {
+        "role": "neutral",
+        "displayName": "Line On Stone",
+        "canonical": "rgba(37, 36, 35, 0.15)"
+      },
+      "line-strong-on-stone": {
+        "role": "neutral",
+        "displayName": "Line Strong On Stone",
+        "canonical": "rgba(37, 36, 35, 0.34)"
+      },
+      "line-art-on-stone": {
+        "role": "neutral",
+        "displayName": "Line Art On Stone",
+        "canonical": "rgba(37, 36, 35, 0.68)"
+      },
+      "teal": {
+        "role": "state",
+        "displayName": "Instrument Teal",
+        "canonical": "#4f9a8f",
+        "tonalRamp": [
+          "#1a332f",
+          "#2e5953",
+          "#418076",
+          "#55a69a",
+          "#7bbbb2",
+          "#a1cfc8",
+          "#c8e3df",
+          "#eef6f5"
+        ]
+      },
+      "teal-ink": {
+        "role": "state",
+        "displayName": "Instrument Teal Ink",
+        "canonical": "#2f6e65",
+        "tonalRamp": [
+          "#173631",
+          "#285e57",
+          "#3a877c",
+          "#4bb0a2",
+          "#73c3b8",
+          "#9bd4cc",
+          "#c4e6e1",
+          "#edf7f6"
+        ]
+      },
+      "ok-text-on-charcoal": {
+        "role": "state",
+        "displayName": "Teal Readout",
+        "canonical": "#7cc2b7",
+        "tonalRamp": [
+          "#183430",
+          "#2b5c54",
+          "#3d8479",
+          "#50ab9d",
+          "#76bfb4",
+          "#9ed2ca",
+          "#c6e4e0",
+          "#eef7f5"
+        ]
+      },
+      "rust": {
+        "role": "state",
+        "displayName": "Signal Rust",
+        "canonical": "#c4533f",
+        "tonalRamp": [
+          "#3b1812",
+          "#672a20",
+          "#943d2d",
+          "#c04f3b",
+          "#d07666",
+          "#de9e92",
+          "#ebc6bf",
+          "#f9eeeb"
+        ]
+      },
+      "rust-ink": {
+        "role": "state",
+        "displayName": "Signal Rust Ink",
+        "canonical": "#a8402e",
+        "tonalRamp": [
+          "#3c1710",
+          "#6a281d",
+          "#983a2a",
+          "#c54b36",
+          "#d47362",
+          "#e09b8f",
+          "#edc4bd",
+          "#faedeb"
+        ]
+      },
+      "failed-text-on-charcoal": {
+        "role": "state",
+        "displayName": "Rust Readout",
+        "canonical": "#ee8f7b",
+        "tonalRamp": [
+          "#441309",
+          "#77210f",
+          "#ab3016",
+          "#df3e1d",
+          "#e8684e",
+          "#ef9481",
+          "#f5c0b5",
+          "#fcece8"
+        ]
+      },
+      "ochre": {
+        "role": "state",
+        "displayName": "Schedule Ochre",
+        "canonical": "#c99a3e",
+        "tonalRamp": [
+          "#3c2d11",
+          "#69501d",
+          "#97722a",
+          "#c49537",
+          "#d3ad62",
+          "#e0c590",
+          "#edddbe",
+          "#f9f5eb"
+        ]
+      },
+      "ochre-ink": {
+        "role": "state",
+        "displayName": "Schedule Ochre Ink",
+        "canonical": "#8c6a22",
+        "tonalRamp": [
+          "#3e2f0f",
+          "#6c521a",
+          "#9b7626",
+          "#ca9931",
+          "#d8b15e",
+          "#e3c78d",
+          "#efdebc",
+          "#faf5ea"
+        ]
+      },
+      "scheduled-text-on-charcoal": {
+        "role": "state",
+        "displayName": "Ochre Readout",
+        "canonical": "#e2bd6f",
+        "tonalRamp": [
+          "#402f0d",
+          "#705317",
+          "#a17720",
+          "#d19b2a",
+          "#ddb358",
+          "#e7c989",
+          "#f1dfb9",
+          "#fbf5ea"
+        ]
+      },
+      "slate": {
+        "role": "identity",
+        "displayName": "Slate",
+        "canonical": "#6f87a6",
+        "tonalRamp": [
+          "#1d252f",
+          "#334153",
+          "#4a5e77",
+          "#607a9b",
+          "#8398b2",
+          "#a7b6c9",
+          "#cbd4df",
+          "#eff2f5"
+        ]
+      },
+      "olive": {
+        "role": "identity",
+        "displayName": "Olive",
+        "canonical": "#8d9658",
+        "tonalRamp": [
+          "#2d301c",
+          "#505532",
+          "#727a47",
+          "#959e5d",
+          "#adb581",
+          "#c5caa5",
+          "#dde0ca",
+          "#f5f6ef"
+        ]
+      },
+      "clay": {
+        "role": "identity",
+        "displayName": "Clay",
+        "canonical": "#b07c5b",
+        "tonalRamp": [
+          "#342319",
+          "#5b3e2c",
+          "#82593f",
+          "#aa7452",
+          "#be9378",
+          "#d1b29f",
+          "#e4d2c6",
+          "#f7f1ee"
+        ]
+      },
+      "sage": {
+        "role": "identity",
+        "displayName": "Sage",
+        "canonical": "#7fa08a",
+        "tonalRamp": [
+          "#212c24",
+          "#394d40",
+          "#526f5c",
+          "#6b9077",
+          "#8caa96",
+          "#adc2b4",
+          "#cfdbd3",
+          "#f0f4f2"
+        ]
+      },
+      "heather": {
+        "role": "identity",
+        "displayName": "Heather",
+        "canonical": "#9b8bb0",
+        "tonalRamp": [
+          "#251f2e",
+          "#423750",
+          "#5e4e73",
+          "#7a6696",
+          "#9888ae",
+          "#b6aac5",
+          "#d4cddd",
+          "#f2f0f5"
+        ]
+      },
+      "khaki": {
+        "role": "identity",
+        "displayName": "Khaki",
+        "canonical": "#a39070",
+        "tonalRamp": [
+          "#2f281e",
+          "#524735",
+          "#75664c",
+          "#998562",
+          "#b1a085",
+          "#c7bca9",
+          "#ded7cc",
+          "#f5f3ef"
+        ]
+      },
+      "focus-on-charcoal": {
+        "role": "focus",
+        "displayName": "Focus Amber",
+        "canonical": "#e9c46a",
+        "tonalRamp": [
+          "#43320a",
+          "#755811",
+          "#a87e19",
+          "#dba520",
+          "#e5ba50",
+          "#edce83",
+          "#f4e2b6",
+          "#fcf6e9"
+        ]
+      },
+      "focus-on-stone": {
+        "role": "focus",
+        "displayName": "Focus Amber Deep",
+        "canonical": "#8c5a10",
+        "tonalRamp": [
+          "#452c08",
+          "#794e0e",
+          "#ad6f14",
+          "#e2911a",
+          "#eaaa4b",
+          "#f0c380",
+          "#f6dcb4",
+          "#fcf4e8"
+        ]
+      },
+      "scrim": {
+        "role": "neutral",
+        "displayName": "Overlay Scrim",
+        "canonical": "rgba(12, 11, 10, 0.62)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Route fold headline only; one per route."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Dialog titles and h2."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Band headers and agent names in the dial grid."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default reading text, 68ch measure, tabular lining numerals."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Nav, tabs, buttons, field labels, table heads; sentence case."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Barlow Semi Condensed figures in the fold row and readout cells."
+      },
+      "monogram": {
+        "displayName": "Monogram",
+        "purpose": "Two-letter dial hub on the identity fill."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "JetBrains Mono for timestamps, ids, cron, numeric columns, tape and drawing callouts only."
+      }
+    },
+    "grounds": [
+      {
+        "name": "charcoal",
+        "selector": ":root, [data-ground=\"charcoal\"]",
+        "purpose": "Watching surfaces: Overview, Agents, Runs, Insights, builder canvas."
+      },
+      {
+        "name": "stone",
+        "selector": "[data-ground=\"stone\"]",
+        "purpose": "Authoring surfaces: dialogs, sheets, finder, builder side panel."
+      }
+    ],
+    "shadows": [
+      {
+        "name": "overlay",
+        "value": "0 24px 64px -16px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.25)",
+        "purpose": "Dialogs (finder uses the first layer). Floating overlays only."
+      },
+      {
+        "name": "sheet",
+        "value": "-24px 0 64px -24px rgba(0, 0, 0, 0.5)",
+        "purpose": "Edge sheets."
+      },
+      {
+        "name": "selected-row",
+        "value": "inset 2px 0 0 var(--ink)",
+        "purpose": "Selected DataTable row bar."
+      },
+      {
+        "name": "selected-node",
+        "value": "0 0 0 1px var(--ink)",
+        "purpose": "Selected builder node outline."
+      }
+    ],
+    "motion": [
+      {
+        "name": "dur-instant",
+        "value": "90ms",
+        "purpose": "Press nudge."
+      },
+      {
+        "name": "dur-short",
+        "value": "180ms",
+        "purpose": "Hover and colour transitions."
+      },
+      {
+        "name": "dur-medium",
+        "value": "320ms",
+        "purpose": "Dialog, sheet and scrim entrances."
+      },
+      {
+        "name": "dur-long",
+        "value": "640ms",
+        "purpose": "Meter fill, stroke draws."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Default easing; anime.js out(4)."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.65, 0, 0.35, 1)",
+        "purpose": "Pulses and sweeps; anime.js inOut(3)."
+      },
+      {
+        "name": "engine",
+        "value": "anime.js v4 via useAnimeScope() -> createScope({ root }), reverted on unmount",
+        "purpose": "Only motion engine; transform/opacity/stroke-draw only; one entrance per route; reduced motion jumps to end state."
+      },
+      {
+        "name": "dial-entrance",
+        "value": "svg.createDrawable arcs draw 0->1 over 700ms, stagger(40,{start:120}); hand rotate -30->0 over 900ms",
+        "purpose": "Dial arrival."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "cell-stack",
+        "value": "480px"
+      },
+      {
+        "name": "timeline-wrap",
+        "value": "560px"
+      },
+      {
+        "name": "fold-stack",
+        "value": "760px"
+      },
+      {
+        "name": "split-stack",
+        "value": "960px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The opposite ground as fill; one per view, the first fold action.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">New agent</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 14px;border:1px solid var(--line-strong,rgba(236,232,226,.3));border-radius:4px;background:transparent;color:var(--ink,#ece8e2);font:500 13px/1 Barlow,\"Helvetica Neue\",Arial,sans-serif;cursor:pointer;transition:background-color 180ms cubic-bezier(.16,1,.3,1),border-color 180ms cubic-bezier(.16,1,.3,1),transform 90ms cubic-bezier(.16,1,.3,1)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid #e9c46a;outline-offset:2px} .ds-btn-primary{background:#dad6d1;color:#252423;border-color:#dad6d1} .ds-btn-primary:hover{background:#f4f1ed;border-color:#f4f1ed}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Default quiet action: transparent with a hairline border.",
+      "html": "<button class=\"ds-btn-outline\">Run now</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid rgba(236,232,226,.3);border-radius:4px;background:transparent;color:#ece8e2;font:500 13px/1 Barlow,Arial,sans-serif;cursor:pointer;transition:background-color 180ms cubic-bezier(.16,1,.3,1),border-color 180ms} .ds-btn-outline:hover{background:#343230;border-color:#a19b93} .ds-btn-outline:focus-visible{outline:2px solid #e9c46a;outline-offset:2px}"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Stop / delete: rust ink and border, rust wash on hover.",
+      "html": "<button class=\"ds-btn-danger\">Stop</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;min-height:34px;padding:0 14px;border:1px solid color-mix(in srgb,#c4533f 60%,transparent);border-radius:4px;background:transparent;color:#ee8f7b;font:500 13px/1 Barlow,Arial,sans-serif;cursor:pointer;transition:background-color 180ms} .ds-btn-danger:hover{background:color-mix(in srgb,#c4533f 16%,transparent);border-color:#c4533f} .ds-btn-danger:focus-visible{outline:2px solid #e9c46a;outline-offset:2px}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "The only pill that carries state; the mark shape differs per state.",
+      "html": "<span class=\"ds-chip ds-ok\"><i></i>Completed</span> <span class=\"ds-chip ds-failed\"><i></i>Failed</span> <span class=\"ds-chip ds-running\"><i></i>Running</span> <span class=\"ds-chip ds-queued\"><i></i>Scheduled</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:7px;height:22px;padding:0 9px 0 8px;border-radius:999px;border:1px solid rgba(236,232,226,.3);font:500 11px Barlow,Arial,sans-serif;color:#cbc5bd;white-space:nowrap} .ds-chip i{width:7px;height:7px;border-radius:50%;background:#6f6a64} .ds-ok{color:#7cc2b7;border-color:color-mix(in srgb,#4f9a8f 50%,transparent)} .ds-ok i{background:#4f9a8f} .ds-failed{color:#ee8f7b;border-color:color-mix(in srgb,#c4533f 60%,transparent)} .ds-failed i{background:#c4533f;border-radius:1px;transform:rotate(45deg)} .ds-running{color:#ece8e2;border-color:color-mix(in srgb,#c4533f 70%,transparent);background:color-mix(in srgb,#c4533f 14%,transparent)} .ds-running i{background:#c4533f;animation:ds-pulse 1.4s cubic-bezier(.65,0,.35,1) infinite} .ds-queued{color:#e2bd6f;border-style:dashed;border-color:color-mix(in srgb,#c99a3e 50%,transparent)} .ds-queued i{background:transparent;border:1.5px solid #c99a3e} @keyframes ds-pulse{50%{transform:scale(.55);opacity:.55}} @media (prefers-reduced-motion:reduce){.ds-running i{animation:none}}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sunken ground, hairline border, amber focus outline.",
+      "html": "<label class=\"ds-label\">Name<input class=\"ds-input\" placeholder=\"Price watcher\"></label>",
+      "css": ".ds-label{display:grid;gap:6px;font:500 13px Barlow,Arial,sans-serif;color:#cbc5bd} .ds-input{width:100%;min-height:36px;padding:7px 10px;background:#1b1a19;border:1px solid rgba(236,232,226,.3);border-radius:4px;color:#ece8e2;font:400 14px Barlow,Arial,sans-serif;transition:border-color 180ms cubic-bezier(.16,1,.3,1)} .ds-input::placeholder{color:#a19b93} .ds-input:hover{border-color:#a19b93} .ds-input:focus-visible{outline:2px solid #e9c46a;outline-offset:2px}"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": null,
+      "description": "Sticky 56px top bar: wordmark, sentence-case text nav, actions. No sidebar.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-mark\">Agent Platform</a><a class=\"ds-nav-item\" aria-current=\"page\">Overview</a><a class=\"ds-nav-item\">Agents</a><a class=\"ds-nav-item\">Runs</a><a class=\"ds-nav-item\">Insights</a></nav>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:2px;height:56px;padding:0 24px;background:#252423;border-bottom:1px solid rgba(236,232,226,.13)} .ds-mark{margin-right:32px;font:600 16px \"Barlow Semi Condensed\",Barlow,sans-serif;color:#ece8e2} .ds-nav-item{position:relative;display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:4px;color:#cbc5bd;font:500 13px Barlow,Arial,sans-serif;text-decoration:none;cursor:pointer;transition:color 180ms,background-color 180ms} .ds-nav-item:hover{color:#ece8e2;background:#2c2b29} .ds-nav-item[aria-current=page]{color:#ece8e2} .ds-nav-item[aria-current=page]::after{content:\"\";position:absolute;left:10px;right:10px;bottom:-12px;height:2px;background:#ece8e2} .ds-nav-item:focus-visible{outline:2px solid #e9c46a;outline-offset:2px}"
+    },
+    {
+      "name": "24-Hour Dial",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "An agent's day: tick ring, outcome-coloured run arcs, dashed scheduled arcs, now hand, identity hub.",
+      "html": "<svg class=\"ds-dial\" width=\"136\" height=\"136\" viewBox=\"-8 -8 136 136\" role=\"img\" aria-label=\"3 runs today, 1 failed\"><circle cx=\"60\" cy=\"60\" r=\"54\" class=\"ds-face\"/><circle cx=\"60\" cy=\"60\" r=\"54\" class=\"ds-ring\"/><g class=\"ds-ticks\"><line x1=\"60\" y1=\"4\" x2=\"60\" y2=\"10\"/><line x1=\"116\" y1=\"60\" x2=\"110\" y2=\"60\"/><line x1=\"60\" y1=\"116\" x2=\"60\" y2=\"110\"/><line x1=\"4\" y1=\"60\" x2=\"10\" y2=\"60\"/></g><text x=\"60\" y=\"1\" class=\"ds-hr\">00</text><text x=\"122\" y=\"62\" class=\"ds-hr\">06</text><text x=\"60\" y=\"125\" class=\"ds-hr\">12</text><text x=\"-2\" y=\"62\" class=\"ds-hr\">18</text><circle cx=\"60\" cy=\"60\" r=\"41\" class=\"ds-ring\" opacity=\".5\"/><path d=\"M60 19A41 41 0 0 1 89 31\" class=\"ds-arc ds-a-ok\"/><path d=\"M101 60A41 41 0 0 1 89 89\" class=\"ds-arc ds-a-failed\"/><path d=\"M31 89A41 41 0 0 1 19 60\" class=\"ds-sched\"/><g transform=\"rotate(225 60 60)\"><line x1=\"60\" y1=\"60\" x2=\"60\" y2=\"11\" class=\"ds-hand\"/><circle cx=\"60\" cy=\"11\" r=\"1.6\" fill=\"#c4533f\"/></g><circle cx=\"60\" cy=\"60\" r=\"16\" fill=\"#6f87a6\" class=\"ds-hub\"/><text x=\"60\" y=\"64\" class=\"ds-mono\">PW</text></svg>",
+      "css": ".ds-dial{overflow:visible} .ds-face{fill:#1b1a19} .ds-ring{fill:none;stroke:rgba(236,232,226,.3)} .ds-ticks line{stroke:rgba(236,232,226,.62);stroke-width:1.25} .ds-hr{font:7.5px \"JetBrains Mono\",monospace;fill:#a19b93;text-anchor:middle;letter-spacing:.04em} .ds-arc{fill:none;stroke-width:7} .ds-a-ok{stroke:#4f9a8f} .ds-a-failed{stroke:#c4533f} .ds-sched{fill:none;stroke:#c99a3e;stroke-width:3;stroke-dasharray:2 2.5} .ds-hand{stroke:#ece8e2;stroke-width:1.25;stroke-linecap:round} .ds-hub{stroke:#252423;stroke-width:2} .ds-mono{font:600 11px \"Barlow Semi Condensed\",sans-serif;fill:#252423;text-anchor:middle}"
+    },
+    {
+      "name": "Day Timeline Pill",
+      "kind": "custom",
+      "refersTo": "day-timeline-pill",
+      "description": "Dark HUD pill: mono clock, hourly tick track with run ticks, rust now-marker.",
+      "html": "<div class=\"ds-tl\"><span class=\"ds-clock\">14:32</span><div class=\"ds-track\"><i class=\"ds-run\" style=\"left:20%\"></i><i class=\"ds-run ds-run-f\" style=\"left:41%\"></i><i class=\"ds-run ds-run-s\" style=\"left:78%\"></i><b class=\"ds-now\" style=\"left:60%\"></b></div><span class=\"ds-end\">3 runs · next 18:00</span></div>",
+      "css": ".ds-tl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:24px;padding:10px 14px 10px 20px;border-radius:999px;background:#1b1a19;color:#dad6d1;border:1px solid rgba(236,232,226,.08)} .ds-clock{font:13px \"JetBrains Mono\",monospace;letter-spacing:.04em} .ds-track{position:relative;height:30px;background:repeating-linear-gradient(90deg,rgba(236,232,226,.4) 0 1px,transparent 1px 4.1666%) 0 13px/100% 10px no-repeat} .ds-run{position:absolute;top:3px;width:2px;height:13px;border-radius:1px;background:#4f9a8f} .ds-run-f{background:#c4533f;height:17px;top:1px} .ds-run-s{background:transparent;border:1px solid #c99a3e} .ds-now{position:absolute;top:-4px;bottom:4px;width:1px;background:#c4533f} .ds-end{font:12px Barlow,sans-serif;color:rgba(236,232,226,.7);white-space:nowrap}"
+    },
+    {
+      "name": "Tool Glyph",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "One line-art mechanical part per tool at a constant 1.25px non-scaling stroke (lens = web_search shown).",
+      "html": "<span class=\"ds-tool\"><svg class=\"ds-glyph\" viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\"><circle cx=\"10.5\" cy=\"10.5\" r=\"6\"/><circle cx=\"10.5\" cy=\"10.5\" r=\"2.5\"/><line x1=\"15\" y1=\"15\" x2=\"20\" y2=\"20\"/></svg>web_search</span>",
+      "css": ".ds-tool{display:inline-flex;align-items:center;gap:8px;color:rgba(236,232,226,.62);font:12px \"JetBrains Mono\",monospace} .ds-glyph *{vector-effect:non-scaling-stroke}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Calibrated Instrument",
+    "overview": "Every agent is a precision instrument on a workbench. Its day is a 24-hour dial with a tick ring, run arcs coloured by outcome and a hand at the current time; its anatomy is an exploded line-art machine with leader-line callouts. The app reads like an instrument panel and a technical drawing, not a SaaS dashboard: ruled sections and hairline grids instead of boxes, one warm charcoal ground for watching and one warm stone ground for authoring.\n\nDensity is high but calm. Chrome recedes into 1px lines at low ink; colour is withheld until something happens. When colour appears it is either a *state* (ok, failed, scheduled, live) or an *identity* (which agent), and the two palettes never overlap, so \"what happened\" and \"who did it\" can be read at a glance. Personality comes from the drawings and their motion: arcs drawing in, a now-hand moving, a machine assembling. Never from ornament.\n\nAll tokens live in `frontend/src/app/globals.css`. Components read semantic names only (`--ground`, `--ink`, `--line-art`, `--ok`, `--failed-text`…), and the semantic layer re-resolves per ground.",
+    "keyCharacteristics": [
+      "Two warm grounds, charcoal (watch) and stone (author), switched with `data-ground=\"stone\"`.",
+      "Colour encodes state or identity only, never decoration.",
+      "Hairline (1px) line art at roughly 62–68% ink; tick rings, dotted leaders, dashed construction axes.",
+      "Barlow for everything readable, Barlow Semi Condensed for figures and monograms, JetBrains Mono for data only.",
+      "Flat surfaces; depth only for overlays that float above the page.",
+      "anime.js v4 motion inside `createScope`, transform/opacity/stroke-draw only, reduced motion lands on the end state."
+    ],
+    "rules": [
+      {
+        "name": "The State-or-Identity Rule",
+        "body": "A coloured pixel must answer either \"what happened\" (teal / rust / ochre / idle) or \"which agent\" (identity hues). If it answers neither, it is ink or line.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dashed Future Rule",
+        "body": "Anything that has not happened yet (scheduled, queued, conditional) is drawn dashed or outlined, never filled.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Grounds Rule",
+        "body": "Watching surfaces sit on charcoal; anything you type into in a dialog, sheet, finder or builder side panel sits on stone. Switch with `data-ground=\"stone\"`; never hand-pick colours per ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono-Is-Data Rule",
+        "body": "JetBrains Mono appears only on values a machine produced or a person must copy exactly: times, ids, cron, counts in tables, callouts in drawings. Never on headings, nav, buttons or prose.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence-Case Rule",
+        "body": "Nav, tabs, labels and buttons are sentence case. The system has no uppercase tracking style and no kicker or eyebrow line above headings.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Page Rule",
+        "body": "Cards, cells, panes and bands carry no shadow. If something seems to need one, rule it with a hairline or drop it to the sunken ground instead.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Pills-Mean-Status Rule",
+        "body": "A fully rounded shape always carries a state or the clock. Buttons, inputs and containers stay at 4–8px.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** read every colour through semantic tokens (`--ground`, `--ink-*`, `--line-*`, `--ok`, `--failed-text`…) so the same component works on both grounds.",
+      "**Do** put watching surfaces on charcoal and authoring surfaces (dialogs, sheets, finder, builder side panel) on `data-ground=\"stone\"`.",
+      "**Do** draw new figures in the instrument language: 1px `line-art` strokes, tick rings, dotted leaders, non-scaling strokes, mono callouts.",
+      "**Do** print every number a drawing encodes as text too, and give the SVG `role=\"img\"` with a summary label.",
+      "**Do** separate sections with hairline rules and hairline grids; reserve the pill for status and the clock.",
+      "**Do** give a new tool its own line-art part in `tool-glyph.tsx` at the 1.25px stroke rather than importing an icon.",
+      "**Do** run motion through `useAnimeScope`, keep one entrance per route, and make the reduced path jump to end states."
+    ],
+    "donts": [
+      "**Don't** build the sidebar + stat-tile + card-grid dashboard. Navigation is the top bar; figures live in the fold's ruled row; agents live in the hairline dial grid.",
+      "**Don't** use blue or purple as an accent, a link colour or a CTA. Primary is the opposite ground; colour is state or identity only.",
+      "**Don't** use decorative gradients, colour fades or glass (backdrop blur, translucent frosted panels). Hard-stop gradients that *draw* ticks or a chevron are drawing technique, not decoration.",
+      "**Don't** put shadows on cards, cells, panes or bands. Shadows are for floating overlays only.",
+      "**Don't** add kicker or eyebrow labels, or uppercase tracked captions, above headings.",
+      "**Don't** set headings, nav, buttons or prose in JetBrains Mono. Mono is for data.",
+      "**Don't** use a state hue (teal, rust, ochre) as an agent identity, or an identity hue to signal state.",
+      "**Don't** fill something that hasn't happened yet. Scheduled and queued are dashed or outlined.",
+      "**Don't** animate layout properties or add a second entrance to a route; don't use any animation library other than anime.js v4."
+    ]
+  }
+}

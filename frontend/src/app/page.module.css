@@ -1,7 +1,5 @@
 .hud {
-  position: sticky;
-  bottom: var(--space-4);
-  z-index: 5;
+  margin-top: calc(var(--space-5) * -1);
 }
 @media (max-width: 760px) {
   .hud {

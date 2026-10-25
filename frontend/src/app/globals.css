@@ -347,6 +347,26 @@ legend {
 details > summary {
   cursor: pointer;
   color: var(--ink-2);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.25px solid currentColor;
+  border-bottom: 1.25px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--dur-short) var(--ease-out);
+  flex: none;
+}
+details[open] > summary::before {
+  rotate: 45deg;
 }
 
 /* ------------------------------------------------- browser surfaces --- */
