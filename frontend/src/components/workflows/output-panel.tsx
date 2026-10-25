@@ -2,23 +2,21 @@
 
 import * as React from "react";
 
-
 import { MarkdownContent } from "@/components/agents/markdown-content";
+import { StatusChip } from "@/components/instrument/status-chip";
 import { describeEvent } from "@/components/runs/event-format";
-
+import type { Status } from "@/components/runs/run-status";
 import { Tape, TapeRow } from "@/components/panel/tape";
-import { ToolButton } from "@/components/panel/toolbar";
+import { Button } from "@/components/ui/button";
 import type { WorkflowRunState } from "@/lib/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
 
+import { CheckIcon, ChevronIcon, CloseIcon, CopyIcon } from "./icons";
+import styles from "./output-panel.module.css";
 
 /**
  * The drawer under the canvas: what the current run produced, and the raw
- * event stream behind it.
- *
- * Same instrument geometry as the run console — a 24px title bar, mono
- * controls, and an event tape rather than a bulleted list — so the two places
- * a run is watched from read as one surface.
+ * event stream behind it. Charcoal, because it is watched, not authored.
  */
 
 interface OutputPanelProps {
@@ -36,6 +34,14 @@ interface OutputPanelProps {
 
 type Tab = "result" | "activity";
 
+const RUN_STATUS: Record<WorkflowRunState["runStatus"], Status> = {
+  idle: "queued",
+  pending: "queued",
+  running: "running",
+  completed: "ok",
+  failed: "failed",
+};
+
 export function OutputPanel({
   runState,
   events,
@@ -49,98 +55,72 @@ export function OutputPanel({
 }: OutputPanelProps): React.ReactElement {
   const [tab, setTab] = React.useState<Tab>("result");
 
-  const running =
-    runState.runStatus === "running" || runState.runStatus === "pending";
+  const running = runState.runStatus === "running" || runState.runStatus === "pending";
 
   return (
-    <div>
-      <div>
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={expanded}
-        >
-          {expanded ? (
-            null
-          ) : (
-            null
-          )}
-          output
+    <section className={styles.panel} data-expanded={expanded ? "true" : "false"} aria-label="Run output">
+      <header className={styles.bar}>
+        <button type="button" className={styles.toggle} onClick={onToggle} aria-expanded={expanded}>
+          <span className={styles.chevron}>
+            <ChevronIcon />
+          </span>
+          Run output
         </button>
-        {runState.runStatus === "idle" ? null : (
-          <>
-            {runState.runStatus}
-          </>
-        )}
-        <span>
+        <StatusChip status={RUN_STATUS[runState.runStatus]}>
+          {runState.runStatus === "idle" ? "Starting" : undefined}
+        </StatusChip>
+        <span className={styles.id} title={activeRunId}>
           {activeRunId.slice(0, 8)}
         </span>
         {running ? (
-          <span>
-            {connected ? "live" : "connecting…"}
+          <span className={styles.live} data-connected={connected ? "true" : "false"}>
+            {connected ? "Live" : "Connecting…"}
           </span>
         ) : null}
         {streamError !== null ? (
-          <span>
-            {streamError}
+          <span className={styles.streamError} role="status">
+            Live updates dropped: {streamError}
           </span>
         ) : null}
 
-        <div />
+        <span className={styles.spacer} />
 
-        <div>
-          <TabButton active={tab === "result"} onClick={() => setTab("result")}>
-            result
-          </TabButton>
-          <TabButton
-            active={tab === "activity"}
-            onClick={() => setTab("activity")}
-          >
-            activity {events.length}
-          </TabButton>
+        <div className={styles.tabs} role="group" aria-label="Output view">
+          <button type="button" onClick={() => setTab("result")} aria-pressed={tab === "result"}>
+            Result
+          </button>
+          <button type="button" onClick={() => setTab("activity")} aria-pressed={tab === "activity"}>
+            Activity <span className={styles.count}>{events.length}</span>
+          </button>
         </div>
-        <ToolButton onClick={onClose} aria-label="close output panel">
-          
-        </ToolButton>
-      </div>
+        <Button variant="ghost" size="icon" className={styles.close} onClick={onClose} aria-label="close output panel">
+          <CloseIcon />
+        </Button>
+      </header>
 
       {expanded ? (
-        tab === "result" ? (
-          <div>
+        <div className={styles.body}>
+          {tab === "result" ? (
             <ResultView runState={runState} nodeLabels={nodeLabels} />
-            
-          </div>
-        ) : (
-          <div>
-            {events.length === 0 ? (
-              <div>
-                <div>
-                  no events yet
-                </div>
-                
-              </div>
-            ) : (
-              <Tape tailKey={events.length}>
-                {events.map((e, i) => (
-                  <TapeRow
-                    key={i}
-                    time={
-                      e.ts !== undefined
-                        ? new Date(e.ts * 1000).toLocaleTimeString("en-GB")
-                        : ""
-                    }
-                    phase={family(e.type)}
-                  >
-                    <span>{e.type}</span>{" "}
-                    {describeEvent(e)}
-                  </TapeRow>
-                ))}
-              </Tape>
-            )}
-          </div>
-        )
+          ) : events.length === 0 ? (
+            <p className={styles.quiet}>No events yet. They stream in here as each step starts and finishes.</p>
+          ) : (
+            <Tape tailKey={events.length}>
+              {events.map((e, i) => (
+                <TapeRow
+                  key={i}
+                  time={e.ts !== undefined ? new Date(e.ts * 1000).toLocaleTimeString("en-GB") : ""}
+                  phase={family(e.type)}
+                  tone={e.type.includes("failed") ? "danger" : e.type.includes("skipped") ? "muted" : "default"}
+                >
+                  <code className={styles.type}>{e.type}</code> {describeEvent(e)}
+                </TapeRow>
+              ))}
+            </Tape>
+          )}
+        </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -151,100 +131,74 @@ function ResultView({
   runState: WorkflowRunState;
   nodeLabels: Record<string, string>;
 }): React.ReactElement {
-  const {
-    runStatus,
-    finalOutputs,
-    nodeOutputs,
-    nodeStatuses,
-    skipReasons,
-    nodeErrors,
-    runError,
-  } = runState;
+  const { runStatus, finalOutputs, nodeOutputs, nodeStatuses, skipReasons, nodeErrors, runError } = runState;
 
   if (runStatus === "failed" && runError) {
     return (
-      <div>
-        {runError}
+      <div className={styles.failure} role="alert">
+        <span className={styles.diamond} aria-hidden="true" />
+        <div>
+          <p className={styles.failureTitle}>The run stopped before it finished</p>
+          <p className={styles.failureText}>{runError}</p>
+          <p className={styles.quiet}>Check the failing step’s agent and its input, then run again.</p>
+        </div>
       </div>
     );
   }
 
-  const outputs =
-    Object.keys(finalOutputs).length > 0 ? finalOutputs : nodeOutputs;
+  const outputs = Object.keys(finalOutputs).length > 0 ? finalOutputs : nodeOutputs;
   const outputEntries = Object.entries(outputs);
   const skippedEntries = Object.entries(skipReasons);
   const failedEntries = Object.entries(nodeErrors);
 
-  if (
-    outputEntries.length === 0 &&
-    skippedEntries.length === 0 &&
-    failedEntries.length === 0
-  ) {
+  if (outputEntries.length === 0 && skippedEntries.length === 0 && failedEntries.length === 0) {
     return (
-      <div>
-        {runStatus === "running" || runStatus === "pending"
-          ? "running — results appear here as each step finishes"
-          : "no output yet"}
-      </div>
-    );
-  }
-
-  // A single output is the common "just answer my question" case — show it
-  // full-width as the workflow's answer rather than as a labelled block.
-  const soleEntry =
-    outputEntries.length === 1 &&
-    skippedEntries.length === 0 &&
-    failedEntries.length === 0
-      ? outputEntries[0]
-      : undefined;
-  if (soleEntry !== undefined) {
-    const [nodeId, text] = soleEntry;
-    return (
-      <div>
-        <div>
-          <OutputLabel>{nodeLabels[nodeId] ?? nodeId}</OutputLabel>
-          <CopyButton text={text} />
-        </div>
-        <div>
-          <MarkdownContent content={text} />
-        </div>
-      </div>
+      <p className={styles.quiet}>
+        {runStatus === "running" || runStatus === "pending" || runStatus === "idle"
+          ? "Working. Each step’s answer appears here the moment it finishes."
+          : "This run finished without producing an answer."}
+      </p>
     );
   }
 
   return (
-    <div>
+    <div className={styles.results}>
       {outputEntries.map(([nodeId, text]) => (
-        <div key={nodeId}>
-          <div>
-            <OutputLabel>
+        <article key={nodeId} className={styles.result}>
+          <header className={styles.resultHead}>
+            <span className={styles.resultName}>
+              <span className={styles.okMark} aria-hidden="true" />
               {nodeLabels[nodeId] ?? nodeId}
-              {nodeStatuses[nodeId] === "running" ? " · running" : ""}
-            </OutputLabel>
+              {nodeStatuses[nodeId] === "running" ? <span className={styles.quietInline}> · still working</span> : null}
+            </span>
             <CopyButton text={text} />
-          </div>
-          <div>
+          </header>
+          <div className={styles.markdown}>
             <MarkdownContent content={text} />
           </div>
-        </div>
+        </article>
       ))}
       {failedEntries.map(([nodeId, err]) => (
-        <div key={nodeId}>
-          <OutputLabel>
-            {nodeLabels[nodeId] ?? nodeId} failed
-          </OutputLabel>
-          <div>
-            {err}
-          </div>
-        </div>
+        <article key={nodeId} className={styles.result} data-tone="failed">
+          <header className={styles.resultHead}>
+            <span className={styles.resultName}>
+              <span className={styles.diamond} aria-hidden="true" />
+              {nodeLabels[nodeId] ?? nodeId} failed
+            </span>
+          </header>
+          <p className={styles.failureText}>{err}</p>
+        </article>
       ))}
       {skippedEntries.map(([nodeId, reason]) => (
-        <div key={nodeId}>
-          <OutputLabel>{nodeLabels[nodeId] ?? nodeId} skipped</OutputLabel>
-          <div>
-            {reason}
-          </div>
-        </div>
+        <article key={nodeId} className={styles.result} data-tone="skipped">
+          <header className={styles.resultHead}>
+            <span className={styles.resultName}>
+              <span className={styles.skipMark} aria-hidden="true" />
+              {nodeLabels[nodeId] ?? nodeId} was skipped
+            </span>
+          </header>
+          <p className={styles.quiet}>{reason}</p>
+        </article>
       ))}
     </div>
   );
@@ -261,43 +215,12 @@ function family(type: string): string {
   return parts[0] ?? type;
 }
 
-function OutputLabel({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <span
-    >
-      {children}
-    </span>
-  );
-}
-
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-    >
-      {children}
-    </button>
-  );
-}
-
 function CopyButton({ text }: { text: string }): React.ReactElement {
   const [copied, setCopied] = React.useState(false);
   return (
-    <ToolButton
+    <Button
+      variant="ghost"
+      size="sm"
       aria-label="copy output"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
@@ -306,12 +229,8 @@ function CopyButton({ text }: { text: string }): React.ReactElement {
         });
       }}
     >
-      {copied ? (
-        null
-      ) : (
-        null
-      )}
-      {copied ? "copied" : "copy"}
-    </ToolButton>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? "Copied" : "Copy"}
+    </Button>
   );
 }

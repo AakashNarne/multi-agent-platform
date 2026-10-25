@@ -1,590 +1,535 @@
 "use client";
 
+/**
+ * /agents: every configured agent as an instrument (its day on a dial, its
+ * facts beside it), filterable by what needs you. `?agent=<id>` swaps the
+ * roster for that agent's machine view; `?new=1` opens the create flow, which
+ * is where the top bar's New agent button lands.
+ */
+
 import * as React from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-
-import { DataTable, type Column } from "@/components/panel/data-table";
-import { Meter } from "@/components/panel/meter";
-import { Pane, PaneSection } from "@/components/panel/pane";
-import { Readout, ReadoutGroup } from "@/components/panel/readout";
-
-import { Band, BandRow, RouteShell } from "@/components/panel/route";
 import { Fold, FoldAction } from "@/components/panel/fold";
-
-
-
-import { type Status } from "@/components/runs/run-status";
-import { Tape, TapeRow } from "@/components/panel/tape";
-import { ToolButton } from "@/components/panel/toolbar";
+import { RouteShell } from "@/components/panel/route";
+import {
+  AgentInstrument,
+  AgentInstrumentGrid,
+} from "@/components/instrument/agent-instrument";
+import { useNow } from "@/components/instrument/use-now";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   CreateAgentDialog,
   DeleteAgentDialog,
   EditAgentDialog,
 } from "@/components/agents/agent-dialogs";
+import { AgentDetail } from "@/components/agents/agent-detail";
+import { BackLink } from "@/components/agents/back-link";
 import {
   RunConsole,
   type ConsoleSubject,
 } from "@/components/agents/run-console";
-import {
-  clockTime,
-  duration,
-  relativeTime,
-  runsPerHour,
-  runStatus,
-} from "@/components/runs/run-status";
-import {
-  useAgentMemories,
-  useAgents,
-  useRuns,
-  useRunsByAgent,
-} from "@/lib/api/hooks";
+import { useAgents, useRuns } from "@/lib/api/hooks";
 import type { AgentRead, RunRead } from "@/lib/api/types";
 
-interface Line {
-  agent: AgentRead;
-  status: Status;
-  last: RunRead | null;
-  /** Runs started by this agent inside the loaded window. */
-  runs: number;
-}
+import styles from "./agents.module.css";
 
-function build(agents: readonly AgentRead[], runs: readonly RunRead[]): Line[] {
-  // Newest run per agent, and whether that agent is currently occupied. The
-  // backend allows exactly one in-flight run per agent, so "occupied" is a
-  // property of the agent, not a guess.
-  const latest = new Map<string, RunRead>();
-  const counts = new Map<string, number>();
-  for (const r of runs) {
-    counts.set(r.target_id, (counts.get(r.target_id) ?? 0) + 1);
-    const seen = latest.get(r.target_id);
-    if (seen === undefined || r.created_at > seen.created_at) {
-      latest.set(r.target_id, r);
-    }
-  }
-  return agents.map((agent) => {
-    const last = latest.get(agent.id) ?? null;
-    const busy =
-      last !== null && (last.status === "running" || last.status === "pending");
-    return {
-      agent,
-      status: busy ? runStatus(last.status) : "idle",
-      last,
-      runs: counts.get(agent.id) ?? 0,
-    };
-  });
-}
+type Filter = "all" | "running" | "attention";
 
-/** Descending, then truncated — the tail of a long-tail list says nothing. */
-function top(
-  entries: ReadonlyArray<readonly [string, number]>,
-  limit: number,
-): Array<readonly [string, number]> {
-  return [...entries].sort((a, b) => b[1] - a[1]).slice(0, limit);
-}
+const FILTERS: ReadonlyArray<{ id: Filter; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "running", label: "Running" },
+  { id: "attention", label: "Needs attention" },
+];
 
-/**
- * The roster in aggregate — a permanent band, not a zero-selection
- * placeholder. Who is busiest and which tools are granted most often stay
- * worth knowing while one agent is selected.
- */
-function RosterSummary({
-  lines,
-  runs,
-}: {
-  lines: readonly Line[];
-  runs: readonly RunRead[];
-}): React.ReactElement {
-  const busy = lines.filter((l) => l.status !== "idle").length;
-  const custom = lines.filter((l) => l.agent.template_id === null).length;
-  const remembering = lines.filter(
-    (l) => l.agent.memory_config["enabled"] === true,
-  ).length;
-
-  const byAgent = top(
-    lines.map((l) => [l.agent.name, l.runs] as const),
-    6,
-  ).filter(([, n]) => n > 0);
-  const busiestMax = byAgent[0]?.[1] ?? 0;
-
-  const toolCounts = new Map<string, number>();
-  for (const l of lines) {
-    for (const t of l.agent.tools) {
-      toolCounts.set(t, (toolCounts.get(t) ?? 0) + 1);
-    }
-  }
-  const byTool = top([...toolCounts.entries()], 7);
-  const toolMax = byTool[0]?.[1] ?? 0;
-
-  const recent = [...runs]
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
-    .slice(0, 10);
-  const nameOf = new Map(lines.map((l) => [l.agent.id, l.agent.name]));
-
+function isBusy(run: RunRead | undefined): boolean {
   return (
-    <div>
-      <div>
-      <PaneSection label="busiest · 24h" meta={`${byAgent.length} active`}>
-        {byAgent.length === 0 ? (
-          <p>
-            nothing has run today
-          </p>
-        ) : (
-          byAgent.map(([name, n]) => (
-            <Meter key={name} label={name} value={n} max={busiestMax} />
-          ))
-        )}
-      </PaneSection>
-
-      <PaneSection label="tools granted" meta={`${toolCounts.size} distinct`}>
-        {byTool.length === 0 ? (
-          <p>
-            no tools granted
-          </p>
-        ) : (
-          byTool.map(([tool, n]) => (
-            <Meter key={tool} label={tool} value={n} max={toolMax} />
-          ))
-        )}
-      </PaneSection>
-
-      <PaneSection label="recent activity" meta={`${recent.length} runs`}>
-        {recent.length === 0 ? (
-          <p>
-            no runs in the window
-          </p>
-        ) : (
-          <div>
-            {recent.map((r) => (
-              <TapeRow
-                key={r.id}
-                time={clockTime(r.created_at)}
-                phase={r.status}
-              >
-                {nameOf.get(r.target_id) ?? r.target_id}
-              </TapeRow>
-            ))}
-          </div>
-        )}
-      </PaneSection>
-      </div>
-      <p>
-        {custom} custom, {lines.length - custom} from the catalogue.{" "}
-        {remembering} keep long-term memory. {busy} occupied right now.
-      </p>
-      
-    </div>
+    run !== undefined && (run.status === "running" || run.status === "pending")
   );
 }
 
-function Detail({
-  line,
-  onRun,
-  onEdit,
-  onDelete,
-}: {
-  line: Line | null;
-  onRun: (a: AgentRead) => void;
-  onEdit: (a: AgentRead) => void;
-  onDelete: (a: AgentRead) => void;
-}): React.ReactElement {
-  const agent = line?.agent ?? null;
-  const memoryOn = agent !== null && agent.memory_config["enabled"] === true;
+function matches(agent: AgentRead, q: string): boolean {
+  if (q === "") return true;
+  const hay =
+    `${agent.name} ${agent.role} ${agent.tools.join(" ")}`.toLowerCase();
+  return q
+    .toLowerCase()
+    .split(/\s+/)
+    .every((w) => hay.includes(w));
+}
 
-  // Both hooks are enabled-gated on a null id, so they cost nothing while the
-  // pane is showing the roster summary.
-  const history = useRunsByAgent(agent?.id ?? null, 8);
-  const memories = useAgentMemories(memoryOn ? agent.id : null);
-
-  if (line === null || agent === null) {
-    return (
-      <Pane title="agent" meta="none">
-        <p>
-          no agents configured — press new agent, or add one from the catalogue
-        </p>
-      </Pane>
-    );
-  }
-
-  const { last } = line;
-  const provider = agent.llm_config["provider"];
-  const model = agent.llm_config["model"];
-  const past = history.data ?? [];
-
-  return (
-    <Pane
-      title={
-        <span>
-          <span>{line.status}</span>
-          <span>
-            {agent.name}
-          </span>
-        </span>
-      }
-      meta={
-        <>
-          <ToolButton onClick={() => onRun(agent)}>
-             run
-          </ToolButton>
-          <ToolButton onClick={() => onEdit(agent)}>
-             edit
-          </ToolButton>
-          <ToolButton
-            onClick={() => onDelete(agent)}
-          >
-             delete
-          </ToolButton>
-        </>
-      }
-    >
-      <div>
-        <ReadoutGroup>
-          <Readout label="id">{agent.id}</Readout>
-          <Readout label="role">
-            {agent.role}
-          </Readout>
-          <Readout label="origin">
-            {agent.template_id === null ? "custom" : "pre-built"}
-          </Readout>
-          <Readout label="provider">
-            {typeof provider === "string" ? provider : "default"}
-          </Readout>
-          <Readout label="model">
-            {typeof model === "string" ? model : "default"}
-          </Readout>
-          <Readout label="memory">
-            {memoryOn
-              ? `on · ${memories.data?.length ?? 0} stored`
-              : "off"}
-          </Readout>
-          <Readout label="runs · 24h">{line.runs}</Readout>
-          <Readout label="last run">
-            {last === null
-              ? "never"
-              : `${last.status} · ${relativeTime(last.created_at)}`}
-          </Readout>
-        </ReadoutGroup>
-
-        <PaneSection label="tools" meta={String(agent.tools.length)}>
-          {agent.tools.length === 0 ? (
-            <p>
-              none granted
-            </p>
-          ) : (
-            <ul>
-              {agent.tools.map((t) => (
-                <li
-                  key={t}
-                >
-                  {t}
-                </li>
-              ))}
-            </ul>
-          )}
-        </PaneSection>
-
-        <PaneSection
-          label="recent runs"
-          meta={history.isPending ? "loading" : `${past.length} shown`}
-        >
-          <DataTable
-            label={`${agent.name} recent runs`}
-            columns={[
-              {
-                key: "mark",
-                header: "",
-                width: "18px",
-                render: (r: RunRead) => (
-                  <span>{runStatus(r.status)}</span>
-                ),
-              },
-              {
-                key: "started",
-                header: "started",
-                width: "84px",
-                numeric: true,
-                render: (r: RunRead) => (
-                  <span>
-                    {clockTime(r.created_at)}
-                  </span>
-                ),
-              },
-              {
-                key: "status",
-                header: "status",
-                render: (r: RunRead) => (
-                  <span>{r.status}</span>
-                ),
-              },
-              {
-                key: "trigger",
-                header: "trigger",
-                width: "70px",
-                render: (r: RunRead) => (
-                  <span>{r.trigger_type}</span>
-                ),
-              },
-              {
-                key: "took",
-                header: "took",
-                width: "72px",
-                align: "right",
-                numeric: true,
-                render: (r: RunRead) => (
-                  <span>
-                    {duration(r.started_at, r.completed_at)}
-                  </span>
-                ),
-              },
-            ]}
-            rows={past}
-            rowKey={(r) => r.id}
-            empty={history.isPending ? "loading" : "never run"}
-          />
-        </PaneSection>
-
-        {memoryOn ? (
-          <PaneSection
-            label="memory"
-            meta={`${memories.data?.length ?? 0} stored`}
-          >
-            {(memories.data ?? []).length === 0 ? (
-              <p>
-                {memories.isPending ? "loading" : "nothing remembered yet"}
-              </p>
-            ) : (
-              <Tape>
-                {(memories.data ?? []).slice(0, 12).map((m) => (
-                  <TapeRow key={m.id} time={relativeTime(m.created_at)}>
-                    {m.content}
-                  </TapeRow>
-                ))}
-              </Tape>
-            )}
-          </PaneSection>
-        ) : null}
-
-        {agent.goals.trim() !== "" ? (
-          <PaneSection label="goals">
-            <p>
-              {agent.goals}
-            </p>
-          </PaneSection>
-        ) : null}
-
-        {agent.instructions.trim() !== "" ? (
-          <PaneSection label="instructions">
-            <p>
-              {agent.instructions}
-            </p>
-          </PaneSection>
-        ) : null}
-      </div>
-    </Pane>
-  );
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 export function YourAgentsView(): React.ReactElement {
-  const { data, isPending, isError, error } = useAgents();
-  const runs = useRuns({ type: "agent", limit: 200 });
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const agentParam = params.get("agent");
+  const createOpen = params.get("new") === "1";
 
-  const [showCreate, setShowCreate] = React.useState(false);
+  const agents = useAgents();
+  const runs = useRuns({ type: "agent", hours: 24, limit: 200 });
+  const now = useNow();
+
   const [editing, setEditing] = React.useState<AgentRead | null>(null);
   const [deleting, setDeleting] = React.useState<AgentRead | null>(null);
   const [subject, setSubject] = React.useState<ConsoleSubject | null>(null);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [filter, setFilter] = React.useState<Filter>("all");
+  const [query, setQuery] = React.useState("");
+  const searchRef = React.useRef<HTMLInputElement>(null);
 
-  const lines = React.useMemo(
-    () => build(data ?? [], runs.data ?? []),
-    [data, runs.data],
+  const setParam = React.useCallback(
+    (key: string, value: string | null): void => {
+      const next = new URLSearchParams(params.toString());
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+      const qs = next.toString();
+      router.replace(qs === "" ? pathname : `${pathname}?${qs}`, {
+        scroll: false,
+      });
+    },
+    [params, pathname, router],
   );
-  // Falls back to the first agent so the detail pane always has a subject.
+
+  const agentList = React.useMemo(() => agents.data ?? [], [agents.data]);
+
+  // Newest first per agent; the instrument reads runs[0] as the latest.
+  const runsByAgent = React.useMemo(() => {
+    const map = new Map<string, RunRead[]>();
+    for (const r of runs.data ?? []) {
+      const list = map.get(r.target_id) ?? [];
+      list.push(r);
+      map.set(r.target_id, list);
+    }
+    for (const list of map.values())
+      list.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return map;
+  }, [runs.data]);
+
+  const latestOf = React.useCallback(
+    (id: string): RunRead | undefined => runsByAgent.get(id)?.[0],
+    [runsByAgent],
+  );
+
+  const running = agentList.filter((a) => isBusy(latestOf(a.id)));
+  const attention = agentList.filter(
+    (a) => latestOf(a.id)?.status === "failed",
+  );
+  const counts: Record<Filter, number> = {
+    all: agentList.length,
+    running: running.length,
+    attention: attention.length,
+  };
+
+  const shown = agentList
+    .filter((a) =>
+      filter === "running"
+        ? isBusy(latestOf(a.id))
+        : filter === "attention"
+          ? latestOf(a.id)?.status === "failed"
+          : true,
+    )
+    .filter((a) => matches(a, query.trim()))
+    .sort((a, b) => {
+      const rank = (x: AgentRead): number => {
+        const l = latestOf(x.id);
+        return isBusy(l) ? 0 : l?.status === "failed" ? 1 : 2;
+      };
+      const d = rank(a) - rank(b);
+      if (d !== 0) return d;
+      const ta = latestOf(a.id)?.created_at ?? "";
+      const tb = latestOf(b.id)?.created_at ?? "";
+      if (ta !== tb) return tb.localeCompare(ta);
+      return a.name.localeCompare(b.name);
+    });
+
+  // "/" focuses search, as the key hint in the field promises.
+  React.useEffect(() => {
+    if (agentParam !== null) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t !== null &&
+        (t.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))
+      )
+        return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [agentParam]);
+
+  const onTabKey = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = FILTERS.findIndex((f) => f.id === filter);
+    const nextIndex =
+      (i + (e.key === "ArrowRight" ? 1 : FILTERS.length - 1)) % FILTERS.length;
+    const next = FILTERS[nextIndex];
+    if (next === undefined) return;
+    setFilter(next.id);
+    e.currentTarget
+      .querySelector<HTMLButtonElement>(`[data-filter="${next.id}"]`)
+      ?.focus();
+  };
+
+  const runAgent = (a: AgentRead): void =>
+    setSubject({ kind: "agent", agent: a });
+  const today = (runs.data ?? []).length;
+
+  const lede = agents.isPending
+    ? "Loading your agents…"
+    : agents.isError
+      ? "The list couldn’t be loaded."
+      : agentList.length === 0
+        ? "None yet. An agent is an AI model with a job, the tools it may use and, if you like, a memory."
+        : [
+            plural(agentList.length, "agent", "agents"),
+            running.length === 0 ? "none running" : `${running.length} running`,
+            attention.length === 0
+              ? null
+              : `${attention.length} ${attention.length === 1 ? "needs" : "need"} attention`,
+            `${plural(today, "run", "runs")} in the last day`,
+          ]
+            .filter((s): s is string => s !== null)
+            .join(" · ");
+
   const selected =
-    lines.find((l) => l.agent.id === selectedId) ?? lines[0] ?? null;
+    agentParam === null
+      ? null
+      : (agentList.find((a) => a.id === agentParam) ?? null);
 
-  const columns: ReadonlyArray<Column<Line>> = [
-    {
-      key: "mark",
-      header: "",
-      width: "20px",
-      render: (l) => <span>{l.status}</span>,
-    },
-    {
-      key: "name",
-      header: "agent",
-      width: "26%",
-      render: (l) => <span>{l.agent.name}</span>,
-    },
-    {
-      key: "role",
-      header: "role",
-      render: (l) => <span>{l.agent.role}</span>,
-    },
-    {
-      key: "origin",
-      header: "origin",
-      width: "72px",
-      render: (l) => (
-        <span>
-          {l.agent.template_id === null ? "custom" : "prebuilt"}
-        </span>
-      ),
-    },
-    {
-      key: "tools",
-      header: "tools",
-      width: "52px",
-      align: "right",
-      numeric: true,
-      render: (l) => (
-        <span>{l.agent.tools.length}</span>
-      ),
-    },
-    {
-      key: "runs",
-      header: "runs",
-      width: "50px",
-      align: "right",
-      numeric: true,
-      render: (l) => <span>{l.runs}</span>,
-    },
-    {
-      key: "last",
-      header: "last run",
-      width: "84px",
-      align: "right",
-      numeric: true,
-      render: (l) => (
-        <span>
-          {l.last === null ? "—" : relativeTime(l.last.created_at)}
-        </span>
-      ),
-    },
-  ];
-
-  const list = (
-    <Pane
-      title="my agents"
-      meta={
-        <>
-          <span>{lines.length} configured</span>
-          <ToolButton onClick={() => setShowCreate(true)}>
-             new
-          </ToolButton>
-        </>
-      }
-    >
-      {isError ? (
-        <p role="alert">
-          failed to load agents: {error.message}
-        </p>
+  let body: React.ReactNode;
+  if (agentParam !== null) {
+    body =
+      selected !== null ? (
+        <AgentDetail
+          agent={selected}
+          runs={runsByAgent.get(selected.id) ?? []}
+          now={now}
+          onRun={runAgent}
+          onEdit={setEditing}
+          onDelete={setDeleting}
+        />
+      ) : agents.isPending ? (
+        <DetailSkeleton />
       ) : (
-        <DataTable
-          label="Configured agents"
-          columns={columns}
-          rows={lines}
-          rowKey={(l) => l.agent.id}
-          selectedKey={selected?.agent.id ?? null}
-          onSelect={(l) => setSelectedId(l.agent.id)}
-          empty={
-            isPending ? (
-              "loading"
-            ) : (
-              <>
-                no agents yet — press new, or add a pre-built one from the{" "}
-                <Link
-                  href="/agents"
-                >
-                  catalog
-                </Link>
-              </>
-            )
+        <RouteShell>
+          <BackLink />
+          <Fold
+            headline={
+              agents.isError
+                ? "This agent couldn’t be loaded"
+                : "That agent isn’t here any more"
+            }
+            lede={
+              agents.isError
+                ? `The local engine said: ${agents.error.message}. Check that the backend is running, then try again.`
+                : "It may have been deleted, or the link came from another computer. Pick one from your list instead."
+            }
+            actions={
+              agents.isError ? (
+                <FoldAction onClick={() => void agents.refetch()}>
+                  Try again
+                </FoldAction>
+              ) : undefined
+            }
+          />
+        </RouteShell>
+      );
+  } else {
+    body = (
+      <RouteShell>
+        <Fold
+          headline="Your agents"
+          lede={lede}
+          actions={
+            <FoldAction onClick={() => setParam("new", "1")}>
+              New agent
+            </FoldAction>
           }
         />
-      )}
-    </Pane>
-  );
 
-  const agentRuns = runs.data ?? [];
-  const activity = runsPerHour(agentRuns, 24);
-  const busy = lines.filter((l) => l.status !== "idle").length;
-  const remembering = lines.filter(
-    (l) => l.agent.memory_config["enabled"] === true,
-  ).length;
+        <div className={styles.listArea}>
+          <div className={styles.toolbar}>
+            <div
+              role="tablist"
+              aria-label="Filter agents"
+              className={styles.filters}
+              onKeyDown={onTabKey}
+            >
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  data-filter={f.id}
+                  aria-selected={filter === f.id}
+                  aria-controls="agent-roster"
+                  tabIndex={filter === f.id ? 0 : -1}
+                  className={styles.filter}
+                  data-tone={
+                    f.id === "attention" && counts.attention > 0
+                      ? "failed"
+                      : undefined
+                  }
+                  onClick={() => setFilter(f.id)}
+                >
+                  {f.label}
+                  <span className={styles.filterCount}>{counts[f.id]}</span>
+                </button>
+              ))}
+            </div>
+            <label className={styles.search}>
+              <svg
+                className={styles.searchIcon}
+                width="14"
+                height="14"
+                viewBox="0 0 14 14"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="6"
+                  cy="6"
+                  r="4.4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M9.3 9.3 12.6 12.6"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                />
+              </svg>
+              <span className="sr-only">Search agents</span>
+              <input
+                ref={searchRef}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search agents"
+                className={styles.searchInput}
+              />
+              <kbd className={styles.searchKey} aria-hidden="true">
+                /
+              </kbd>
+            </label>
+          </div>
 
-  /* A sentence about this roster, not the route's own name. */
-  const headline =
-    lines.length === 0
-      ? "No agents yet"
-      : busy > 0
-        ? `${busy} of ${lines.length} ${busy === 1 ? "agent is" : "agents are"} working`
-        : `${lines.length} ${lines.length === 1 ? "agent" : "agents"}, standing by`;
-
-  const lede =
-    lines.length === 0
-      ? "An agent is a model with a role, a set of tools it may call, and optionally a memory. Create one, or install a pre-built one from the library."
-      : `${lines.reduce((n, l) => n + l.agent.tools.length, 0)} tool grants across the roster, ${remembering} remembering between runs. Last run ${agentRuns[0] === undefined ? "never" : `${relativeTime(agentRuns[0].created_at)} ago`}.`;
+          <div
+            id="agent-roster"
+            role="tabpanel"
+            aria-label={FILTERS.find((f) => f.id === filter)?.label}
+          >
+            {agents.isPending ? (
+              <RosterSkeleton />
+            ) : agents.isError ? (
+              <div className={styles.notice} role="alert">
+                <p className={styles.noticeTitle}>
+                  Your agents couldn’t be loaded.
+                </p>
+                <p className={styles.noticeBody}>
+                  The local engine said: <code>{agents.error.message}</code>.
+                  Check that the backend is running; this page also retries on
+                  its own.
+                </p>
+                <div className={styles.noticeActions}>
+                  <Button size="sm" onClick={() => void agents.refetch()}>
+                    Try again
+                  </Button>
+                </div>
+              </div>
+            ) : agentList.length === 0 ? (
+              <div className={styles.notice}>
+                <p className={styles.noticeTitle}>No agents yet.</p>
+                <p className={styles.noticeBody}>
+                  Describe what you want in a sentence and the assistant drafts
+                  one for you, or install a ready-made agent from the library.
+                </p>
+                <div className={styles.noticeActions}>
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={() => setParam("new", "1")}
+                  >
+                    New agent
+                  </Button>
+                  <Button size="sm" asChild>
+                    <Link href="/library">Browse the library</Link>
+                  </Button>
+                </div>
+              </div>
+            ) : shown.length === 0 ? (
+              <div className={styles.notice}>
+                <p className={styles.noticeTitle}>
+                  {query.trim() !== ""
+                    ? `No agents match “${query.trim()}”.`
+                    : filter === "running"
+                      ? "Nothing is running right now."
+                      : "Nothing needs your attention."}
+                </p>
+                <p className={styles.noticeBody}>
+                  {query.trim() !== ""
+                    ? "Search looks at names, roles and tools."
+                    : filter === "running"
+                      ? "Agents show up here the moment a run starts."
+                      : "Agents whose last run failed show up here."}
+                </p>
+                <div className={styles.noticeActions}>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setQuery("");
+                      setFilter("all");
+                    }}
+                  >
+                    Show all agents
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <AgentInstrumentGrid>
+                {shown.map((a) => {
+                  const list = runsByAgent.get(a.id) ?? [];
+                  const latest = list[0];
+                  const href = `/agents?agent=${a.id}`;
+                  return (
+                    <AgentInstrument
+                      key={a.id}
+                      agent={a}
+                      runs={list}
+                      now={now}
+                      href={href}
+                      actions={
+                        latest !== undefined && isBusy(latest) ? (
+                          <>
+                            <Button size="sm" variant="default" asChild>
+                              <Link href={`/runs?run=${latest.id}`}>
+                                Open run
+                              </Link>
+                            </Button>
+                            <Button size="sm" asChild>
+                              <Link href={href}>Details</Link>
+                            </Button>
+                          </>
+                        ) : latest?.status === "failed" ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => runAgent(a)}
+                            >
+                              Run again
+                            </Button>
+                            <Button size="sm" asChild>
+                              <Link href={href}>Open</Link>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditing(a)}
+                            >
+                              Edit
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button size="sm" variant="default" asChild>
+                              <Link href={href}>Open</Link>
+                            </Button>
+                            <Button size="sm" onClick={() => runAgent(a)}>
+                              Run now
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditing(a)}
+                            >
+                              Edit
+                            </Button>
+                          </>
+                        )
+                      }
+                    />
+                  );
+                })}
+              </AgentInstrumentGrid>
+            )}
+          </div>
+        </div>
+      </RouteShell>
+    );
+  }
 
   return (
     <>
-      <RouteShell>
-        <Fold
-          headline={headline}
-          lede={lede}
-          figures={[
-            { label: "configured", value: <span>{lines.length}</span> },
-            { label: "occupied", value: <span>{busy}</span> },
-            { label: "with memory", value: <span>{remembering}</span> },
-            {
-              label: "runs / 24h",
-              value: <span>{activity.reduce((a, b) => a + b, 0)}</span>,
-            },
-          ]}
-          actions={
-            <FoldAction onClick={() => setShowCreate(true)}>
-               New agent
-            </FoldAction>
-          }
-        >
-          {/* A GRID, not a dial. The axis here is the roster — a set of
-              agents, in no order that means anything and with no seam to wrap
-              across. Bending a categorical axis into a circle would imply a
-              cycle that does not exist. */}
-          
-        </Fold>
-
-        
-        <BandRow>
-          <div>
-            <Band
-            >
-              {list}
-            </Band>
-            <Band
-              title="roster"
-              meta={`${lines.length} agents`}
-            >
-              <RosterSummary lines={lines} runs={agentRuns} />
-            </Band>
-          </div>
-          <Band
-        >
-            <Detail
-              line={selected}
-              onRun={(a) => setSubject({ kind: "agent", agent: a })}
-              onEdit={setEditing}
-              onDelete={setDeleting}
-            />
-          </Band>
-        </BandRow>
-        
-      </RouteShell>
-
-      <CreateAgentDialog open={showCreate} onOpenChange={setShowCreate} />
+      {body}
+      <CreateAgentDialog
+        open={createOpen}
+        onOpenChange={(open) => setParam("new", open ? "1" : null)}
+        onCreated={(a) => {
+          const next = new URLSearchParams(params.toString());
+          next.delete("new");
+          next.set("agent", a.id);
+          router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+        }}
+      />
       <EditAgentDialog agent={editing} onClose={() => setEditing(null)} />
-      <DeleteAgentDialog agent={deleting} onClose={() => setDeleting(null)} />
+      <DeleteAgentDialog
+        agent={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={(id) => {
+          if (agentParam === id) setParam("agent", null);
+        }}
+      />
       <RunConsole subject={subject} onClose={() => setSubject(null)} />
     </>
   );
 }
 
+function RosterSkeleton(): React.ReactElement {
+  return (
+    <div
+      className={styles.skelGrid}
+      aria-busy="true"
+      aria-label="Loading agents"
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className={styles.skelCell}>
+          <Skeleton className={styles.skelDial} />
+          <div className={styles.skelLines}>
+            <Skeleton className={styles.skelShort} />
+            <Skeleton className={styles.skelTitle} />
+            <Skeleton />
+            <Skeleton className={styles.skelShort} />
+            <Skeleton />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailSkeleton(): React.ReactElement {
+  return (
+    <RouteShell>
+      <div
+        className={styles.skelDetail}
+        aria-busy="true"
+        aria-label="Loading agent"
+      >
+        <Skeleton className={styles.skelShort} />
+        <Skeleton className={styles.skelHeadline} />
+        <Skeleton className={styles.skelLede} />
+        <Skeleton className={styles.skelMachine} />
+      </div>
+    </RouteShell>
+  );
+}

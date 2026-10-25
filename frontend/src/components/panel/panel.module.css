@@ -6,11 +6,13 @@
   margin: 0 auto;
   padding: var(--space-6) var(--gutter) var(--space-9);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-7);
 }
 
 .band {
   display: grid;
+  align-content: start;
   gap: var(--space-4);
   min-width: 0;
 }
@@ -41,6 +43,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: var(--space-7);
+  align-items: start;
 }
 
 /* Fold: the top of a route. Headline, one line, figures, actions. */
@@ -248,6 +251,7 @@
 /* Toolbar */
 .segmented {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-sm);
@@ -257,6 +261,9 @@
 }
 .segmentedGroup {
   display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 2px;
   border: var(--hair) solid var(--line);
   border-radius: var(--radius-sm);

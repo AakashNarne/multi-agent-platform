@@ -1,0 +1,9 @@
+.missing {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--gutter);
+  color: var(--ink-2);
+}

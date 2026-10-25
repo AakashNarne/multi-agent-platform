@@ -1,0 +1,199 @@
+.panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-top: var(--hair) solid var(--line-strong);
+  background: var(--ground);
+}
+.panel[data-expanded="true"] {
+  height: min(34vh, 340px);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+  padding: 6px var(--space-4);
+  border-bottom: var(--hair) solid var(--line);
+}
+.toggle {
+  border: 0;
+  padding: 0 6px 0 0;
+  min-height: 30px;
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.toggle:hover:not(:disabled) {
+  background: transparent;
+}
+.chevron {
+  display: inline-grid;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+.toggle[aria-expanded="false"] .chevron {
+  transform: rotate(-90deg);
+}
+.id {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.live::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: blink 1.2s var(--ease-in-out) infinite;
+}
+.live[data-connected="false"]::before {
+  background: transparent;
+  border: 1px solid var(--ink-3);
+  animation: none;
+}
+.streamError {
+  font-size: var(--text-xs);
+  color: var(--failed-text);
+}
+.spacer {
+  flex: 1;
+}
+.tabs {
+  display: inline-flex;
+  padding: 2px;
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.tabs > button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.tabs > button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.8;
+}
+.close {
+  width: 30px;
+  min-height: 30px;
+  color: var(--ink-3);
+}
+
+.body {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.results {
+  display: grid;
+}
+.result {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: var(--hair) solid var(--line);
+}
+.result:first-child {
+  padding-top: 0;
+}
+.resultHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.resultName {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.markdown {
+  max-width: 80ch;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.okMark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.skipMark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px dashed var(--ink-3);
+}
+.diamond {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--failed);
+  transform: rotate(45deg);
+}
+.result[data-tone="failed"] .resultName {
+  color: var(--failed-text);
+}
+.failure {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+}
+.failureTitle {
+  font-weight: 500;
+  color: var(--failed-text);
+}
+.failureText {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.quiet {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.quietInline {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+.type {
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.3;
+  }
+}

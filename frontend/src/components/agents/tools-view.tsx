@@ -1,54 +1,66 @@
 "use client";
 
+/**
+ * Tools: what an agent can be given. One ruled row per tool, each with its
+ * part drawn large and called out like a drawing, what it does in prose,
+ * where it can reach, and which of your agents already hold it.
+ * `?tool=<name>` scrolls to a tool and marks it.
+ */
+
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { animate, stagger, svg } from "animejs";
 
-
-import { DataTable, type Column } from "@/components/panel/data-table";
-
-import { InstrumentReadout } from "@/components/panel/readout-cell";
-import { Meter } from "@/components/panel/meter";
-import { Pane, PaneSection } from "@/components/panel/pane";
-import { Readout, ReadoutGroup } from "@/components/panel/readout";
-import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold } from "@/components/panel/fold";
-
-
-
+import { Fold, RouteShell } from "@/components/panel";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToolGlyph } from "@/components/agents/tool-glyph";
+import { toolWords } from "@/components/agents/library-copy";
+import { identityColor } from "@/components/instrument/identity";
 import { useAgents, useTools } from "@/lib/api/hooks";
 import type { AgentRead, ToolDescriptor } from "@/lib/api/types";
+import { EASE, useAnimeScope } from "@/lib/motion";
 
-
-/**
- * Tools as a reference sheet rather than a gallery.
- *
- * A tool is a signature and a confinement, not a product — the card grid gave
- * each one a headline and a paragraph and hid the schema behind a disclosure,
- * which is the wrong shape for the question this page actually answers ("what
- * can I hand this agent, and what can it reach if I do"). The confinement
- * column is the part the old page never showed at all.
- *
- * The second question the page answers is "who already has this", which the
- * registry cannot tell us but the agent list can: every grant on this page is
- * derived by intersecting the registry with `useAgents()`, so selecting
- * `python_exec` shows exactly which configured agents can run code.
- */
+import styles from "./tools-view.module.css";
 
 /**
- * Where a tool can reach. Derived here rather than served, because the backend
- * does not report it: `python_exec` / `file_read` / `file_write` / `sql_query`
- * are jailed to `Settings.workspace_path`, and `http_fetch` / `web_search` /
- * `mcp_call` leave the machine. Anything the backend adds later reads as unclassified
- * instead of silently claiming to be sandboxed.
+ * Where a tool can reach. Derived here because the backend does not report
+ * it: python_exec / file_read / file_write / sql_query are jailed to the
+ * workspace folder; http_fetch / web_search / mcp_call leave the machine.
+ * Anything added later reads as unknown rather than claiming a sandbox.
  */
-const CONFINEMENT: Record<string, { label: string; tone: string }> = {
-  python_exec: { label: "workspace", tone: "text-secondary" },
-  file_read: { label: "workspace", tone: "text-secondary" },
-  file_write: { label: "workspace", tone: "text-secondary" },
-  sql_query: { label: "workspace", tone: "text-secondary" },
-  http_fetch: { label: "network", tone: "text-accent-text" },
-  web_search: { label: "network", tone: "text-accent-text" },
-  mcp_call: { label: "network", tone: "text-accent-text" },
+type Reach = "workspace" | "network";
+
+const REACH: Record<string, { reach: Reach; note: string }> = {
+  file_read: {
+    reach: "workspace",
+    note: "Can only open files inside your workspace folder. Nothing else on your computer is visible to it.",
+  },
+  file_write: {
+    reach: "workspace",
+    note: "Can only create or change files inside your workspace folder. It cannot touch anything outside it.",
+  },
+  python_exec: {
+    reach: "workspace",
+    note: "Runs in a separate, time-limited process. It can only save files inside your workspace folder.",
+  },
+  sql_query: {
+    reach: "workspace",
+    note: "Read-only. It looks things up in a private database kept for each agent, and can never change data.",
+  },
+  http_fetch: {
+    reach: "network",
+    note: "It downloads the web pages and web addresses the agent asks for.",
+  },
+  web_search: {
+    reach: "network",
+    note: "It sends search words to DuckDuckGo and reads back the results.",
+  },
+  mcp_call: {
+    reach: "network",
+    note: "Talks to outside tool servers that whoever runs this install has set up.",
+  },
 };
 
 interface Param {
@@ -63,15 +75,9 @@ function params(tool: ToolDescriptor): Param[] {
   const props = tool.parameters["properties"];
   if (typeof props !== "object" || props === null) return [];
   const requiredRaw = tool.parameters["required"];
-  const required = new Set(
-    Array.isArray(requiredRaw)
-      ? requiredRaw.filter((r) => typeof r === "string")
-      : [],
-  );
+  const required = new Set(Array.isArray(requiredRaw) ? requiredRaw.filter((r) => typeof r === "string") : []);
   return Object.entries(props as Record<string, unknown>).map(([name, raw]) => {
-    const schema = (
-      typeof raw === "object" && raw !== null ? raw : {}
-    ) as Record<string, unknown>;
+    const schema = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
     const type = schema["type"];
     const description = schema["description"];
     return {
@@ -83,15 +89,6 @@ function params(tool: ToolDescriptor): Param[] {
   });
 }
 
-/** `web_search(query, max_results?)` — the shape, at a glance. */
-function signature(tool: ToolDescriptor): string {
-  const args = params(tool)
-    .map((p) => (p.required ? p.name : `${p.name}?`))
-    .join(", ");
-  return `${tool.name}(${args})`;
-}
-
-/** Which configured agents hold each tool. */
 function grantsByTool(agents: readonly AgentRead[]): Map<string, AgentRead[]> {
   const map = new Map<string, AgentRead[]>();
   for (const agent of agents) {
@@ -104,383 +101,276 @@ function grantsByTool(agents: readonly AgentRead[]): Map<string, AgentRead[]> {
   return map;
 }
 
-/**
- * The registry in aggregate: how heavily each agent is armed, plus the one
- * sentence about confinement that the table columns can only abbreviate.
- *
- * The mirror ranking — how widely each tool is handed out — used to sit
- * beside this one, but the grant matrix above now carries it per row, and
- * two bars of the same number in one scroll is padding, not density.
- *
- * It is a permanent band rather than a placeholder for an unselected detail
- * pane. The aggregate is not a consolation prize for having clicked nothing;
- * it is the answer to a different question, and both questions are live at
- * once.
- */
-function RegistrySummary({
-  agents,
-}: {
-  agents: readonly AgentRead[];
-}): React.ReactElement {
-  const byAgent = [...agents]
-    .filter((a) => a.tools.length > 0)
-    .sort((a, b) => b.tools.length - a.tools.length)
-    .slice(0, 8);
-  const agentMax = byAgent[0]?.tools.length ?? 0;
-
-  return (
-    <div>
-      <PaneSection label="tools per agent" meta={`${byAgent.length} shown`}>
-          {byAgent.length === 0 ? (
-            <p>
-              no agent holds a tool
-            </p>
-          ) : (
-            byAgent.map((a) => (
-              <Meter
-                key={a.id}
-                label={a.name}
-                value={a.tools.length}
-                max={agentMax}
-              />
-            ))
-          )}
-      </PaneSection>
-
-      <p>
-        Network-reaching tools leave this machine. Workspace-confined tools
-        cannot see anything outside the configured workspace directory.
-      </p>
-      
-    </div>
-  );
-}
-
-function Detail({
-  tool,
-  agents,
-  grants,
-}: {
-  tool: ToolDescriptor | null;
-  agents: readonly AgentRead[];
-  grants: Map<string, AgentRead[]>;
-}): React.ReactElement {
-  if (tool === null) {
-    return (
-      <Pane title="tool" meta="none">
-        <p>
-          registry empty — no tool to describe
-        </p>
-      </Pane>
-    );
-  }
-
-  const rows = params(tool);
-  const confinement = CONFINEMENT[tool.name];
-  const holders = grants.get(tool.name) ?? [];
-
-  return (
-    <Pane title={tool.name} meta={confinement?.label ?? "unclassified"}>
-      <div>
-        <p>
-          {tool.description}
-        </p>
-
-        <ReadoutGroup>
-          <Readout label="signature">{signature(tool)}</Readout>
-          <Readout label="arguments">{rows.length}</Readout>
-          <Readout label="required">
-            {rows.filter((p) => p.required).length}
-          </Readout>
-          <Readout label="reaches">
-            {confinement?.label ?? "unclassified"}
-          </Readout>
-          <Readout label="granted to">
-            {holders.length} of {agents.length} agents
-          </Readout>
-        </ReadoutGroup>
-
-        {rows.length > 0 ? (
-          <PaneSection label="arguments" meta={String(rows.length)}>
-            <DataTable
-              label={`${tool.name} arguments`}
-              columns={[
-                {
-                  key: "name",
-                  header: "arg",
-                  width: "28%",
-                  render: (p: Param) => (
-                    <span>{p.name}</span>
-                  ),
-                },
-                {
-                  key: "type",
-                  header: "type",
-                  width: "18%",
-                  render: (p: Param) => (
-                    <span>{p.type}</span>
-                  ),
-                },
-                {
-                  key: "required",
-                  header: "req",
-                  width: "72px",
-                  render: (p: Param) => (
-                    <span
-                    >
-                      {p.required ? "required" : "optional"}
-                    </span>
-                  ),
-                },
-                {
-                  key: "description",
-                  header: "what it is",
-                  render: (p: Param) => (
-                    <span>{p.description}</span>
-                  ),
-                },
-              ]}
-              rows={rows}
-              rowKey={(p) => p.name}
-            />
-          </PaneSection>
-        ) : null}
-
-        <PaneSection label="granted to" meta={String(holders.length)}>
-          {holders.length === 0 ? (
-            <p>
-              no configured agent holds this tool
-            </p>
-          ) : (
-            <ul>
-              {holders.map((a) => (
-                <li
-                  key={a.id}
-                >
-                  {a.name}
-                </li>
-              ))}
-            </ul>
-          )}
-        </PaneSection>
-
-        <details>
-          <summary>
-            json schema
-          </summary>
-          <pre>
-            {JSON.stringify(tool.parameters, null, 2)}
-          </pre>
-        </details>
-      </div>
-    </Pane>
-  );
-}
-
 export function ToolsView(): React.ReactElement {
-  const { data, isPending, isError, error } = useTools();
+  const { data, isPending, isError, error, refetch } = useTools();
   const agents = useAgents();
-  const [selected, setSelected] = React.useState<string | null>(null);
+  const search = useSearchParams();
+  const focus = search.get("tool");
 
-  // Memoised because it feeds an animated prop: a fresh array identity on every
-  // render would retarget the mark field on every render rather than when the
-  // registry changes.
   const rows = React.useMemo(() => data ?? [], [data]);
-  // Falls back to the first tool rather than to an empty pane. There is always
-  // a subject worth describing on a registry page, and "select a tool" over
-  // seven hundred pixels was the placeholder this redesign exists to remove.
-  const current = rows.find((t) => t.name === selected) ?? rows[0] ?? null;
+  const grants = React.useMemo(() => grantsByTool(agents.data ?? []), [agents.data]);
 
-  const grants = React.useMemo(
-    () => grantsByTool(agents.data ?? []),
-    [agents.data],
+  const ready = rows.length > 0;
+  const listRef = useAnimeScope<HTMLOListElement>(
+    ({ reduced }) => {
+      if (!ready || reduced) return;
+      // The one authored moment: each part is drawn in, then its callout.
+      animate(svg.createDrawable("[data-draw] :is(path, circle, ellipse, rect):not([data-dot])"), {
+        draw: ["0 0", "0 1"],
+        duration: 900,
+        delay: stagger(18),
+        ease: EASE.out,
+      });
+      animate("[data-callout]", {
+        opacity: [0, 1],
+        x: [-6, 0],
+        duration: 420,
+        delay: stagger(70, { start: 360 }),
+        ease: EASE.out,
+      });
+    },
+    [ready],
   );
 
-  const columns: ReadonlyArray<Column<ToolDescriptor>> = [
-    {
-      key: "name",
-      header: "tool",
-      width: "142px",
-      render: (t) => (
-        <span>{t.name}</span>
-      ),
-    },
-    {
-      key: "args",
-      header: "arguments",
-      width: "36%",
-      render: (t) => {
-        const p = params(t);
-        return (
-          <span>
-            {p.length === 0
-              ? "()"
-              : `(${p.map((x) => (x.required ? x.name : `${x.name}?`)).join(", ")})`}
-          </span>
-        );
-      },
-    },
-    {
-      key: "reaches",
-      header: "reaches",
-      width: "86px",
-      render: (t) => {
-        const c = CONFINEMENT[t.name];
-        return (
-          <span>
-            {c?.label ?? "unclassified"}
-          </span>
-        );
-      },
-    },
-    {
-      key: "grants",
-      header: "held by",
-      width: "62px",
-      align: "right",
-      numeric: true,
-      render: (t) => (
-        <span>{grants.get(t.name)?.length ?? 0}</span>
-      ),
-    },
-    {
-      key: "description",
-      header: "what it does",
-      render: (t) => <span>{t.description}</span>,
-    },
-  ];
+  // Scroll to ?tool= once the rows exist and have settled their height (the
+  // "Used by" lists arrive with the agents), and again whenever it changes.
+  const settled = ready && !agents.isPending;
+  React.useEffect(() => {
+    if (!settled || focus === null) return;
+    const id = window.setTimeout(() => {
+      const el = document.getElementById(`tool-${focus}`);
+      if (el === null) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [settled, focus]);
 
-  const list = (
-    <Pane
-      title="tools"
-      meta={`${rows.length} registered`}
-    >
-      {isError ? (
-        <p role="alert">
-          failed to load tools: {error.message}
-        </p>
-      ) : (
-        <DataTable
-          label="Tools"
-          columns={columns}
-          rows={rows}
-          rowKey={(t) => t.name}
-          selectedKey={current?.name ?? null}
-          onSelect={(t) => setSelected(t.name)}
-          empty={isPending ? "loading" : "no tools registered"}
-        />
-      )}
-    </Pane>
-  );
-
-  const confined = rows.filter(
-    (t) => CONFINEMENT[t.name]?.label === "workspace",
-  ).length;
-  const networked = rows.filter(
-    (t) => CONFINEMENT[t.name]?.label === "network",
-  ).length;
-  const armed = (agents.data ?? []).filter((a) => a.tools.length > 0);
-
-  const grantTotal = [...grants.values()].reduce((n, a) => n + a.length, 0);
   const inUse = rows.filter((t) => (grants.get(t.name)?.length ?? 0) > 0).length;
+  const confined = rows.filter((t) => REACH[t.name]?.reach === "workspace").length;
+  const online = rows.filter((t) => REACH[t.name]?.reach === "network").length;
+  const unknownFocus = ready && focus !== null && !rows.some((t) => t.name === focus);
 
-  /* A sentence about this registry, not the route's own name. */
-  const headline =
-    rows.length === 0
-      ? "No tools registered"
-      : inUse === 0
-        ? `${rows.length} tools, none granted yet`
-        : `${inUse} of ${rows.length} tools are in use`;
-
-  const lede =
-    rows.length === 0
-      ? "Tools are registered by the backend. None were found — check that it is running."
-      : `${confined} stay inside the workspace, ${networked} can leave the machine. ${grantTotal} grants across ${armed.length} of ${(agents.data ?? []).length} agents.`;
+  const headline = !ready
+    ? "Tools your agents can use"
+    : inUse === 0
+      ? `${rows.length} tools, none given to an agent yet`
+      : `${inUse} of ${rows.length} tools are in use`;
 
   return (
     <RouteShell>
       <Fold
         headline={headline}
-        lede={lede}
-        figures={[
-          { label: "registered", value: <span>{rows.length}</span> },
-          { label: "workspace-confined", value: <span>{confined}</span> },
-          { label: "network-reaching", value: <span>{networked}</span> },
-          { label: "grants", value: <span>{grantTotal}</span> },
-        ]}
-        actions={
-          <Link href="/agents">
-            Grant one to an agent
-          </Link>
+        lede="A tool lets an agent do something beyond writing: search the web, open a page, read or write a file. You choose which ones each agent gets. The file, Python and database tools can only work inside your workspace folder."
+        figures={
+          ready
+            ? [
+                { label: "Tools", value: rows.length },
+                { label: "In use", value: inUse },
+                { label: "Stay in your workspace", value: confined },
+                { label: "Go on the internet", value: online },
+              ]
+            : undefined
         }
-      >
-        {/* A GRID, not a dial. A registry is a set — no order that means
-            anything, and no seam to wrap across. */}
-        
-      </Fold>
+        actions={
+          <Button asChild>
+            <Link href="/agents">Give a tool to an agent</Link>
+          </Button>
+        }
+      />
 
-      
-      {/*
-        The centerpiece. A registry has no time axis, so the honest large
-        object here is the relation itself rather than a trace — every grant
-        in the install, readable in both directions at once.
-      */}
-      <Band
-        title="grant matrix"
-        meta={`${rows.length} tools × ${armed.length} agents`}
-      >
-        <>
-              <InstrumentReadout
-                label="grants issued"
-                value={armed.reduce((n, a) => n + a.tools.length, 0)}
-              />
-              <InstrumentReadout
-                label="never granted"
-                value={
-                  rows.filter((t) => (grants.get(t.name)?.length ?? 0) === 0)
-                    .length
-                }
-                hint={`of ${rows.length} tools`}
-              />
-              <InstrumentReadout
-                label="agents off-machine"
-                value={
-                  armed.filter((a) =>
-                    a.tools.some(
-                      (t) => CONFINEMENT[t]?.label === "network",
-                    ),
-                  ).length
-                }
-                hint="hold a network tool"
-              />
-            </>
-      </Band>
-      
+      <section className={styles.registry} aria-labelledby="tools-title">
+        <header className={styles.head}>
+          <h2 id="tools-title">Every tool</h2>
+          {agents.isError ? (
+            <span className={styles.headNote}>Your agents didn’t load, so “Used by” is unknown.</span>
+          ) : null}
+        </header>
 
-      
-      <BandRow>
-        <div>
-          <Band
-          >
-            {list}
-          </Band>
-          <Band
-            title="armament"
-            meta={`${(agents.data ?? []).length} agents`}
-          >
-            <RegistrySummary agents={agents.data ?? []} />
-          </Band>
-        </div>
-        <Band
-        >
-          <Detail
-            tool={current}
-            agents={agents.data ?? []}
-            grants={grants}
-          />
-        </Band>
-      </BandRow>
-      
+        {unknownFocus ? (
+          <p className={styles.notice} role="status">
+            There’s no tool called <code>{focus}</code>. It may have been removed. Every tool there is is listed below.
+          </p>
+        ) : null}
+
+        {isError ? (
+          <div className={styles.notice} role="alert">
+            <p>
+              <strong>The tool list didn’t load.</strong> The local engine may not be running ({error.message}). Start
+              it, then try again.
+            </p>
+            <Button size="sm" onClick={() => void refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : isPending ? (
+          <ol className={styles.list} aria-label="Loading tools" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className={styles.row}>
+                <Skeleton className={styles.skFigure} />
+                <div className={styles.main}>
+                  <Skeleton className={styles.skName} />
+                  <Skeleton className={styles.skLine} />
+                  <Skeleton className={styles.skLine} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : rows.length === 0 ? (
+          <p className={styles.notice}>
+            The local engine reports no tools. Agents can still answer from what you tell them; tools appear here when
+            the engine provides them.
+          </p>
+        ) : (
+          <ol ref={listRef} className={styles.list} aria-label="Tools">
+            {rows.map((tool) => (
+              <ToolRow
+                key={tool.name}
+                tool={tool}
+                holders={grants.get(tool.name) ?? []}
+                agentsState={agents.isPending ? "loading" : agents.isError ? "error" : "ready"}
+                current={focus === tool.name}
+              />
+            ))}
+          </ol>
+        )}
+      </section>
     </RouteShell>
+  );
+}
+
+function ReachMark({ reach }: { reach: Reach | null }): React.ReactElement {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+      {reach === "workspace" ? (
+        <>
+          <rect x="1.5" y="1.5" width="11" height="11" rx="1" />
+          <rect x="4.5" y="4.5" width="5" height="5" />
+        </>
+      ) : reach === "network" ? (
+        <>
+          <path d="M8 1.5h4.5V6M12.5 1.5 6.5 7.5" />
+          <path d="M10.5 9v3.5h-9v-9H5" />
+        </>
+      ) : (
+        <circle cx="7" cy="7" r="5" strokeDasharray="2 2" />
+      )}
+    </svg>
+  );
+}
+
+function ToolRow({
+  tool,
+  holders,
+  agentsState,
+  current,
+}: {
+  tool: ToolDescriptor;
+  holders: readonly AgentRead[];
+  agentsState: "loading" | "error" | "ready";
+  current: boolean;
+}): React.ReactElement {
+  const args = params(tool);
+  const reach = REACH[tool.name] ?? null;
+  const callout =
+    args.length === 0 ? "no inputs" : args.map((p) => (p.required ? p.name : `${p.name}?`)).join(", ");
+
+  return (
+    <li
+      id={`tool-${tool.name}`}
+      className={styles.row}
+      data-current={current ? "true" : undefined}
+      aria-current={current ? "true" : undefined}
+    >
+      <figure className={styles.figure} aria-hidden="true">
+        <span className={styles.part} data-draw>
+          <ToolGlyph tool={tool.name} size={48} />
+        </span>
+        <svg className={styles.leader} width="40" height="30" viewBox="0 0 40 30" fill="none" data-draw>
+          <circle cx="2" cy="27" r="1.75" fill="currentColor" stroke="none" data-dot />
+          <path d="M2 27 18 11H40" stroke="currentColor" strokeWidth="1" />
+        </svg>
+        <span className={styles.callout} data-callout>
+          {callout}
+        </span>
+      </figure>
+
+      <div className={styles.main}>
+        <h3 className={styles.name}>
+          <Link href={`/tools?tool=${encodeURIComponent(tool.name)}`} scroll={false} replace>
+            {tool.name}
+          </Link>
+        </h3>
+        <p className={styles.plain}>{toolWords(tool.name)}</p>
+        <p className={styles.description}>{tool.description}</p>
+
+        {args.length > 0 ? (
+          <details className={styles.inputs}>
+            <summary>What it needs from the agent</summary>
+            <table className={styles.args}>
+              <caption className="sr-only">{tool.name} inputs</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Input</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Needed</th>
+                  <th scope="col">What it is</th>
+                </tr>
+              </thead>
+              <tbody>
+                {args.map((p) => (
+                  <tr key={p.name}>
+                    <td className={styles.mono}>{p.name}</td>
+                    <td className={styles.mono}>{p.type}</td>
+                    <td>{p.required ? "Always" : "Optional"}</td>
+                    <td>{p.description === "" ? "—" : p.description}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        ) : null}
+      </div>
+
+      <div className={styles.side}>
+        <div className={styles.reach} data-reach={reach?.reach ?? "unknown"}>
+          <span className={styles.reachWord}>
+            <ReachMark reach={reach?.reach ?? null} />
+            {reach === null
+              ? "Reach not known"
+              : reach.reach === "workspace"
+                ? "Stays in your workspace folder"
+                : "Goes on the internet"}
+          </span>
+          <p className={styles.reachNote}>
+            {reach?.note ?? "This tool is new to this page, so where it can reach isn’t described yet."}
+          </p>
+        </div>
+
+        <div className={styles.holders}>
+          <span className={styles.holdersHead}>
+            Used by{agentsState === "ready" ? ` ${holders.length}` : ""}
+          </span>
+          {agentsState === "loading" ? (
+            <Skeleton className={styles.skLine} />
+          ) : agentsState === "error" ? (
+            <p className={styles.muted}>Couldn’t check your agents.</p>
+          ) : holders.length === 0 ? (
+            <p className={styles.muted}>
+              No agent has it yet. <Link href="/agents">Give it to one</Link> from its settings.
+            </p>
+          ) : (
+            <ul className={styles.agents}>
+              {holders.map((a) => (
+                <li key={a.id}>
+                  <span className={styles.dot} style={{ background: identityColor(a.id) }} aria-hidden="true" />
+                  <Link href={`/agents?agent=${a.id}`}>{a.name}</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </li>
   );
 }

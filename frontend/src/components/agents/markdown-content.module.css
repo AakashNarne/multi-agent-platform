@@ -1,0 +1,184 @@
+/* Agent reply typography. Sized in em so it follows the surrounding text. */
+
+.md {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.md > * + * {
+  margin-top: 0.75em;
+}
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md h1,
+.md h2,
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.md > h1,
+.md > h2,
+.md > h3,
+.md > h4 {
+  margin-top: 1.4em;
+}
+.md h1 {
+  font-size: 1.35em;
+}
+.md h2 {
+  font-size: 1.2em;
+}
+.md h3 {
+  font-size: 1.05em;
+}
+.md h4,
+.md h5,
+.md h6 {
+  font-size: 1em;
+  color: var(--ink-2);
+}
+.md h1 + *,
+.md h2 + *,
+.md h3 + *,
+.md h4 + * {
+  margin-top: 0.4em;
+}
+
+.md p {
+  max-width: none;
+}
+
+.md ul,
+.md ol {
+  padding-left: 1.4em;
+}
+.md ul {
+  list-style: disc;
+}
+.md ul ul {
+  list-style: circle;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li + li {
+  margin-top: 0.3em;
+}
+.md li > ul,
+.md li > ol {
+  margin-top: 0.3em;
+}
+.md li::marker {
+  color: var(--ink-3);
+}
+.md ol > li::marker {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+/* GFM task lists */
+.md li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.4em;
+}
+.md li > input[type="checkbox"] {
+  margin-right: 0.5em;
+  translate: 0 1px;
+}
+
+.md a {
+  color: var(--ink);
+  text-decoration-line: underline;
+  text-decoration-color: var(--line-art);
+}
+.md a:hover {
+  text-decoration-color: currentColor;
+}
+
+.md strong {
+  font-weight: 600;
+}
+
+.md blockquote {
+  margin-left: 0;
+  padding: 0.1em 0 0.1em 1em;
+  border-left: var(--hair) solid var(--line-art);
+  color: var(--ink-2);
+}
+.md blockquote > * + * {
+  margin-top: 0.5em;
+}
+
+.md hr {
+  margin: 1.5em 0;
+}
+
+/* Inline code: a small chip on the sunken ground. */
+.md :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-xs);
+  background: var(--ground-sunken);
+  font-size: 0.86em;
+  overflow-wrap: anywhere;
+}
+
+/* Block code. */
+.md pre {
+  padding: 0.8em 1em;
+  background: var(--ground-sunken);
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 0.82em;
+  line-height: 1.55;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  tab-size: 2;
+}
+.md pre code {
+  font-size: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+/* Tables scroll on their own rather than widening the turn. */
+.tableWrap {
+  overflow-x: auto;
+  border-top: var(--hair) solid var(--line-strong);
+}
+.tableWrap table {
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+.tableWrap th,
+.tableWrap td {
+  padding: 0.45em 0.8em 0.45em 0;
+  overflow-wrap: normal;
+}
+.tableWrap th {
+  font-size: 0.86em;
+  border-bottom-color: var(--line-strong);
+  white-space: nowrap;
+}
+
+.md img {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+/* KaTeX: display math scrolls instead of overflowing the measure. */
+.md :global(.katex-display) {
+  margin: 0.8em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2em 0;
+}
+.md :global(.katex) {
+  font-size: 1.05em;
+}

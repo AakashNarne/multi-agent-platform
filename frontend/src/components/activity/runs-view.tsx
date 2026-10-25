@@ -1,246 +1,285 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { animate, stagger } from "animejs";
 
-
-import { Band, BandRow, RouteShell } from "@/components/panel/route";
+import { Band, RouteShell } from "@/components/panel/route";
 import { Fold } from "@/components/panel/fold";
-
-
-
-import { Pane } from "@/components/panel/pane";
 import { DataTable, type Column } from "@/components/panel/data-table";
-
-import { Meter } from "@/components/panel/meter";
-
-import { Segmented, ToolButton } from "@/components/panel/toolbar";
+import { Segmented } from "@/components/panel/toolbar";
+import { DayTimeline } from "@/components/instrument/day-timeline";
+import { todaysMarks } from "@/components/instrument/run-marks";
+import { StatusChip } from "@/components/instrument/status-chip";
+import { useNow } from "@/components/instrument/use-now";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RunDetail } from "@/components/runs/run-detail";
-import {
-  duration,
-  relativeTime,
-  runStatus,
-} from "@/components/runs/run-status";
-import { useRuns } from "@/lib/api/hooks";
+import { plainError } from "@/components/runs/event-format";
+import { duration, runStatus } from "@/components/runs/run-status";
+import { EASE, useAnimeScope } from "@/lib/motion";
+import { useAgents, useRun, useRuns, useWorkflows } from "@/lib/api/hooks";
 import type { RunRead } from "@/lib/api/types";
 
+import styles from "./runs-view.module.css";
 
 /**
- * Runs: the window's shape at the top, the whole history on the left, one
- * run's detail on the right.
- *
- * The list and detail stay side by side — reading a run and scanning the list
- * are things an operator does together, and a modal over the table made every
- * comparison cost two clicks. What changed in the redesign is that the pair is
- * no longer stretched to the viewport. The table scrolls inside a bounded
- * band, the detail matches its height, and the histogram that used to be a
- * 20px strip above the table is now the route's centerpiece, at a size where
- * the shape of the day is actually readable.
+ * Runs: today's shape on a tick scale at the top, the history on the left,
+ * one run's whole story on the right. The selected run lives in `?run=` so a
+ * failure can be linked to from anywhere (Overview's "Open run" does).
  */
 
-const TYPE_OPTIONS = ["any", "agent", "workflow"] as const;
-const STATUS_OPTIONS = [
-  "any",
-  "pending",
-  "running",
-  "completed",
-  "failed",
-  "cancelled",
+const STATE_OPTIONS = [
+  { label: "All", value: "all" },
+  { label: "Failed", value: "failed" },
+  { label: "Running", value: "running" },
 ] as const;
-const RANGE_OPTIONS = [
-  { label: "1h", value: 1 },
-  { label: "6h", value: 6 },
-  { label: "24h", value: 24 },
-  { label: "7d", value: 24 * 7 },
+const TYPE_OPTIONS = [
+  { label: "All", value: "all" },
+  { label: "Agents", value: "agent" },
+  { label: "Workflows", value: "workflow" },
+] as const;
+const WINDOW_OPTIONS = [
+  { label: "24 hours", value: 24 },
+  { label: "7 days", value: 24 * 7 },
 ] as const;
 
-type TypeFilter = (typeof TYPE_OPTIONS)[number];
-type StatusFilter = (typeof STATUS_OPTIONS)[number];
+type StateFilter = (typeof STATE_OPTIONS)[number]["value"];
+type TypeFilter = (typeof TYPE_OPTIONS)[number]["value"];
 
-/**
- * Runs per bucket over the loaded window, for the strip above the table. The
- * bucket count is fixed rather than derived from the range so the strip's
- * resolution does not change under the operator when they switch ranges.
- */
-function histogram(runs: readonly RunRead[], hours: number): number[] {
-  const buckets = 32;
-  const out = new Array<number>(buckets).fill(0);
-  const now = Date.now();
-  const span = hours * 3600 * 1000;
-  for (const r of runs) {
-    const age = now - new Date(r.created_at).getTime();
-    if (age < 0 || age > span) continue;
-    const i = Math.min(
-      buckets - 1,
-      Math.floor(((span - age) / span) * buckets),
-    );
-    out[i] = (out[i] ?? 0) + 1;
-  }
-  return out;
+const TRIGGER_WORDS: Record<RunRead["trigger_type"], string> = {
+  manual: "You",
+  cron: "Schedule",
+  webhook: "Webhook",
+};
+
+function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+}
+
+function startedLabel(iso: string): string {
+  const d = new Date(iso);
+  if (d.toDateString() === new Date().toDateString()) return clock(iso);
+  return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${d
+    .toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}`;
 }
 
 export function RunsView(): React.ReactElement {
-  const [type, setType] = React.useState<TypeFilter>("any");
-  const [status, setStatus] = React.useState<StatusFilter>("any");
-  const [hours, setHours] = React.useState<number>(24);
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const selectedId = params.get("run");
 
+  const [state, setState] = React.useState<StateFilter>("all");
+  const [type, setType] = React.useState<TypeFilter>("all");
+  const [hours, setHours] = React.useState<number>(24);
+
+  const now = useNow();
+  const agents = useAgents();
+  const workflows = useWorkflows();
   const runs = useRuns({
-    type: type === "any" ? undefined : type,
-    status: status === "any" ? undefined : status,
+    type: type === "all" ? undefined : type,
+    status: state === "all" ? undefined : state,
     hours,
     limit: 100,
   });
+  // The day strip and the headline always describe the whole day, whatever
+  // the table is filtered to. Same query key as Overview, so it is shared.
+  const day = useRuns({ hours: 24, limit: 200 });
 
-  // Memoised because it feeds animated props: a fresh array identity on every
-  // render would retarget the mark field on every render rather than when the
-  // window's contents change.
   const rows = React.useMemo(() => runs.data ?? [], [runs.data]);
-  // Falls back to the newest run rather than to an empty pane. Arriving on
-  // this page always has an obvious subject — the thing that just ran — and
-  // an unselected right pane was 700px of "select a run" for no reason.
-  const selected =
-    rows.find((r) => r.id === selectedId) ?? rows[0] ?? null;
+  const dayRuns = React.useMemo(() => day.data ?? [], [day.data]);
+
+  // A linked run may be older than the window or filtered out of the table;
+  // fetch it on its own so the detail pane still has its subject.
+  const inList = selectedId === null ? undefined : rows.find((r) => r.id === selectedId);
+  const linked = useRun(selectedId !== null && inList === undefined ? selectedId : null);
+  const selected: RunRead | null =
+    selectedId === null ? (rows[0] ?? null) : (inList ?? linked.data ?? null);
+
+  const select = React.useCallback(
+    (id: string): void => {
+      const next = new URLSearchParams(params.toString());
+      next.set("run", id);
+      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    },
+    [params, pathname, router],
+  );
+
+  const nameOf = React.useCallback(
+    (r: RunRead): string =>
+      r.type === "agent"
+        ? (agents.data?.find((a) => a.id === r.target_id)?.name ??
+          (agents.isPending ? "Agent" : "Deleted agent"))
+        : (workflows.data?.find((w) => w.id === r.target_id)?.name ??
+          (workflows.isPending ? "Workflow" : "Deleted workflow")),
+    [agents.data, agents.isPending, workflows.data, workflows.isPending],
+  );
+
+  const ready = runs.data !== undefined;
+  const tableRef = useAnimeScope<HTMLDivElement>(
+    ({ reduced }) => {
+      if (reduced || !ready) return;
+      animate("tbody tr", {
+        opacity: [0, 1],
+        x: [-6, 0],
+        duration: 420,
+        delay: stagger(22, { start: 120 }),
+        ease: EASE.out,
+      });
+    },
+    [ready],
+  );
 
   const columns: ReadonlyArray<Column<RunRead>> = [
     {
       key: "status",
-      header: "",
-      width: "20px",
-      render: (r) => <span>{runStatus(r.status)}</span>,
+      header: "Status",
+      width: "104px",
+      render: (r) => <StatusChip status={runStatus(r.status)} />,
+    },
+    {
+      key: "name",
+      header: "Agent or workflow",
+      render: (r) => (
+        <span className={styles.nameCell}>
+          <span className={styles.name} title={nameOf(r)}>
+            {nameOf(r)}
+          </span>
+          <span className={styles.sub}>
+            {r.type === "agent" ? "Agent" : "Workflow"}
+            {r.error !== null ? ` · ${plainError(r.error).summary}` : ""}
+          </span>
+        </span>
+      ),
     },
     {
       key: "id",
-      header: "run",
-      width: "80px",
-      numeric: true,
-      render: (r) => <span>{r.id.slice(0, 8)}</span>,
-    },
-    {
-      key: "type",
-      header: "type",
-      width: "72px",
-      render: (r) => <span>{r.type}</span>,
-    },
-    {
-      key: "state",
-      header: "state",
-      width: "80px",
-      render: (r) => (
-        <span
-        >
-          {r.status}
-        </span>
-      ),
+      header: "Run",
+      width: "92px",
+      render: (r) => <span className={styles.mono}>{r.id.slice(0, 8)}</span>,
     },
     {
       key: "trigger",
-      header: "trigger",
-      width: "76px",
-      render: (r) => <span>{r.trigger_type}</span>,
+      header: "Started by",
+      width: "96px",
+      render: (r) => <span className={styles.muted}>{TRIGGER_WORDS[r.trigger_type]}</span>,
     },
     {
-      key: "age",
-      header: "age",
-      width: "56px",
+      key: "started",
+      header: "Started",
+      width: "120px",
       align: "right",
       numeric: true,
-      render: (r) => (
-        <span>{relativeTime(r.created_at)}</span>
-      ),
+      render: (r) => <span>{startedLabel(r.started_at ?? r.created_at)}</span>,
     },
     {
-      key: "dur",
-      header: "dur",
-      width: "72px",
+      key: "took",
+      header: "Took",
+      width: "84px",
       align: "right",
       numeric: true,
-      render: (r) => (
-        <span>
-          {duration(r.started_at, r.completed_at)}
-        </span>
-      ),
+      render: (r) => <span>{duration(r.started_at, r.completed_at)}</span>,
     },
   ];
 
-  const hist = React.useMemo(() => histogram(rows, hours), [rows, hours]);
-  const failed = rows.filter((r) => r.status === "failed").length;
-  const live = rows.filter(
-    (r) => r.status === "running" || r.status === "pending",
+  /* Headline and figures describe today, not the filtered table. */
+  const failedToday = dayRuns.filter((r) => r.status === "failed");
+  const liveToday = dayRuns.filter((r) => r.status === "running" || r.status === "pending");
+  const settled = dayRuns.filter(
+    (r) => r.status === "completed" || r.status === "failed" || r.status === "cancelled",
   ).length;
+  const okRate =
+    settled === 0
+      ? null
+      : Math.round((dayRuns.filter((r) => r.status === "completed").length / settled) * 100);
 
-  const list = (
-    <Pane
-      title="runs"
-      meta={
-        <>
-          <Segmented
-            label="type"
-            value={type}
-            onChange={setType}
-            options={TYPE_OPTIONS.map((v) => ({ label: v, value: v }))}
-          />
-          <Segmented
-            label="state"
-            value={status}
-            onChange={setStatus}
-            options={STATUS_OPTIONS.map((v) => ({
-              label: v === "any" ? "any" : v.slice(0, 4),
-              value: v,
-            }))}
-          />
-          <Segmented
-            label="range"
-            value={hours}
-            onChange={setHours}
-            options={RANGE_OPTIONS.map((o) => ({
-              label: o.label,
-              value: o.value,
-            }))}
-          />
-          <ToolButton
-            onClick={() => void runs.refetch()}
-            aria-label="Refresh runs"
-          >
-            
-          </ToolButton>
-        </>
-      }
-    >
-        {runs.isError ? (
-          <p>
-            failed to load runs: {runs.error.message}
-          </p>
-        ) : (
-          <DataTable
-            label="Runs"
-            columns={columns}
-            rows={rows}
-            rowKey={(r) => r.id}
-            selectedKey={selectedId}
-            onSelect={(r) => setSelectedId(r.id)}
-            empty={runs.isPending ? "loading" : "no runs in window"}
-          />
-        )}
-    </Pane>
-  );
+  const headline = day.isError
+    ? "Run history isn’t loading"
+    : day.isPending
+      ? "Reading today’s runs"
+      : liveToday.length > 0
+        ? `${liveToday.length} ${liveToday.length === 1 ? "run is" : "runs are"} working now`
+        : dayRuns.length === 0
+          ? "Nothing has run today"
+          : failedToday.length === 0
+            ? `${dayRuns.length} ${dayRuns.length === 1 ? "run" : "runs"} today, all finished`
+            : `${failedToday.length} of ${dayRuns.length} runs failed today`;
 
-  const windowLabel =
-    RANGE_OPTIONS.find((o) => o.value === hours)?.label ?? `${hours}h`;
+  const lede = day.isError
+    ? "The local engine didn’t answer. Check that it’s running; this page reconnects on its own."
+    : dayRuns.length === 0
+      ? "Runs appear here the moment they start, whether you started them or a schedule did."
+      : "Every run in the last day, newest first. Pick one to read what it did, step by step.";
 
-  /* A sentence about what this install has been doing, not the route's name. */
-  const headline =
-    rows.length === 0
-      ? `Nothing ran in the last ${windowLabel}`
-      : live > 0
-        ? `${live} ${live === 1 ? "run is" : "runs are"} in flight`
-        : failed === 0
-          ? `${rows.length} ${rows.length === 1 ? "run" : "runs"}, all clean`
-          : `${failed} of ${rows.length} runs failed`;
+  const dayMarks = now === null ? [] : todaysMarks(dayRuns, now);
+  const filtered = state !== "all" || type !== "all";
+  const windowWord = hours === 24 ? "the last 24 hours" : "the last 7 days";
 
-  const lede =
-    rows.length === 0
-      ? "Runs appear here the moment they start, whether you started them or a schedule did. Widen the window to look further back."
-      : `Busiest stretch ran ${Math.max(0, ...hist)} in one bucket. The list below is capped at the newest 100; the window and the filters above it decide what is counted.`;
+  let table: React.ReactNode;
+  if (runs.isError) {
+    table = (
+      <div className={styles.state} role="alert">
+        <p>
+          Couldn’t load runs: {runs.error.message}. Check that the local engine is running, then try
+          again.
+        </p>
+        <Button size="sm" onClick={() => void runs.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  } else if (runs.isPending) {
+    table = (
+      <div className={styles.skeletons} aria-label="Loading runs">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className={styles.skeletonRow} />
+        ))}
+      </div>
+    );
+  } else {
+    table = (
+      <div className={styles.tableWrap} ref={tableRef}>
+        <DataTable
+          label="Runs"
+          columns={columns}
+          rows={rows}
+          rowKey={(r) => r.id}
+          selectedKey={selected?.id ?? null}
+          onSelect={(r) => select(r.id)}
+          empty={
+            filtered ? (
+              <span className={styles.emptyLine}>
+                No {state === "all" ? "" : `${state} `}
+                {type === "all" ? "runs" : `${type} runs`} in {windowWord}.{" "}
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => {
+                    setState("all");
+                    setType("all");
+                  }}
+                >
+                  Show all runs
+                </button>
+              </span>
+            ) : (
+              <span className={styles.emptyLine}>
+                No runs in {windowWord}. <Link href="/agents">Run an agent</Link> and it shows up
+                here straight away.
+              </span>
+            )
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <RouteShell>
@@ -248,101 +287,78 @@ export function RunsView(): React.ReactElement {
         headline={headline}
         lede={lede}
         figures={[
-          { label: `runs · ${windowLabel}`, value: <span>{rows.length}</span> },
-          { label: "in flight", value: <span>{live}</span> },
-          { label: "failed", value: <span>{failed}</span> },
-          {
-            label: "failure rate",
-            value:
-              rows.length === 0
-                ? "—"
-                : `${Math.round((failed / rows.length) * 100)}%`,
-          },
+          { label: "Runs today", value: day.isPending ? "—" : dayRuns.length },
+          { label: "Finished cleanly", value: okRate === null ? "—" : `${okRate}%` },
+          { label: "Working now", value: liveToday.length },
+          { label: "Failed today", value: failedToday.length },
         ]}
-      >
-        {/* A GRID, not a dial. The window has a start and an end that are not
-            the same instant — 6 hours, 7 days — so it does not close, and
-            wrapping it would put a seam where the data has none. */}
-        
-      </Fold>
+        actions={
+          <Button onClick={() => void Promise.all([runs.refetch(), day.refetch()])}>
+            Refresh
+          </Button>
+        }
+      />
 
-      
-      {/*
-        `items-stretch` on the row is what keeps these two level: the table is
-        bounded by its own scroller, and the detail pane's `h-full` then
-        resolves against the taller of the pair rather than against the
-        viewport. Neither can end halfway down the other.
-      */}
-      {/*
-        The one band on this route with a definite height. A run detail can be
-        thousands of pixels of transcript and a run list can be four rows, so
-        letting either size the row produces a void beside the other. Fixing
-        the row and letting both panes scroll inside it is what keeps the pair
-        full at any data volume — and it is bounded rather than viewport-sized,
-        so the page still scrolls past it.
-      */}
-      <BandRow>
-        {/*
-          The left column is two stacked bands, not one stretched one. A run
-          list is short on a quiet install, and a single band forced to match
-          the detail pane's height would be exactly the void this redesign is
-          about — so the leftover column height goes to a real breakdown of the
-          same window instead of to nothing.
-        */}
-        <div>
-          <Band
-          >
-            {list}
-          </Band>
-          <Band
-            title="window breakdown"
-            meta={`${rows.length} runs`}
-          >
-            <div>
-              <div>
-                <p>
-                  by state
-                </p>
-                {mix(rows, (r) => r.status).map(([k, n, max]) => (
-                  <Meter key={k} label={k} value={n} max={max} />
-                ))}
-              </div>
-              <div>
-                <p>
-                  by trigger
-                </p>
-                {mix(rows, (r) => r.trigger_type).map(([k, n, max]) => (
-                  <Meter key={k} label={k} value={n} max={max} />
-                ))}
-              </div>
-            </div>
-            
-          </Band>
-        </div>
+      <DayTimeline
+        marks={dayMarks}
+        now={now}
+        from={0}
+        to={24}
+        label="Today’s runs on a 24-hour scale"
+        end={
+          <span>
+            {dayMarks.length} {dayMarks.length === 1 ? "run" : "runs"} today
+          </span>
+        }
+      />
+
+      <div className={styles.split}>
         <Band
+          title="History"
+          meta={
+            runs.data === undefined ? undefined : (
+              <span className={styles.mono}>
+                {rows.length}
+                {rows.length === 100 ? "+" : ""} shown
+              </span>
+            )
+          }
         >
-          <RunDetail run={selected} />
+          <div className={styles.filters}>
+            <Segmented label="State" value={state} onChange={setState} options={STATE_OPTIONS} />
+            <Segmented label="Type" value={type} onChange={setType} options={TYPE_OPTIONS} />
+            <Segmented label="Window" value={hours} onChange={setHours} options={WINDOW_OPTIONS} />
+          </div>
+          {table}
         </Band>
-      </BandRow>
-      
+
+        <aside className={styles.detail} aria-label="Selected run">
+          {selectedId !== null && selected === null ? (
+            linked.isPending ? (
+              <div className={styles.skeletons}>
+                <Skeleton style={{ width: "30%" }} />
+                <Skeleton style={{ width: "70%", minHeight: 28 }} />
+                <Skeleton style={{ width: "90%" }} />
+              </div>
+            ) : (
+              <div className={styles.state}>
+                <p>
+                  That run couldn’t be found. It may have been deleted, or the link is from another
+                  computer.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => router.replace(pathname, { scroll: false })}
+                >
+                  Show the newest run
+                </Button>
+              </div>
+            )
+          ) : (
+            <RunDetail run={selected} />
+          )}
+        </aside>
+      </div>
     </RouteShell>
   );
-}
-
-/**
- * Counts by an arbitrary key, biggest first, each row carrying the maximum so
- * a `Meter` can size its bar without the caller computing it twice.
- */
-function mix(
-  runs: readonly RunRead[],
-  by: (r: RunRead) => string,
-): Array<[string, number, number]> {
-  const counts = new Map<string, number>();
-  for (const r of runs) {
-    const k = by(r);
-    counts.set(k, (counts.get(k) ?? 0) + 1);
-  }
-  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  const max = sorted[0]?.[1] ?? 1;
-  return sorted.map(([k, n]) => [k, n, max]);
 }

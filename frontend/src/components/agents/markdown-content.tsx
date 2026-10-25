@@ -6,90 +6,28 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 
+import s from "./markdown-content.module.css";
+
 /**
- * Markdown body for agent responses inside the run-console bubble. GFM is on
- * so ASCII pipe tables render as real tables. remark-math + rehype-katex
- * render $inline$ and $$block$$ LaTeX (KaTeX stylesheet imported once in
- * app/layout.tsx, since Next.js only allows global CSS imports there).
- * Links open in a new tab. All styling stays inside the bubble's text-sm
- * scale and the dark-theme tokens (border-faint / bg-canvas / bg-elevated /
- * text-accent-text) used elsewhere.
+ * Markdown body for agent replies in the run console. GFM is on so pipe
+ * tables render as real tables. remark-math + rehype-katex render $inline$
+ * and $$block$$ LaTeX (KaTeX stylesheet imported once in app/layout.tsx,
+ * since Next.js only allows global CSS imports there). Links open in a new
+ * tab. Typography lives in markdown-content.module.css and reads its scale
+ * from the surrounding text size, so it fits wherever it is dropped.
  */
 
 const components: Components = {
-  h1: ({ children }) => (
-    <h1>{children}</h1>
-  ),
-  h2: ({ children }) => (
-    <h2>
-      {children}
-    </h2>
-  ),
-  h3: ({ children }) => (
-    <h3>{children}</h3>
-  ),
-  h4: ({ children }) => (
-    <h4>{children}</h4>
-  ),
-  p: ({ children }) => (
-    <p>{children}</p>
-  ),
-  ul: ({ children }) => (
-    <ul>
-      {children}
-    </ul>
-  ),
-  ol: ({ children }) => (
-    <ol>
-      {children}
-    </ol>
-  ),
-  li: ({ children }) => <li>{children}</li>,
   a: ({ children, href }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   ),
-  strong: ({ children }) => (
-    <strong>{children}</strong>
-  ),
-  em: ({ children }) => <em>{children}</em>,
-  blockquote: ({ children }) => (
-    <blockquote>
-      {children}
-    </blockquote>
-  ),
-  hr: () => <hr />,
-  // Block code: the wrapping <pre> gets the panel styling and neutralises the
-  // inline-code chip styling on its inner <code>.
-  pre: ({ children }) => (
-    <pre>
-      {children}
-    </pre>
-  ),
-  code: ({ children }) => (
-    <code>
-      {children}
-    </code>
-  ),
   table: ({ children }) => (
-    <div>
+    <div className={s.tableWrap}>
       <table>{children}</table>
     </div>
   ),
-  th: ({ children }) => (
-    <th>
-      {children}
-    </th>
-  ),
-  td: ({ children }) => (
-    <td>{children}</td>
-  ),
-  tr: ({ children }) => <tr>{children}</tr>,
 };
 
 // Some models emit LaTeX's alternate delimiters -- a backslash followed by a
@@ -108,20 +46,26 @@ function normalizeLatexDelimiters(text: string): string {
     .replace(INLINE_MATH_DELIMITERS, (_match, expr: string) => `$${expr}$`);
 }
 
-export function MarkdownContent({
+const REMARK = [remarkGfm, remarkMath];
+const REHYPE = [rehypeKatex];
+
+// Memoised on its one string prop: the console re-renders twice a second
+// while a run is live, and re-parsing every finished reply each tick is the
+// most expensive thing on screen.
+export const MarkdownContent = React.memo(function MarkdownContent({
   content,
 }: {
   content: string;
 }): React.ReactElement {
   return (
-    <div>
+    <div className={s.md}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
-        rehypePlugins={[rehypeKatex]}
+        remarkPlugins={REMARK}
+        rehypePlugins={REHYPE}
         components={components}
       >
         {normalizeLatexDelimiters(content)}
       </ReactMarkdown>
     </div>
   );
-}
+});

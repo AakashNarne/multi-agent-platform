@@ -23,13 +23,14 @@ export function Band({
   title,
   meta,
   children,
+  className,
   ...props
 }: {
   title?: React.ReactNode;
   meta?: React.ReactNode;
 } & Omit<React.HTMLAttributes<HTMLElement>, "title">): React.ReactElement {
   return (
-    <section className={styles.band} {...props}>
+    <section className={className ? `${styles.band} ${className}` : styles.band} {...props}>
       {title !== undefined || meta !== undefined ? (
         <header className={styles.bandHeader}>
           {typeof title === "string" ? <h2>{title}</h2> : title}

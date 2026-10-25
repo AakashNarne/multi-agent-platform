@@ -1,0 +1,176 @@
+/* The builder's authoring panel: stone ground, ruled sections. */
+
+.aside {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  border-left: var(--hair) solid var(--line-strong);
+}
+.asideHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border-bottom: var(--hair) solid var(--line);
+}
+.asideTitle {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.asideMeta {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.asideBody {
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+}
+
+.inspector {
+  display: grid;
+  gap: var(--space-5);
+}
+.subject {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding-bottom: var(--space-4);
+  border-bottom: var(--hair) solid var(--line);
+}
+.subjectMark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--charcoal-950);
+  box-shadow: 0 0 0 1px var(--line-art);
+}
+.subjectMark[data-unbound="true"] {
+  box-shadow: none;
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-3);
+}
+.subjectText {
+  display: grid;
+  min-width: 0;
+}
+.subjectName {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.subjectMeta {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.link {
+  grid-column: 1 / 3;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-2);
+  min-width: 0;
+}
+.link code {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.danger {
+  color: var(--failed-text);
+}
+
+.field {
+  display: grid;
+  gap: 0;
+}
+.hint {
+  margin-top: 6px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.hint code,
+.details code {
+  color: var(--ink-2);
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.details {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+}
+.details p {
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+
+.sectionTitle {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-bottom: var(--space-2);
+}
+.outputBlock {
+  padding-top: var(--space-4);
+  border-top: var(--hair) solid var(--line);
+}
+.markdown {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Help: the builder's how-to when nothing is selected. */
+.steps {
+  display: grid;
+  counter-reset: step;
+  border-top: var(--hair) solid var(--line);
+}
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: var(--hair) solid var(--line);
+  font-size: var(--text-sm);
+}
+.steps li::before {
+  content: counter(step);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--line-art);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  translate: 0 1px;
+}
+.help {
+  display: grid;
+  gap: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.help code {
+  color: var(--ink);
+}
+
+@media (max-width: 960px) {
+  .aside {
+    border-left: 0;
+    border-top: var(--hair) solid var(--line-strong);
+  }
+}

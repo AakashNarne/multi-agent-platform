@@ -1,0 +1,139 @@
+/* Agent dialogs. They inherit the stone ground from components/ui/dialog. */
+
+[data-ground="stone"].wide {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.footer {
+  position: sticky;
+  bottom: calc(var(--space-6) * -1);
+  margin-bottom: calc(var(--space-6) * -1);
+  padding-bottom: var(--space-6);
+  background: var(--ground);
+  z-index: 1;
+}
+
+/* Draft with AI: the one sunken well in the dialog, because it is a tool that writes the form below. */
+.draft {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  background: var(--ground-sunken);
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.draftLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+.draft .draftInput {
+  min-height: 64px;
+  background: var(--ground-raised);
+}
+.draftRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.draftNote {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  padding-top: 6px;
+}
+.draftNote[data-tone="ok"] {
+  color: var(--ok-text);
+}
+.draftNote[data-tone="clarify"] {
+  color: var(--scheduled-text);
+}
+
+.error {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  margin-top: var(--space-4);
+  color: var(--failed-text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.error svg {
+  margin-top: 3px;
+}
+
+.deleteTitle {
+  overflow-wrap: anywhere;
+}
+
+/* Memory list inside the edit dialog */
+.memory {
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  border-top: var(--hair) solid var(--line);
+}
+.memorySummary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  list-style: none;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.memorySummary::-webkit-details-marker {
+  display: none;
+}
+.chevron {
+  transition: transform var(--dur-short) var(--ease-out);
+}
+.memory[open] .chevron {
+  transform: rotate(90deg);
+}
+.memoryCount {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.memoryBody {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.memoryList {
+  display: grid;
+  max-height: 260px;
+  overflow: auto;
+  border-top: var(--hair) solid var(--line);
+}
+.memoryItem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-2) 0;
+  border-bottom: var(--hair) solid var(--line);
+}
+.memoryText {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.memoryTime {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.memorySkeleton {
+  display: grid;
+  gap: var(--space-2);
+}
+.muted {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}

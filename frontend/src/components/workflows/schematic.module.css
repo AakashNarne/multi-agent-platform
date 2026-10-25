@@ -1,0 +1,24 @@
+.schematic {
+  display: block;
+  width: 200px;
+  height: 60px;
+  overflow: visible;
+}
+.axis {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 1 5;
+}
+.edge {
+  fill: none;
+  stroke: var(--line-art);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.edge[data-conditional="true"] {
+  stroke-dasharray: 3 3;
+}
+.node {
+  stroke: var(--line-art);
+  stroke-width: 1;
+}

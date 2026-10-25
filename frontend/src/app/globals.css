@@ -409,6 +409,10 @@ details > summary {
   --xy-controls-button-color: var(--ink);
   --xy-controls-button-border-color: var(--line);
   --xy-attribution-background-color: transparent;
+  --xy-minimap-mask-background-color: rgba(12, 11, 10, 0.55);
+  --xy-minimap-node-background-color: var(--line-strong);
+  --xy-edge-label-background-color: var(--ground-raised);
+  --xy-edge-label-color: var(--ink-2);
 }
 
 /* Bare buttons get a quiet default; component modules override it (zero specificity). */

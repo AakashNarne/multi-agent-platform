@@ -2,7 +2,6 @@
 
 import * as React from "react";
 
-
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,8 +10,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  CloseGlyph,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
   AgentForm,
@@ -22,7 +23,6 @@ import {
   toFormPayload,
   type AgentFormState,
 } from "@/components/agents/agent-form";
-
 import {
   useAgentMemories,
   useClearAgentMemories,
@@ -35,24 +35,64 @@ import {
 } from "@/lib/api/hooks";
 import type { AgentRead } from "@/lib/api/types";
 
+import styles from "./agent-dialogs.module.css";
+
+function FormError({
+  message,
+}: {
+  message: string | null;
+}): React.ReactElement | null {
+  if (message === null) return null;
+  return (
+    <div className={styles.error} role="alert">
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <circle
+          cx="7"
+          cy="7"
+          r="6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.3"
+        />
+        <path d="M7 3.6v4.2" stroke="currentColor" strokeWidth="1.4" />
+        <circle cx="7" cy="10.1" r="0.9" fill="currentColor" />
+      </svg>
+      <span>{message}</span>
+    </div>
+  );
+}
+
+/** A request failed: say what happened and that nothing was lost. */
+function failed(action: string, err: Error): string {
+  return `Couldn’t ${action}: ${err.message}. Your edits are still here; check the local engine is running and try again.`;
+}
+
+type DraftTone = "idle" | "ok" | "clarify";
+
 interface CreateAgentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called with the new agent after a successful create. */
+  onCreated?: (agent: AgentRead) => void;
 }
 
 export function CreateAgentDialog({
   open,
   onOpenChange,
+  onCreated,
 }: CreateAgentDialogProps): React.ReactElement {
   const [state, setState] = React.useState<AgentFormState>(blankFormState);
   const [error, setError] = React.useState<string | null>(null);
   const [description, setDescription] = React.useState("");
-  const [draftNote, setDraftNote] = React.useState<string | null>(null);
+  const [draftNote, setDraftNote] = React.useState<{
+    tone: DraftTone;
+    text: string;
+  } | null>(null);
   const tools = useTools();
   const mutation = useCreateAgent();
   const draft = useDraftAgent();
 
-  // Reset whenever the dialog opens so the form doesn't carry stale data
+  // Reset whenever the dialog opens so the form never carries stale data
   // from a previous create / cancel cycle.
   React.useEffect(() => {
     if (open) {
@@ -72,23 +112,30 @@ export function CreateAgentDialog({
       {
         onSuccess: (data) => {
           if (data.needs_clarification) {
-            // Too vague to design a reliable agent — ask for specifics instead
-            // of populating the form with a broken spec.
-            setDraftNote(
-              data.notes ||
-                "Please describe the task, its inputs/outputs, and any tools it needs.",
-            );
+            // Too vague to design a reliable agent: ask for specifics instead
+            // of filling the form with a broken spec.
+            setDraftNote({
+              tone: "clarify",
+              text:
+                data.notes ||
+                "Say a little more: what it should work on, what it should produce, and any tools it needs.",
+            });
             return;
           }
-          const drafted = formStateFromDraft(data);
-          setState(drafted);
-          setDraftNote(
-            data.source === "fallback"
-              ? data.notes || "Heuristic draft. Review and edit, then create."
-              : "Drafted. " + (data.notes || "Review and edit, then create."),
-          );
+          setState(formStateFromDraft(data));
+          setDraftNote({
+            tone: "ok",
+            text:
+              data.source === "fallback"
+                ? data.notes ||
+                  "A rough draft, made without the AI. Check it below, then create."
+                : `Drafted. ${data.notes || "Check it below, then create."}`,
+          });
         },
-        onError: (err) => setError(err.message),
+        onError: (err) =>
+          setError(
+            `The assistant couldn’t draft this: ${err.message}. You can still fill the form in yourself.`,
+          ),
       },
     );
   };
@@ -96,62 +143,86 @@ export function CreateAgentDialog({
   const submit = (): void => {
     const { payload, error: e } = toFormPayload(state);
     if (e !== undefined || payload === undefined) {
-      setError(e ?? "form invalid");
+      setError(e ?? "Something in the form isn’t right yet.");
       return;
     }
     setError(null);
     mutation.mutate(payload, {
-      onSuccess: () => onOpenChange(false),
-      onError: (err) => setError(err.message),
+      onSuccess: (created) => {
+        if (onCreated !== undefined) onCreated(created);
+        else onOpenChange(false);
+      },
+      onError: (err) => setError(failed("create the agent", err)),
     });
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={styles.wide}>
         <DialogHeader>
           <DialogTitle>New agent</DialogTitle>
           <DialogDescription>
-            Describe what you want in plain English and let the assistant draft
-            it, or fill the form yourself. Name and role are required.
+            Describe it in a sentence and let the assistant fill the form in, or
+            fill it in yourself. Only a name and a role are required.
           </DialogDescription>
         </DialogHeader>
 
-        <div>
-          <div
-            data-draft-panel
-          >
-            <Label
-              htmlFor="agent-describe"
+        <div className={styles.draft} data-draft-panel>
+          <Label htmlFor="agent-describe" className={styles.draftLabel}>
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path
+                d="M2 12l1-3.2L9.6 2.2l2.2 2.2L5.2 11 2 12z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.2"
+              />
+              <path
+                d="M8.4 3.4l2.2 2.2"
+                stroke="currentColor"
+                strokeWidth="1.2"
+              />
+            </svg>
+            Draft with AI
+          </Label>
+          <Textarea
+            id="agent-describe"
+            rows={2}
+            className={styles.draftInput}
+            placeholder="e.g. Every morning, check three news sites for stories about solar power and write me a five-line summary."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                runDraft();
+              }
+            }}
+          />
+          <div className={styles.draftRow}>
+            <p
+              className={styles.draftNote}
+              data-draft-note
+              data-tone={draftNote?.tone ?? "idle"}
+              aria-live="polite"
             >
-              
-              Draft with AI
-            </Label>
-            <Textarea
-              id="agent-describe"
-              rows={2}
-              placeholder="e.g. Watch a Postgres table for new support tickets, summarize each, and save a daily digest to a file."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <div>
-              <p
-                data-draft-note
-              >
-                {draftNote ??
-                  "The assistant picks a role, tools, and instructions for you."}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={runDraft}
-                disabled={draft.isPending || description.trim().length === 0}
-              >
-                
-                {draft.isPending ? "Drafting..." : "Draft"}
-              </Button>
-            </div>
+              {draft.isPending
+                ? "Drafting a name, role, tools and instructions…"
+                : (draftNote?.text ??
+                  "The assistant picks a role, tools and instructions. You review them before anything is created.")}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={runDraft}
+              disabled={draft.isPending || description.trim().length === 0}
+            >
+              {draft.isPending
+                ? "Drafting…"
+                : state.name !== "" && draftNote?.tone === "ok"
+                  ? "Draft again"
+                  : "Draft"}
+            </Button>
+          </div>
         </div>
 
         <AgentForm
@@ -160,20 +231,22 @@ export function CreateAgentDialog({
           tools={tools.data ?? []}
           toolsLoading={tools.isPending}
         />
-        </div>
-        {error !== null ? (
-          <div>{error}</div>
-        ) : null}
-        <DialogFooter>
+
+        <FormError message={error} />
+        <DialogFooter className={styles.footer}>
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={() => onOpenChange(false)}
             disabled={mutation.isPending}
           >
             Cancel
           </Button>
-          <Button onClick={submit} disabled={mutation.isPending}>
-            {mutation.isPending ? "Creating..." : "Create agent"}
+          <Button
+            variant="default"
+            onClick={submit}
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? "Creating…" : "Create agent"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -207,7 +280,7 @@ export function EditAgentDialog({
     if (agent === null) return;
     const { payload, error: e } = toFormPayload(state);
     if (e !== undefined || payload === undefined) {
-      setError(e ?? "form invalid");
+      setError(e ?? "Something in the form isn’t right yet.");
       return;
     }
     setError(null);
@@ -215,18 +288,19 @@ export function EditAgentDialog({
       { id: agent.id, patch: payload },
       {
         onSuccess: () => onClose(),
-        onError: (err) => setError(err.message),
+        onError: (err) => setError(failed("save your changes", err)),
       },
     );
   };
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent>
+      <DialogContent className={styles.wide}>
         <DialogHeader>
-          <DialogTitle>Edit agent</DialogTitle>
+          <DialogTitle>Edit {agent?.name ?? "agent"}</DialogTitle>
           <DialogDescription>
-            Changes apply on save. Past runs are preserved untouched.
+            Changes apply to its next run. Past runs keep the settings they ran
+            with.
           </DialogDescription>
         </DialogHeader>
         <AgentForm
@@ -235,22 +309,24 @@ export function EditAgentDialog({
           tools={tools.data ?? []}
           toolsLoading={tools.isPending}
         />
-        {agent !== null && agent.memory_config.enabled === true ? (
+        {agent !== null && agent.memory_config["enabled"] === true ? (
           <MemoryPanel agentId={agent.id} />
         ) : null}
-        {error !== null ? (
-          <div>{error}</div>
-        ) : null}
-        <DialogFooter>
+        <FormError message={error} />
+        <DialogFooter className={styles.footer}>
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={onClose}
             disabled={mutation.isPending}
           >
             Cancel
           </Button>
-          <Button onClick={submit} disabled={mutation.isPending}>
-            {mutation.isPending ? "Saving..." : "Save changes"}
+          <Button
+            variant="default"
+            onClick={submit}
+            disabled={mutation.isPending}
+          >
+            {mutation.isPending ? "Saving…" : "Save changes"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -258,76 +334,104 @@ export function EditAgentDialog({
   );
 }
 
-/** Lists an agent's stored long-term memories (only rendered when
- * `memory_config.enabled`) with per-entry and clear-all deletion. */
+/** An agent's stored long-term memories (only when memory is on), with per-entry and clear-all deletion. */
 function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
   const memories = useAgentMemories(agentId);
   const deleteOne = useDeleteAgentMemory();
   const clearAll = useClearAgentMemories();
   const [error, setError] = React.useState<string | null>(null);
+  const count = memories.data?.length;
 
   return (
-    <details>
-      <summary>
-        Memory{memories.data ? ` (${memories.data.length})` : ""}
-      </summary>
-      <div>
-        {error !== null ? (
-          <p>{error}</p>
+    <details className={styles.memory}>
+      <summary className={styles.memorySummary}>
+        <svg
+          className={styles.chevron}
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
+          aria-hidden="true"
+        >
+          <path
+            d="M3.5 2 6.5 5l-3 3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.3"
+          />
+        </svg>
+        What it remembers
+        {count !== undefined ? (
+          <span className={styles.memoryCount}>{count}</span>
         ) : null}
+      </summary>
+      <div className={styles.memoryBody}>
+        <FormError message={error} />
         {memories.isPending ? (
-          <div>loading…</div>
-        ) : memories.data === undefined || memories.data.length === 0 ? (
-          <div>
-            No memories stored yet — they build up as this agent completes runs.
+          <div className={styles.memorySkeleton}>
+            <Skeleton />
+            <Skeleton />
           </div>
+        ) : memories.isError ? (
+          <p className={styles.muted}>
+            Memories couldn’t be loaded: {memories.error.message}
+          </p>
+        ) : memories.data.length === 0 ? (
+          <p className={styles.muted}>
+            Nothing yet. Memories build up as this agent finishes runs.
+          </p>
         ) : (
           <>
-            <div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setError(null);
-                  clearAll.mutate(agentId, {
-                    onError: (err) => setError(err.message),
-                  });
-                }}
-                disabled={clearAll.isPending}
-              >
-                {clearAll.isPending ? "Clearing..." : "Clear all"}
-              </Button>
-            </div>
-            <ul>
+            <ul className={styles.memoryList}>
               {memories.data.map((m) => (
-                <li
-                  key={m.id}
-                >
-                  <div>
-                    <p>
-                      {m.content}
-                    </p>
-                    <p>
+                <li key={m.id} className={styles.memoryItem}>
+                  <div className={styles.memoryText}>
+                    <p>{m.content}</p>
+                    <p className={styles.memoryTime}>
                       {new Date(m.created_at).toLocaleString()}
                     </p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    size="icon"
+                    variant="ghost"
                     onClick={() => {
                       setError(null);
                       deleteOne.mutate(
                         { agentId, memoryId: m.id },
-                        { onError: (err) => setError(err.message) },
+                        {
+                          onError: (err) =>
+                            setError(
+                              `Couldn’t forget that memory: ${err.message}. Try again.`,
+                            ),
+                        },
                       );
                     }}
                     aria-label="Delete memory"
-                    title="Delete"
+                    title="Forget this"
                   >
-                    
-                  </button>
+                    <CloseGlyph />
+                  </Button>
                 </li>
               ))}
             </ul>
+            <div>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setError(null);
+                  clearAll.mutate(agentId, {
+                    onError: (err) =>
+                      setError(
+                        `Couldn’t clear memories: ${err.message}. Try again.`,
+                      ),
+                  });
+                }}
+                disabled={clearAll.isPending}
+              >
+                {clearAll.isPending ? "Clearing…" : "Forget everything"}
+              </Button>
+            </div>
           </>
         )}
       </div>
@@ -338,11 +442,14 @@ function MemoryPanel({ agentId }: { agentId: string }): React.ReactElement {
 interface DeleteAgentDialogProps {
   agent: AgentRead | null;
   onClose: () => void;
+  /** Called with the deleted agent's id after a successful delete. */
+  onDeleted?: (id: string) => void;
 }
 
 export function DeleteAgentDialog({
   agent,
   onClose,
+  onDeleted,
 }: DeleteAgentDialogProps): React.ReactElement {
   const open = agent !== null;
   const mutation = useDeleteAgent();
@@ -354,9 +461,16 @@ export function DeleteAgentDialog({
 
   const confirm = (): void => {
     if (agent === null) return;
-    mutation.mutate(agent.id, {
-      onSuccess: () => onClose(),
-      onError: (err) => setError(err.message),
+    const id = agent.id;
+    mutation.mutate(id, {
+      onSuccess: () => {
+        onDeleted?.(id);
+        onClose();
+      },
+      onError: (err) =>
+        setError(
+          `Couldn’t delete it: ${err.message}. Nothing was removed; try again.`,
+        ),
     });
   };
 
@@ -364,35 +478,29 @@ export function DeleteAgentDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? null : onClose())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Delete agent?</DialogTitle>
+          <DialogTitle className={styles.deleteTitle}>
+            Delete {agent?.name ?? "this agent"}?
+          </DialogTitle>
           <DialogDescription>
-            {agent === null ? null : (
-              <>
-                <span>{agent.name}</span> will be removed.
-                Past runs stay in the database (they only carry the agent&apos;s
-                id as a UUID, not a foreign key) so history is preserved. This
-                action cannot be undone.
-              </>
-            )}
+            It stops running and leaves your list. Its past runs stay in your
+            history. This can’t be undone.
           </DialogDescription>
         </DialogHeader>
-        {error !== null ? (
-          <div>{error}</div>
-        ) : null}
+        <FormError message={error} />
         <DialogFooter>
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={onClose}
             disabled={mutation.isPending}
           >
-            Cancel
+            Keep it
           </Button>
           <Button
             variant="destructive"
             onClick={confirm}
             disabled={mutation.isPending}
           >
-            {mutation.isPending ? "Deleting..." : "Delete agent"}
+            {mutation.isPending ? "Deleting…" : "Delete agent"}
           </Button>
         </DialogFooter>
       </DialogContent>

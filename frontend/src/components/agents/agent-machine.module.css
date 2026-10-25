@@ -1,0 +1,96 @@
+/* The machine drawing: hairline line-art on the ground, mono callouts. */
+
+.frame {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-bottom: var(--hair) solid var(--line);
+}
+.machine {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.machine [data-part] {
+  transform-box: view-box;
+}
+
+.axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 14 5 2 5;
+  fill: none;
+}
+.art {
+  stroke: var(--line-art);
+  stroke-width: 1;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.faint {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.face {
+  stroke: var(--line-art);
+  stroke-width: 1;
+  fill: var(--ground);
+  vector-effect: non-scaling-stroke;
+}
+.ticks {
+  stroke: var(--line-art);
+  stroke-width: 4;
+  stroke-dasharray: 0.7 3.3;
+  fill: none;
+}
+.teeth {
+  stroke: var(--line-art);
+  stroke-width: 7;
+  stroke-dasharray: 1.4 2.6;
+  fill: none;
+}
+.ghost {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  fill: none;
+}
+.liveArc {
+  stroke: var(--live);
+  stroke-width: 2.5;
+  fill: none;
+}
+
+.leader {
+  stroke: var(--line-art);
+  stroke-width: 1;
+  fill: none;
+}
+.dot {
+  fill: var(--ink);
+}
+.calloutTitle {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--ink-3);
+}
+.calloutValue {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  fill: var(--ink);
+}
+.mutedCallout .calloutValue {
+  fill: var(--ink-3);
+}
+.liveCallout .leader {
+  stroke: var(--live);
+}
+.liveCallout .dot,
+.liveCallout .calloutValue {
+  fill: var(--failed-text);
+}
+.cross {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}

@@ -1,0 +1,8 @@
+/* Constant line weight at any size: the stroke is measured on screen, not in the viewBox. */
+.glyph {
+  flex: none;
+  overflow: visible;
+}
+.glyph :is(path, circle, ellipse, rect, line) {
+  vector-effect: non-scaling-stroke;
+}

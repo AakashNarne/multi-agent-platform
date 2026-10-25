@@ -81,6 +81,20 @@
   background: var(--rust);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
+@media (max-width: 560px) {
+  .pill {
+    grid-template-columns: auto 1fr;
+    border-radius: var(--radius-md);
+    row-gap: 6px;
+  }
+  .end {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+  .hour {
+    font-size: 8px;
+  }
+}
 .end {
   display: flex;
   align-items: center;

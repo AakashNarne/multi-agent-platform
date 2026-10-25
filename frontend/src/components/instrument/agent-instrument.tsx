@@ -26,7 +26,7 @@ function modelOf(agent: AgentRead): string {
   const p = agent.llm_config?.provider;
   if (typeof m === "string" && m !== "") return m;
   if (typeof p === "string" && p !== "") return p;
-  return "default model";
+  return "app default";
 }
 
 /**
@@ -70,7 +70,7 @@ export function AgentInstrument({
       <div className={styles.body}>
         <div className={styles.top}>
           <StatusChip status={status} />
-          {agent.template_id !== null ? <span className={styles.facts}>prebuilt</span> : null}
+          {agent.template_id !== null ? <span className={styles.origin}>From the library</span> : null}
         </div>
         <h3 className={styles.name}>
           <Link href={href} className={styles.nameLink}>

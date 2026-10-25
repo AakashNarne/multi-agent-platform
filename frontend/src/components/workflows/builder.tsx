@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import {
+  Background,
+  BackgroundVariant,
   Controls,
   MarkerType,
   MiniMap,
@@ -11,6 +13,7 @@ import {
   addEdge,
   applyEdgeChanges,
   applyNodeChanges,
+  useNodesInitialized,
   useReactFlow,
   type Connection,
   type Edge,
@@ -19,13 +22,13 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import Link from "next/link";
+import { animate, stagger, svg } from "animejs";
 
-
-
-import { PaneSection, PaneTitle } from "@/components/panel/pane";
-
-import { ToolButton } from "@/components/panel/toolbar";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAnimeScope } from "@/lib/motion";
 import { EdgeInspector, NodeInspector } from "@/components/workflows/inspector";
 import {
   nodeTypes,
@@ -52,6 +55,10 @@ import {
   useUpdateWorkflow,
   useWorkflow,
 } from "@/lib/api/hooks";
+
+import styles from "./builder.module.css";
+import { BackIcon, CheckIcon, PlusIcon, TrashIcon } from "./icons";
+import side from "./side-panel.module.css";
 
 interface BuilderProps {
   workflowId: string;
@@ -441,273 +448,342 @@ function BuilderInner({
   const selectedEdgeObj = edges.find((e) => e.id === selectedEdge) ?? null;
   const selectedNodeForm = selectedNode ? nodeForms[selectedNode] : undefined;
 
+  // ----- Entrance: links draw in, plates land. Once per visit. -----
+  const nodesReady = useNodesInitialized();
+  const [entered, setEntered] = React.useState(false);
+  React.useEffect(() => {
+    if (nodesReady) setEntered(true);
+  }, [nodesReady]);
+  const canvasRef = useAnimeScope<HTMLDivElement>(
+    ({ reduced }) => {
+      if (!entered || reduced) return;
+      const root = canvasRef.current;
+      if (root === null) return;
+      const paths = Array.from(root.querySelectorAll<SVGPathElement>(".react-flow__edge-path"));
+      if (paths.length > 0) {
+        animate(svg.createDrawable(paths), {
+          draw: ["0 0", "0 1"],
+          duration: 800,
+          delay: stagger(90, { start: 260 }),
+          ease: "inOut(3)",
+        });
+      }
+      const plates = root.querySelectorAll("[data-plate]");
+      if (plates.length > 0) {
+        animate(plates, {
+          opacity: [0, 1],
+          scale: [0.94, 1],
+          duration: 520,
+          delay: stagger(70),
+          ease: "out(4)",
+        });
+      }
+    },
+    [entered],
+  );
+
+  // The output drawer takes height from the canvas; re-fit so no step ends up
+  // hidden under it.
+  React.useEffect(() => {
+    const t = setTimeout(() => void rf.fitView({ padding: 0.25, maxZoom: 1.1, duration: 300 }), 60);
+    return () => clearTimeout(t);
+  }, [activeRunId, outputExpanded, rf]);
+
+  // Arriving from the list's "Run" puts the caret straight in the question box.
+  const [focusComposer, setFocusComposer] = React.useState(false);
+  React.useEffect(() => {
+    setFocusComposer(new URLSearchParams(window.location.search).get("run") === "1");
+  }, []);
+
   if (workflow.isPending || agents.isPending) {
-    return <div>loading workflow…</div>;
+    return (
+      <div className={styles.builder} aria-busy="true">
+        <div className={styles.toolbar}>
+          <Skeleton className={styles.skeletonTitle} />
+        </div>
+        <div className={styles.workspace}>
+          <div className={styles.loadingCanvas}>
+            <span className={styles.loadingText}>Loading workflow…</span>
+          </div>
+          <aside className={styles.loadingAside} data-ground="stone">
+            <Skeleton className={styles.skeletonLine} />
+            <Skeleton className={styles.skeletonLine} />
+            <Skeleton className={styles.skeletonShort} />
+          </aside>
+        </div>
+      </div>
+    );
   }
   if (workflow.isError) {
     return (
-      <div role="alert">
-        Failed to load workflow: {workflow.error.message}
+      <div className={styles.failedLoad} role="alert">
+        <h1 className={styles.failedTitle}>This workflow couldn’t be opened</h1>
+        <p>
+          {workflow.error.message}. It may have been deleted, or the local engine may be restarting.
+        </p>
+        <div className={styles.failedActions}>
+          <Button variant="default" onClick={() => void workflow.refetch()}>
+            Try again
+          </Button>
+          <Button asChild>
+            <Link href="/workflows">Back to workflows</Link>
+          </Button>
+        </div>
       </div>
     );
   }
 
   const showConnectHint = nodes.length >= 2 && edges.length === 0;
+  const saveState = isDirty ? "dirty" : justSaved ? "saved" : "clean";
 
   return (
-    <div>
-      {/* Toolbar. A 32px strip, not a form row: the shell above it is 24px of
-          chrome and a 40px toolbar here made the canvas start a third of the
-          way down the viewport. */}
-      <div>
-        <Input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="workflow name"
-          aria-label="Workflow name"
-        />
-        <Input
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="description (optional)"
-          aria-label="Workflow description"
-        />
-        <div />
-        
-          {isDirty ? "unsaved" : justSaved ? "saved" : "in sync"}
-        
-        <ToolButton onClick={addNode} disabled={!agents.data?.length}>
-           step
-        </ToolButton>
-        <ToolButton
-          onClick={() => void save()}
-          disabled={updateMutation.isPending || !isDirty}
-        >
-          
-          {updateMutation.isPending ? "saving" : "save"}
-        </ToolButton>
-        <ToolButton
-          onClick={deleteWf}
-          aria-label="delete workflow"
-        >
-           delete
-        </ToolButton>
+    <div className={styles.builder}>
+      <div className={styles.toolbar}>
+        <Link href="/workflows" className={styles.back}>
+          <BackIcon />
+          <span>Workflows</span>
+        </Link>
+        <div className={styles.titles}>
+          <Input
+            className={styles.nameInput}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Name this workflow"
+            aria-label="Workflow name"
+          />
+          <Input
+            className={styles.descInput}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Add a short description"
+            aria-label="Workflow description"
+          />
+        </div>
+        <span className={styles.saveState} data-state={saveState} role="status">
+          <span className={styles.saveMark} aria-hidden="true">
+            {saveState === "saved" ? <CheckIcon size={9} /> : null}
+          </span>
+          {saveState === "dirty" ? "Unsaved changes" : saveState === "saved" ? "Saved" : "All changes saved"}
+        </span>
+        <div className={styles.tools}>
+          <Button size="sm" onClick={addNode} disabled={!agents.data?.length}>
+            <PlusIcon />
+            Add step
+          </Button>
+          <Button
+            size="sm"
+            variant={isDirty ? "default" : "outline"}
+            onClick={() => void save()}
+            disabled={updateMutation.isPending || !isDirty}
+            title="Save (Cmd or Ctrl + S)"
+          >
+            {updateMutation.isPending ? "Saving…" : "Save"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={styles.delete}
+            onClick={deleteWf}
+            aria-label="delete workflow"
+            title="Delete workflow"
+          >
+            <TrashIcon />
+          </Button>
+        </div>
       </div>
 
       {saveError !== null ? (
-        <div>
+        <p className={styles.error} role="alert">
+          <span className={styles.errorMark} aria-hidden="true" />
           {saveError}
-        </div>
+        </p>
       ) : null}
 
-      {/* Canvas + side panel */}
-      <div>
-        {/* The one inline style left in the app. React Flow measures its
-            container and its own stylesheet sizes the canvas to 100% of it, so
-            a container with no height gives a canvas with no hit area: nodes
-            paint but nothing pans, zooms or drags. This is sizing the library
-            requires, not decoration. */}
-        <div style={{ height: "70vh" }}>
-          <ReactFlow
-            nodes={nodes.map((n) => ({
-              ...n,
-              data: {
-                ...n.data,
-                selected: n.id === selectedNode,
-                status: runState.nodeStatuses[n.data.nodeKey] ?? n.data.status,
-                outputPreview: previewOf(runState.nodeOutputs[n.data.nodeKey]),
-              },
-            }))}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
-            isValidConnection={isValidConnection}
-            onNodeClick={onNodeClick}
-            onEdgeClick={onEdgeClick}
-            onPaneClick={onPaneClick}
-            onInit={(inst) => {
-              setTimeout(() => inst.fitView({ padding: 0.2 }), 0);
-            }}
-            fitView
-            connectionRadius={40}
-            snapToGrid
-            snapGrid={[16, 16]}
-            defaultEdgeOptions={{
-              type: "smoothstep",
-              markerEnd: { type: MarkerType.ArrowClosed },
-            }}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Controls showInteractive={false} />
-            <MiniMap pannable />
-            {nodes.length === 0 ? (
-              <Panel position="top-center">
-                <div>
-                  <span>
-                    this workflow has no steps
-                  </span>
-                  <ToolButton onClick={addNode} disabled={!agents.data?.length}>
-                     add the
-                    first step
-                  </ToolButton>
-                  {!agents.data?.length ? (
-                    <span>
-                      configure an agent first — My agents
-                    </span>
-                  ) : null}
-                </div>
-              </Panel>
-            ) : showConnectHint ? (
-              <Panel position="top-center">
-                <div>
-                  drag from the handle at the{" "}
-                  <span>bottom</span> of a step to
-                  the one at the <span>top</span> of
-                  the next
-                </div>
-              </Panel>
-            ) : null}
-          </ReactFlow>
+      <div className={styles.workspace}>
+        <div className={styles.stage}>
+          {/* React Flow measures its container, so the canvas cell has a
+              definite height from the grid rows rather than from content. */}
+          <div className={styles.canvas} ref={canvasRef}>
+            <ReactFlow
+              nodes={nodes.map((n) => {
+                const form = nodeForms[n.id];
+                const agent = agents.data?.find((a) => a.id === form?.agentId);
+                return {
+                  ...n,
+                  data: {
+                    ...n.data,
+                    selected: n.id === selectedNode,
+                    status: runState.nodeStatuses[n.data.nodeKey] ?? n.data.status,
+                    outputPreview: previewOf(runState.nodeOutputs[n.data.nodeKey]),
+                    agentId: agent?.id ?? null,
+                    toolCount: agent?.tools.length ?? null,
+                  },
+                };
+              })}
+              edges={edges.map((e) =>
+                typeof e.data?.condition === "string" && e.data.condition !== ""
+                  ? { ...e, className: styles.conditional, labelBgPadding: [6, 3], labelBgBorderRadius: 2 }
+                  : e,
+              )}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              isValidConnection={isValidConnection}
+              onNodeClick={onNodeClick}
+              onEdgeClick={onEdgeClick}
+              onPaneClick={onPaneClick}
+              onInit={(inst) => {
+                setTimeout(() => inst.fitView({ padding: 0.25, maxZoom: 1.1 }), 0);
+              }}
+              fitView
+              fitViewOptions={{ padding: 0.25, maxZoom: 1.1 }}
+              connectionRadius={40}
+              snapToGrid
+              snapGrid={[16, 16]}
+              defaultEdgeOptions={{
+                type: "smoothstep",
+                markerEnd: { type: MarkerType.ArrowClosed },
+              }}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
+              <Controls showInteractive={false} />
+              <MiniMap pannable />
+              {nodes.length === 0 ? (
+                <Panel position="top-center">
+                  <div className={styles.hint}>
+                    <span>This workflow has no steps yet.</span>
+                    {agents.data?.length ? (
+                      <Button size="sm" variant="default" onClick={addNode}>
+                        <PlusIcon />
+                        Add the first step
+                      </Button>
+                    ) : (
+                      <span>
+                        Every step runs an agent. <Link href="/agents?new=1">Create an agent</Link> first.
+                      </span>
+                    )}
+                  </div>
+                </Panel>
+              ) : showConnectHint ? (
+                <Panel position="top-center">
+                  <div className={styles.hint}>
+                    Drag from the dot at the bottom of a step to the dot at the top of the next one to link them.
+                  </div>
+                </Panel>
+              ) : null}
+            </ReactFlow>
+          </div>
+
+          {activeRunId !== null ? (
+            <OutputPanel
+              runState={runState}
+              events={stream.events}
+              activeRunId={activeRunId}
+              connected={stream.connected}
+              streamError={stream.error}
+              expanded={outputExpanded}
+              onToggle={() => setOutputExpanded((v) => !v)}
+              onClose={() => setActiveRunId(null)}
+              nodeLabels={nodeLabels}
+            />
+          ) : null}
+
+          <RunComposer
+            mode={composerMode}
+            setMode={setComposerMode}
+            question={question}
+            setQuestion={setQuestion}
+            inputsJson={runInputsJson}
+            setInputsJson={setRunInputsJson}
+            onRun={() => void run()}
+            running={runMutation.isPending}
+            disabled={nodes.length === 0}
+            jsonError={jsonError}
+            autoFocus={focusComposer}
+          />
         </div>
 
-        <aside>
-          <div>
-            <PaneTitle>
+        <aside className={side.aside} data-ground="stone">
+          <header className={side.asideHead}>
+            <h2 className={side.asideTitle}>
               {selectedNode !== null && selectedNodeForm !== undefined
-                ? "step"
+                ? "Step"
                 : selectedEdgeObj
-                  ? "connection"
-                  : "builder"}
-            </PaneTitle>
-            <span>
-              {nodes.length}n · {edges.length}e
+                  ? "Link"
+                  : "How it works"}
+            </h2>
+            <span className={side.asideMeta}>
+              {nodes.length} {nodes.length === 1 ? "step" : "steps"} · {edges.length}{" "}
+              {edges.length === 1 ? "link" : "links"}
             </span>
-          </div>
-          <div>
-          {selectedNode && selectedNodeForm ? (
-            <NodeInspector
-              nodeId={selectedNode}
-              form={selectedNodeForm}
-              agents={agents.data ?? []}
-              output={runState.nodeOutputs[selectedNodeForm.nodeKey] ?? null}
-              onChange={(next) =>
-                setNodeForms((f) => ({ ...f, [selectedNode]: next }))
-              }
-              onDelete={() => {
-                setNodes((nds) => nds.filter((n) => n.id !== selectedNode));
-                setEdges((eds) =>
-                  eds.filter(
-                    (e) =>
-                      e.source !== selectedNode && e.target !== selectedNode,
-                  ),
-                );
-                setNodeForms((f) => {
-                  const { [selectedNode]: _drop, ...rest } = f;
-                  return rest;
-                });
-                setSelectedNode(null);
-              }}
-            />
-          ) : selectedEdgeObj ? (
-            <EdgeInspector
-              source={selectedEdgeObj.source}
-              target={selectedEdgeObj.target}
-              condition={selectedEdgeObj.data?.condition ?? null}
-              onChange={(cond) =>
-                setEdges((eds) =>
-                  eds.map((e) =>
-                    e.id === selectedEdgeObj.id
-                      ? {
-                          ...e,
-                          label: cond ?? undefined,
-                          data: { condition: cond },
-                        }
-                      : e,
-                  ),
-                )
-              }
-              onDelete={() => {
-                setEdges((eds) =>
-                  eds.filter((e) => e.id !== selectedEdgeObj.id),
-                );
-                setSelectedEdge(null);
-              }}
-            />
-          ) : (
-            <BuilderHelp />
-          )}
-          
+          </header>
+          <div className={side.asideBody}>
+            {selectedNode && selectedNodeForm ? (
+              <NodeInspector
+                nodeId={selectedNode}
+                form={selectedNodeForm}
+                agents={agents.data ?? []}
+                output={runState.nodeOutputs[selectedNodeForm.nodeKey] ?? null}
+                onChange={(next) => setNodeForms((f) => ({ ...f, [selectedNode]: next }))}
+                onDelete={() => {
+                  setNodes((nds) => nds.filter((n) => n.id !== selectedNode));
+                  setEdges((eds) => eds.filter((e) => e.source !== selectedNode && e.target !== selectedNode));
+                  setNodeForms((f) => {
+                    const { [selectedNode]: _drop, ...rest } = f;
+                    return rest;
+                  });
+                  setSelectedNode(null);
+                }}
+              />
+            ) : selectedEdgeObj ? (
+              <EdgeInspector
+                source={selectedEdgeObj.source}
+                target={selectedEdgeObj.target}
+                condition={selectedEdgeObj.data?.condition ?? null}
+                onChange={(cond) =>
+                  setEdges((eds) =>
+                    eds.map((e) =>
+                      e.id === selectedEdgeObj.id
+                        ? {
+                            ...e,
+                            label: cond ?? undefined,
+                            data: { condition: cond },
+                          }
+                        : e,
+                    ),
+                  )
+                }
+                onDelete={() => {
+                  setEdges((eds) => eds.filter((e) => e.id !== selectedEdgeObj.id));
+                  setSelectedEdge(null);
+                }}
+              />
+            ) : (
+              <BuilderHelp />
+            )}
           </div>
         </aside>
       </div>
-
-      {/* Question composer */}
-      <RunComposer
-        mode={composerMode}
-        setMode={setComposerMode}
-        question={question}
-        setQuestion={setQuestion}
-        inputsJson={runInputsJson}
-        setInputsJson={setRunInputsJson}
-        onRun={() => void run()}
-        running={runMutation.isPending}
-        disabled={nodes.length === 0}
-        jsonError={jsonError}
-      />
-
-      {/* Run output */}
-      {activeRunId !== null ? (
-        <OutputPanel
-          runState={runState}
-          events={stream.events}
-          activeRunId={activeRunId}
-          connected={stream.connected}
-          streamError={stream.error}
-          expanded={outputExpanded}
-          onToggle={() => setOutputExpanded((v) => !v)}
-          onClose={() => setActiveRunId(null)}
-          nodeLabels={nodeLabels}
-        />
-      ) : null}
     </div>
   );
 }
 
 function BuilderHelp(): React.ReactElement {
   return (
-    <div>
-      <PaneSection label="how it works">
-        <ol>
-          <li>Add steps and pick an agent for each one.</li>
-          <li>
-            Connect steps by dragging between the handles — the output of one
-            step flows into the next.
-          </li>
-          <li>Type your question under the canvas and press run.</li>
-        </ol>
-      </PaneSection>
-
+    <div className={side.help}>
+      <ol className={side.steps}>
+        <li>Add a step and pick the agent that should do it.</li>
+        <li>Link steps by dragging from one step’s bottom dot to the next one’s top dot. Each answer flows down the link.</li>
+        <li>Type a question in the box under the canvas and press Run. Each step lights up as it works.</li>
+      </ol>
+      <p>Click a step or a link to edit it here. Click empty canvas to come back to this guide.</p>
       <p>
-        Click a step or connection to edit it here. Click the canvas to
-        deselect.
+        A step’s input can read your question as <code>{"{{ inputs.text }}"}</code> and an earlier step’s answer as{" "}
+        <code>{"{{ scratchpad.<step id> }}"}</code>. A link can carry a condition, so the next step only runs when
+        it’s met.
       </p>
-
-      <PaneSection label="templates">
-        <p>
-          Step input templates read{" "}
-          <span>
-            {"{{ inputs.<key> }}"}
-          </span>{" "}
-          and{" "}
-          <span>
-            {"{{ scratchpad.<stepId> }}"}
-          </span>
-          . Connections can carry conditions — click one to edit. The composer's
-          JSON mode passes multiple input keys.
-        </p>
-      </PaneSection>
     </div>
   );
 }

@@ -2,24 +2,18 @@
 
 import * as React from "react";
 
-import { PrebuiltGallery } from "@/components/agents/prebuilt-gallery";
-import {
-  RunConsole,
-  type ConsoleSubject,
-} from "@/components/agents/run-console";
+import { LibraryTrySheet } from "@/components/agents/library-try-sheet";
+import { PrebuiltGallery, useTemplateInstaller } from "@/components/agents/prebuilt-gallery";
 import type { AgentTemplate } from "@/lib/api/types";
 
 export function BrowseView(): React.ReactElement {
-  const [subject, setSubject] = React.useState<ConsoleSubject | null>(null);
-
-  const onTryTemplate = (template: AgentTemplate): void => {
-    setSubject({ kind: "template", template });
-  };
+  const [subject, setSubject] = React.useState<AgentTemplate | null>(null);
+  const installer = useTemplateInstaller();
 
   return (
     <>
-      <PrebuiltGallery onTryTemplate={onTryTemplate} />
-      <RunConsole subject={subject} onClose={() => setSubject(null)} />
+      <PrebuiltGallery onTryTemplate={setSubject} installer={installer} />
+      <LibraryTrySheet template={subject} installer={installer} onClose={() => setSubject(null)} />
     </>
   );
 }

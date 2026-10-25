@@ -3,44 +3,34 @@
 import * as React from "react";
 import Link from "next/link";
 
-
-import { DataTable, type Column } from "@/components/panel/data-table";
-import { Meter } from "@/components/panel/meter";
-import { Pane, PaneSection } from "@/components/panel/pane";
-import { Readout, ReadoutGroup } from "@/components/panel/readout";
 import { Band, BandRow, RouteShell } from "@/components/panel/route";
-import { Fold } from "@/components/panel/fold";
-
-
-
-import { type Status } from "@/components/runs/run-status";
-import { TapeRow } from "@/components/panel/tape";
-import { clockTime, relativeTime } from "@/components/runs/run-status";
-import {
-  useRuns,
-  useSchedulerStatus,
-  useTriggers,
-  useWorkflows,
-} from "@/lib/api/hooks";
+import { Fold, FoldAction } from "@/components/panel/fold";
+import { Tape, TapeRow } from "@/components/panel/tape";
+import { DayTimeline } from "@/components/instrument/day-timeline";
+import { todaysMarks } from "@/components/instrument/run-marks";
+import { StatusChip } from "@/components/instrument/status-chip";
+import { dayFraction, useNow } from "@/components/instrument/use-now";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { runStatus } from "@/components/runs/run-status";
+import { useRuns, useSchedulerStatus, useTriggers, useWorkflows } from "@/lib/api/hooks";
 import type { RunRead, SchedulerStatus, TriggerRead } from "@/lib/api/types";
+import { apiBase } from "@/lib/tauri/api-url";
 
+import { cronToWords } from "./cron-words";
+import { TriggerForm } from "./trigger-form";
+import { useFireTrigger, useUpdateTrigger } from "./trigger-api";
+import styles from "./automations-view.module.css";
 
 /**
- * What starts a run.
- *
- * The page is read-only — triggers are created and edited from the dev
- * dashboard at localhost:8000 — so the design problem is entirely "when will
- * this next fire", which the card list could not answer at all. APScheduler
- * registers each cron job under the trigger's own id, so the strip and the
- * next column below it are the scheduler's real answer, not a re-derivation
- * of the cron expression on the client.
+ * Schedules: what starts a run without anyone clicking. Every trigger reads
+ * in plain English first ("Weekdays at 09:00"), with the cron expression
+ * beside it for whoever wants it. The next fire comes from the scheduler
+ * itself (APScheduler registers each job under the trigger's id), not from
+ * re-deriving the expression in the browser.
  */
 
-const WINDOW_HOURS = 24;
-
-function nextFireMap(
-  scheduler: SchedulerStatus | undefined,
-): Map<string, number> {
+function nextFireMap(scheduler: SchedulerStatus | undefined): Map<string, number> {
   const out = new Map<string, number>();
   for (const job of scheduler?.jobs ?? []) {
     if (job.next_run_time === null) continue;
@@ -50,453 +40,169 @@ function nextFireMap(
   return out;
 }
 
-function triggerStatus(t: TriggerRead, hasJob: boolean): Status {
-  if (!t.enabled) return "idle";
-  // An enabled cron trigger with no registered job is armed on paper and dead
-  // in practice — usually a bad expression the scheduler refused at load.
-  if (t.type === "cron" && !hasJob) return "failed";
-  return "queued";
+function hhmm(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-/**
- * The next 24 hours, one tick per scheduled fire. Ticks only — no labels on
- * the marks themselves, because two jobs eight minutes apart would overlap
- * their own labels and the table underneath already carries the times.
- */
-function Timeline({
-  fires,
-  now,
-}: {
-  fires: ReadonlyArray<{ id: string; at: number; name: string }>;
-  now: number;
-}): React.ReactElement {
-  const span = WINDOW_HOURS * 3600 * 1000;
-  const hours = [0, 6, 12, 18, 24];
-
-  return (
-    <div>
-      {/*
-        Ambient scan across the window. It carries no reading — the ticks do
-        that — but a schedule strip with nothing moving on it reads as a
-        screenshot of a schedule rather than as a live one.
-      */}
-      <div
-        aria-hidden
-      >
-        <div />
-      </div>
-      <div>
-        {hours.map((h) => (
-          <span
-            key={h}
-            aria-hidden
-            style={{ left: `${(h / WINDOW_HOURS) * 100}%` }}
-          />
-        ))}
-        {fires.map((f) => {
-          const offset = (f.at - now) / span;
-          if (offset < 0 || offset > 1) return null;
-          return (
-            <span
-              key={f.id}
-              title={`${f.name} · ${clockTime(new Date(f.at).toISOString())}`}
-              style={{ left: `${offset * 100}%` }}
-            />
-          );
-        })}
-      </div>
-      <div>
-        {hours.map((h) => (
-          <span
-            key={h}
-            style={
-              h === 0 || h === WINDOW_HOURS
-                ? undefined
-                : { left: `${(h / WINDOW_HOURS) * 100}%` }
-            }
-          >
-            {h === 0 ? "now" : `+${h}h`}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
+function when(ms: number): string {
+  const d = new Date(ms);
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+  if (d.toDateString() === today.toDateString()) return hhmm(ms);
+  if (d.toDateString() === tomorrow.toDateString()) return `Tomorrow ${hhmm(ms)}`;
+  return `${d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} ${hhmm(ms)}`;
 }
 
-/**
- * Every trigger at once, as a permanent band rather than a zero-selection
- * placeholder. The upcoming list is the useful half: it answers "what is about
- * to happen" without the operator having to click each row and read its
- * next-fire readout, and that question stays worth answering while a trigger
- * is selected.
- */
-function ScheduleSummary({
-  triggers,
-  nextFire,
-  workflowName,
-  runs,
-}: {
-  triggers: readonly TriggerRead[];
-  nextFire: Map<string, number>;
-  workflowName: (id: string) => string;
-  runs: readonly RunRead[];
-}): React.ReactElement {
-  const enabled = triggers.filter((t) => t.enabled);
-
-  const upcoming = enabled
-    .map((t) => [t, nextFire.get(t.id)] as const)
-    .filter((pair): pair is readonly [TriggerRead, number] =>
-      pair[1] !== undefined,
-    )
-    .sort((a, b) => a[1] - b[1])
-    .slice(0, 8);
-
-  const perWorkflow = new Map<string, number>();
-  for (const t of triggers) {
-    perWorkflow.set(
-      t.workflow_id,
-      (perWorkflow.get(t.workflow_id) ?? 0) + 1,
-    );
-  }
-  const armed = [...perWorkflow.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6);
-  const armedMax = armed[0]?.[1] ?? 0;
-
-  const triggered = runs.filter((r) => r.trigger_type !== "manual").slice(0, 8);
-
-  return (
-    <div>
-      <div>
-      <PaneSection label="next to fire" meta={`${upcoming.length} queued`}>
-        {upcoming.length === 0 ? (
-          <p>
-            nothing scheduled
-          </p>
-        ) : (
-          <div>
-            {upcoming.map(([t, at]) => (
-              <TapeRow
-                key={t.id}
-                time={clockTime(new Date(at).toISOString())}
-                phase={t.type}
-                figure={workflowName(t.workflow_id)}
-              >
-                {t.name}
-              </TapeRow>
-            ))}
-          </div>
-        )}
-      </PaneSection>
-
-      <PaneSection label="triggers per workflow" meta={`${perWorkflow.size} bound`}>
-        {armed.length === 0 ? (
-          <p>
-            no workflow is triggered
-          </p>
-        ) : (
-          armed.map(([id, n]) => (
-            <Meter key={id} label={workflowName(id)} value={n} max={armedMax} />
-          ))
-        )}
-      </PaneSection>
-
-      <PaneSection label="fired · 24h" meta={`${triggered.length} runs`}>
-        {triggered.length === 0 ? (
-          <p>
-            nothing has fired today
-          </p>
-        ) : (
-          <div>
-            {triggered.map((r) => (
-              <TapeRow
-                key={r.id}
-                time={clockTime(r.created_at)}
-                phase={r.trigger_type}
-              >
-                {workflowName(r.target_id)}
-              </TapeRow>
-            ))}
-          </div>
-        )}
-      </PaneSection>
-      </div>
-      
-    </div>
-  );
+function dayWord(ms: number): string {
+  const d = new Date(ms);
+  const today = new Date();
+  const tomorrow = new Date();
+  tomorrow.setDate(today.getDate() + 1);
+  if (d.toDateString() === today.toDateString()) return "today";
+  if (d.toDateString() === tomorrow.toDateString()) return "tomorrow";
+  return `on ${d.toLocaleDateString([], { weekday: "long" })}`;
 }
 
-function Detail({
-  trigger,
-  workflowName,
-  nextAt,
-  runs,
-}: {
-  trigger: TriggerRead | null;
-  workflowName: (id: string) => string;
-  nextAt: number | undefined;
-  runs: readonly RunRead[];
-}): React.ReactElement {
-  if (trigger === null) {
-    return (
-      <Pane title="trigger" meta="none">
-        <p>
-          nothing is armed — create a trigger from the dev dashboard at
-          localhost:8000
-        </p>
-      </Pane>
-    );
-  }
+function ago(iso: string | null): string {
+  if (iso === null) return "Never";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 90) return `${Math.round(s)}s ago`;
+  const m = s / 60;
+  if (m < 90) return `${Math.round(m)}m ago`;
+  const h = m / 60;
+  if (h < 36) return `${Math.round(h)}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
 
-  const fired = runs
-    .filter(
-      (r) => r.target_id === trigger.workflow_id && r.trigger_type === trigger.type,
-    )
-    .slice(0, 8);
-
-  const inputs = trigger.config.inputs;
-
-  return (
-    <Pane
-      title={
-        <span>
-          <span>{triggerStatus(trigger, nextAt !== undefined)}</span>
-          <span>
-            {trigger.name}
-          </span>
-        </span>
-      }
-      meta={trigger.enabled ? "enabled" : "disabled"}
-    >
-      <div>
-        <ReadoutGroup>
-          <Readout label="id">{trigger.id}</Readout>
-          <Readout label="type">{trigger.type}</Readout>
-          <Readout label="workflow">
-            {workflowName(trigger.workflow_id)}
-          </Readout>
-          {trigger.type === "cron" ? (
-            <>
-              <Readout label="expression">
-                {trigger.config.expression ?? "—"}
-              </Readout>
-              <Readout label="timezone">
-                {trigger.config.timezone ?? "UTC"}
-              </Readout>
-              <Readout label="next fire">
-                {nextAt === undefined
-                  ? "not scheduled"
-                  : clockTime(new Date(nextAt).toISOString())}
-              </Readout>
-            </>
-          ) : (
-            <Readout label="token">{trigger.webhook_token ?? "—"}</Readout>
-          )}
-          <Readout label="last fired">
-            {trigger.last_fired_at === null
-              ? "never"
-              : relativeTime(trigger.last_fired_at)}
-          </Readout>
-        </ReadoutGroup>
-
-        {trigger.type === "webhook" && trigger.webhook_token !== null ? (
-          <PaneSection label="endpoint">
-            <pre>
-              {`POST /api/v1/triggers/webhook/${trigger.webhook_token}`}
-            </pre>
-          </PaneSection>
-        ) : null}
-
-        <PaneSection label="recent fires" meta={`${fired.length} shown`}>
-          {fired.length === 0 ? (
-            <p>
-              nothing in the last 24 hours
-            </p>
-          ) : (
-            <div>
-              {fired.map((r) => (
-                <TapeRow
-                  key={r.id}
-                  time={clockTime(r.created_at)}
-                  phase={r.status}
-                >
-                  {workflowName(r.target_id)}
-                </TapeRow>
-              ))}
-            </div>
-          )}
-        </PaneSection>
-
-        {inputs !== undefined && Object.keys(inputs).length > 0 ? (
-          <PaneSection label="inputs">
-            <pre>
-              {JSON.stringify(inputs, null, 2)}
-            </pre>
-          </PaneSection>
-        ) : null}
-      </div>
-    </Pane>
-  );
+function webhookUrl(token: string): string {
+  return `${apiBase()}/api/v1/triggers/webhook/${token}`;
 }
 
 export function AutomationsView(): React.ReactElement {
   const triggers = useTriggers();
   const workflows = useWorkflows();
   const scheduler = useSchedulerStatus();
-  const runs = useRuns({ type: "workflow", limit: 200 });
-  const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const runs = useRuns({ hours: 24, limit: 200 });
+  const now = useNow();
 
-  // One clock read per render pass, shared by the strip and every relative
-  // time in the table, so nothing in the view disagrees with anything else.
-  const now = Date.now();
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<TriggerRead | null>(null);
 
-  const nextFire = React.useMemo(
-    () => nextFireMap(scheduler.data),
-    [scheduler.data],
+  const nextFire = React.useMemo(() => nextFireMap(scheduler.data), [scheduler.data]);
+  const rows = React.useMemo(
+    () => [...(triggers.data ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [triggers.data],
   );
+  const workflowList = workflows.data ?? [];
+  const workflowName = (id: string): string =>
+    workflowList.find((w) => w.id === id)?.name ?? (workflows.isPending ? "Workflow" : "Deleted workflow");
 
-  const workflowName = React.useCallback(
-    (id: string): string =>
-      workflows.data?.find((w) => w.id === id)?.name ?? `${id.slice(0, 8)}…`,
-    [workflows.data],
-  );
+  const automatic = (runs.data ?? []).filter((r) => r.trigger_type !== "manual");
+  const enabled = rows.filter((t) => t.enabled);
+  const broken = enabled.filter((t) => t.type === "cron" && !nextFire.has(t.id));
+  const upcoming = enabled
+    .map((t) => ({ t, at: nextFire.get(t.id) }))
+    .filter((x): x is { t: TriggerRead; at: number } => x.at !== undefined)
+    .sort((a, b) => a.at - b.at);
+  const soonest = upcoming[0];
 
-  const rows = triggers.data ?? [];
-  // Falls back to the first trigger. Arriving here always has a subject worth
-  // describing, and an unselected right pane was a placeholder over nothing.
-  const selected = rows.find((t) => t.id === selectedId) ?? rows[0] ?? null;
+  const openNew = (): void => {
+    setEditing(null);
+    setFormOpen(true);
+  };
+  const openEdit = (t: TriggerRead): void => {
+    setEditing(t);
+    setFormOpen(true);
+  };
 
-  const fires = rows
-    .map((t) => {
-      const at = nextFire.get(t.id);
-      return at === undefined ? null : { id: t.id, at, name: t.name };
-    })
-    .filter((f): f is { id: string; at: number; name: string } => f !== null);
+  const headline = triggers.isError
+    ? "Schedules aren’t loading"
+    : triggers.isPending
+      ? "Reading your schedules"
+      : rows.length === 0
+        ? "Nothing runs on its own yet"
+        : enabled.length === 0
+          ? `${rows.length} ${rows.length === 1 ? "schedule" : "schedules"}, all turned off`
+          : soonest !== undefined
+            ? `The next one runs ${dayWord(soonest.at)} at ${hhmm(soonest.at)}`
+            : `${enabled.length} on, waiting to be called`;
 
-  const columns: ReadonlyArray<Column<TriggerRead>> = [
-    {
-      key: "mark",
-      header: "",
-      width: "20px",
-      render: (t) => (
-        <span>{triggerStatus(t, nextFire.has(t.id))}</span>
-      ),
-    },
-    {
-      key: "name",
-      header: "trigger",
-      width: "26%",
-      render: (t) => <span>{t.name}</span>,
-    },
-    {
-      key: "type",
-      header: "type",
-      width: "72px",
-      render: (t) => <span>{t.type}</span>,
-    },
-    {
-      key: "workflow",
-      header: "workflow",
-      render: (t) => (
-        <span>{workflowName(t.workflow_id)}</span>
-      ),
-    },
-    {
-      key: "schedule",
-      header: "schedule",
-      width: "110px",
-      render: (t) => (
-        <span>
-          {t.type === "cron" ? (t.config.expression ?? "—") : "on request"}
-        </span>
-      ),
-    },
-    {
-      key: "next",
-      header: "next",
-      width: "72px",
-      align: "right",
-      numeric: true,
-      render: (t) => {
-        const at = nextFire.get(t.id);
-        return (
-          <span
-          >
-            {at === undefined ? "—" : clockTime(new Date(at).toISOString())}
-          </span>
-        );
-      },
-    },
-    {
-      key: "last",
-      header: "last",
-      width: "64px",
-      align: "right",
-      numeric: true,
-      render: (t) => (
-        <span>
-          {t.last_fired_at === null ? "—" : relativeTime(t.last_fired_at)}
-        </span>
-      ),
-    },
-  ];
+  const lede = triggers.isError
+    ? "The local engine didn’t answer. Check that it’s running; this page reconnects on its own."
+    : rows.length === 0
+      ? "A schedule starts a workflow for you, on a timetable or when another app calls a private URL."
+      : `${enabled.length} of ${rows.length} turned on. ${automatic.length} ${automatic.length === 1 ? "run" : "runs"} started on their own in the last day${
+          broken.length > 0 ? `, and ${broken.length} ${broken.length === 1 ? "schedule isn’t" : "schedules aren’t"} armed. Open it and check the timetable.` : "."
+        }`;
 
-  const list = (
-    <Pane
-      title="triggers"
-      meta={
-        <>
-          <span>{rows.filter((t) => t.enabled).length} armed</span>
-          <span>
-            <span>{scheduler.data?.running === true ? "running" : "idle"}</span>
-            sched {scheduler.data?.running === true ? "running" : "stopped"}
-          </span>
-        </>
-      }
-    >
-        {triggers.isError ? (
+  const dayMarks = now === null ? [] : todaysMarks(automatic, now);
+  const scheduledToday =
+    now === null
+      ? []
+      : upcoming.filter((u) => new Date(u.at).toDateString() === now.toDateString()).map((u) => dayFraction(new Date(u.at)));
+
+  let list: React.ReactNode;
+  if (triggers.isError) {
+    list = (
+      <div className={styles.state} role="alert">
+        <p>
+          Couldn’t load schedules: {triggers.error.message}. Check that the local engine is running,
+          then try again.
+        </p>
+        <Button size="sm" onClick={() => void triggers.refetch()}>
+          Try again
+        </Button>
+      </div>
+    );
+  } else if (triggers.isPending) {
+    list = (
+      <div className={styles.skeletons} aria-label="Loading schedules">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className={styles.skeletonRow} />
+        ))}
+      </div>
+    );
+  } else if (rows.length === 0) {
+    list = (
+      <div className={styles.empty}>
+        <EmptyMark />
+        <div className={styles.emptyText}>
           <p>
-            failed to load triggers: {triggers.error.message}
+            No schedules yet.{" "}
+            {workflowList.length === 0
+              ? "A schedule starts a workflow, so build one first, then put it on a timetable here."
+              : "Pick a workflow and a timetable, like weekdays at 9, and it will run without you."}
           </p>
-        ) : (
-          <DataTable
-            label="Triggers"
-            columns={columns}
-            rows={rows}
-            rowKey={(t) => t.id}
-            selectedKey={selected?.id ?? null}
-            onSelect={(t) => setSelectedId(t.id)}
-            empty={triggers.isPending ? "loading" : "no triggers"}
+          <div className={styles.emptyActions}>
+            {workflowList.length === 0 ? (
+              <Button asChild variant="default" size="sm">
+                <Link href="/workflows">Build a workflow</Link>
+              </Button>
+            ) : (
+              <Button variant="default" size="sm" onClick={openNew}>
+                New schedule
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  } else {
+    list = (
+      <ul className={styles.list} aria-label="Schedules">
+        {rows.map((t) => (
+          <TriggerRow
+            key={t.id}
+            trigger={t}
+            workflow={workflowName(t.workflow_id)}
+            nextAt={nextFire.get(t.id)}
+            onEdit={() => openEdit(t)}
           />
-        )}
-    </Pane>
-  );
-
-  const enabledCount = rows.filter((t) => t.enabled).length;
-  const cronCount = rows.filter((t) => t.type === "cron").length;
-  const unscheduled = rows.filter(
-    (t) => t.enabled && t.type === "cron" && !nextFire.has(t.id),
-  ).length;
-
-  const triggeredRuns = (runs.data ?? []).filter(
-    (r) => r.trigger_type !== "manual",
-  );
-  const soonest = fires.length === 0 ? null : Math.min(...fires.map((f) => f.at));
-
-  /* A sentence about what this install automates, not the route's own name. */
-  const headline =
-    rows.length === 0
-      ? "Nothing is automated yet"
-      : enabledCount === 0
-        ? `${rows.length} ${rows.length === 1 ? "trigger" : "triggers"}, none armed`
-        : soonest === null
-          ? `${enabledCount} armed, nothing due`
-          : `Next fire at ${clockTime(new Date(soonest).toISOString())}`;
-
-  const lede =
-    rows.length === 0
-      ? "A trigger is what starts a run without anyone clicking — a cron schedule or a webhook endpoint. Build a workflow first, then put it on one."
-      : `${cronCount} cron, ${rows.length - cronCount} webhook. ${triggeredRuns.length} runs started themselves in the last ${WINDOW_HOURS} hours${unscheduled === 0 ? "" : `, and ${unscheduled} armed cron ${unscheduled === 1 ? "trigger has" : "triggers have"} no next fire`}.`;
+        ))}
+      </ul>
+    );
+  }
 
   return (
     <RouteShell>
@@ -504,60 +210,271 @@ export function AutomationsView(): React.ReactElement {
         headline={headline}
         lede={lede}
         figures={[
-          { label: "armed", value: `${enabledCount}/${rows.length}` },
-          { label: "cron", value: <span>{cronCount}</span> },
-          { label: `fired · ${WINDOW_HOURS}h`, value: <span>{triggeredRuns.length}</span> },
-          { label: "not scheduled", value: <span>{unscheduled}</span> },
+          { label: "Turned on", value: `${enabled.length} of ${rows.length}` },
+          { label: "Next", value: soonest === undefined ? "—" : <span className={styles.figureMono}>{hhmm(soonest.at)}</span> },
+          { label: "Ran on their own, 24h", value: automatic.length },
+          { label: "Scheduler", value: scheduler.data?.running === true ? "On" : scheduler.isPending ? "—" : "Off" },
         ]}
-        actions={
-          <Link href="/workflows">
-            Workflows
-          </Link>
-        }
-      >
-        {/* A DIAL, not a grid. This is the day — hour 23 is adjacent to hour 0,
-            and drawing it as a straight line would put a cliff at midnight that
-            belongs to the drawing rather than to the schedule. */}
-        
-      </Fold>
+        actions={<FoldAction onClick={openNew}>New schedule</FoldAction>}
+      />
 
-      
-      <Band
-        title="next 24 hours"
-        meta={`${fires.length} scheduled`}
-      >
-        <Timeline fires={fires} now={now} />
+      <DayTimeline
+        marks={dayMarks}
+        scheduled={scheduledToday}
+        now={now}
+        from={0}
+        to={24}
+        label="Today’s automatic runs and upcoming fires"
+        end={
+          <span>
+            {scheduledToday.length === 0
+              ? "Nothing else due today"
+              : `${scheduledToday.length} more due today`}
+          </span>
+        }
+      />
+
+      <Band title="Schedules" meta={rows.length === 0 ? undefined : `${rows.length} in total`}>
+        {list}
       </Band>
 
       <BandRow>
-        <div>
-          <Band
-          >
-            {list}
-          </Band>
-          <Band
-            title="schedule"
-            meta={`${rows.length} triggers`}
-          >
-            <ScheduleSummary
-              triggers={rows}
-              nextFire={nextFire}
-              workflowName={workflowName}
-              runs={runs.data ?? []}
-            />
-          </Band>
-        </div>
-        <Band
-        >
-          <Detail
-            trigger={selected}
-            workflowName={workflowName}
-            nextAt={selected === null ? undefined : nextFire.get(selected.id)}
-            runs={runs.data ?? []}
-          />
+        <Band title="Coming up" meta={upcoming.length === 0 ? undefined : `${upcoming.length} armed`}>
+          {upcoming.length === 0 ? (
+            <p className={styles.quiet}>
+              {rows.length === 0
+                ? "Upcoming fires show here once you add a schedule."
+                : "Nothing is due. Webhook schedules wait until their URL is called."}
+            </p>
+          ) : (
+            <Tape>
+              {upcoming.slice(0, 12).map(({ t, at }) => (
+                <TapeRow key={t.id} time={hhmm(at)} phase="due" tone="accent" figure={workflowName(t.workflow_id)}>
+                  {t.name}
+                </TapeRow>
+              ))}
+            </Tape>
+          )}
+        </Band>
+        <Band title="Started on their own" meta="last 24 hours">
+          {automatic.length === 0 ? (
+            <p className={styles.quiet}>Nothing has started on its own in the last day.</p>
+          ) : (
+            <Tape>
+              {automatic.slice(0, 20).map((r) => (
+                <AutoRunRow key={r.id} run={r} name={workflowName(r.target_id)} />
+              ))}
+            </Tape>
+          )}
         </Band>
       </BandRow>
-      
+
+      <TriggerForm
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        trigger={editing}
+        workflows={workflowList}
+      />
     </RouteShell>
+  );
+}
+
+function AutoRunRow({ run, name }: { run: RunRead; name: string }): React.ReactElement {
+  return (
+    <TapeRow
+      time={hhmm(new Date(run.created_at).getTime())}
+      phase={<StatusChip status={runStatus(run.status)} />}
+      tone={run.status === "failed" ? "danger" : "default"}
+      figure={run.trigger_type === "cron" ? "timetable" : "webhook"}
+    >
+      <Link href={`/runs?run=${run.id}`}>{name}</Link>
+    </TapeRow>
+  );
+}
+
+function TriggerRow({
+  trigger: t,
+  workflow,
+  nextAt,
+  onEdit,
+}: {
+  trigger: TriggerRead;
+  workflow: string;
+  nextAt: number | undefined;
+  onEdit: () => void;
+}): React.ReactElement {
+  const update = useUpdateTrigger();
+  const fire = useFireTrigger();
+  const expression = t.config.expression ?? "";
+  const reading = t.type === "cron" ? (cronToWords(expression) ?? "Custom schedule") : "When its URL is called";
+  const armed = t.type === "webhook" || nextAt !== undefined;
+  const enabled = update.isPending && update.variables?.patch.enabled !== undefined ? update.variables.patch.enabled : t.enabled;
+
+  return (
+    <li className={styles.row} data-off={enabled ? undefined : "true"}>
+      <Switch
+        checked={enabled}
+        disabled={update.isPending}
+        label={`${t.name}: ${enabled ? "on" : "off"}`}
+        onChange={(v) => update.mutate({ id: t.id, patch: { enabled: v } })}
+      />
+
+      <div className={styles.what}>
+        <div className={styles.nameLine}>
+          <span className={styles.name} title={t.name}>
+            {t.name}
+          </span>
+          {!enabled ? (
+            <StatusChip status="idle">Off</StatusChip>
+          ) : !armed ? (
+            <StatusChip status="failed">Not armed</StatusChip>
+          ) : t.type === "cron" ? (
+            <StatusChip status="queued">Scheduled</StatusChip>
+          ) : (
+            <StatusChip status="ok">Listening</StatusChip>
+          )}
+        </div>
+        <div className={styles.reading}>
+          <span>{reading}</span>
+          {t.type === "cron" ? (
+            <code className={styles.code}>
+              {expression}
+              {t.config.timezone ? ` · ${t.config.timezone}` : ""}
+            </code>
+          ) : null}
+        </div>
+        <span className={styles.workflow}>
+          Starts <span className={styles.workflowName}>{workflow}</span>
+        </span>
+        {t.type === "webhook" && t.webhook_token !== null ? <WebhookUrl token={t.webhook_token} /> : null}
+        {update.isError || fire.isError ? (
+          <span className={styles.rowError} role="alert">
+            {update.isError
+              ? `Couldn’t switch it ${t.enabled ? "off" : "on"}: ${update.error.message}. Try again.`
+              : `Couldn’t start it: ${fire.error?.message ?? ""}. Check the workflow still exists.`}
+          </span>
+        ) : null}
+        {fire.isSuccess ? (
+          <span className={styles.rowNote}>
+            Started. <Link href={`/runs?run=${fire.data.run_id}`}>Watch the run</Link>
+          </span>
+        ) : null}
+      </div>
+
+      <dl className={styles.times}>
+        <div>
+          <dt>Next</dt>
+          <dd>{!enabled ? "—" : nextAt !== undefined ? when(nextAt) : t.type === "webhook" ? "On call" : "—"}</dd>
+        </div>
+        <div>
+          <dt>Last</dt>
+          <dd>{ago(t.last_fired_at)}</dd>
+        </div>
+      </dl>
+
+      <div className={styles.actions}>
+        <Button size="sm" variant="ghost" onClick={() => fire.mutate(t.id)} disabled={fire.isPending}>
+          {fire.isPending ? "Starting…" : "Run now"}
+        </Button>
+        <Button size="sm" onClick={onEdit} aria-label={`Edit ${t.name}`}>
+          Edit
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function WebhookUrl({ token }: { token: string }): React.ReactElement {
+  const url = webhookUrl(token);
+  const [copied, setCopied] = React.useState<"yes" | "failed" | null>(null);
+  React.useEffect(() => {
+    if (copied === null) return;
+    const t = window.setTimeout(() => setCopied(null), 2000);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+
+  const copy = (): void => {
+    navigator.clipboard.writeText(url).then(
+      () => setCopied("yes"),
+      () => setCopied("failed"),
+    );
+  };
+
+  return (
+    <div className={styles.url}>
+      <code className={styles.urlText} title={url}>
+        POST {url}
+      </code>
+      <Button size="sm" variant="ghost" onClick={copy} aria-label="Copy webhook URL">
+        {copied === "yes" ? (
+          <>
+            <svg width="12" height="12" viewBox="0 0 10 10" aria-hidden="true">
+              <path d="M1.5 5.2 4 7.6 8.6 2.4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+            Copied
+          </>
+        ) : copied === "failed" ? (
+          "Select and copy it"
+        ) : (
+          <>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <rect x="3.5" y="3.5" width="7" height="7" rx="1" fill="none" stroke="currentColor" />
+              <path d="M8.5 1.5h-6a1 1 0 0 0-1 1v6" fill="none" stroke="currentColor" />
+            </svg>
+            Copy URL
+          </>
+        )}
+      </Button>
+    </div>
+  );
+}
+
+function Switch({
+  checked,
+  onChange,
+  label,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}): React.ReactElement {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      className={styles.switch}
+      onClick={() => onChange(!checked)}
+    >
+      <span className={styles.knob} aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A dashed, empty dial: the shape a schedule will fill. */
+function EmptyMark(): React.ReactElement {
+  return (
+    <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true" className={styles.emptyMark}>
+      <circle cx="44" cy="44" r="38" fill="none" strokeDasharray="3 4" />
+      {Array.from({ length: 24 }, (_, i) => {
+        const a = (i / 24) * Math.PI * 2 - Math.PI / 2;
+        const r0 = i % 6 === 0 ? 28 : 31;
+        return (
+          <line
+            key={i}
+            x1={44 + r0 * Math.cos(a)}
+            y1={44 + r0 * Math.sin(a)}
+            x2={44 + 34 * Math.cos(a)}
+            y2={44 + 34 * Math.sin(a)}
+          />
+        );
+      })}
+      <line x1="44" y1="44" x2="44" y2="20" className={styles.emptyHand} />
+      <circle cx="44" cy="44" r="2.5" className={styles.emptyHub} />
+    </svg>
   );
 }

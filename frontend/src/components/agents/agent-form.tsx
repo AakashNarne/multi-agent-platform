@@ -5,6 +5,7 @@ import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import type {
   AgentCreateInput,
@@ -12,6 +13,8 @@ import type {
   DraftAgentResult,
   ToolDescriptor,
 } from "@/lib/api/types";
+
+import styles from "./agent-form.module.css";
 
 export const TOOL_LABELS: Record<string, string> = {
   web_search: "Web search",
@@ -21,6 +24,7 @@ export const TOOL_LABELS: Record<string, string> = {
   python_exec: "Run Python code",
   sql_query: "Query the database",
   mcp: "External tool (MCP)",
+  mcp_call: "External tool (MCP)",
 };
 
 export interface AgentFormState {
@@ -74,47 +78,46 @@ interface ToFormPayloadResult {
   error?: string;
 }
 
+function parseObject(json: string): Record<string, unknown> | string {
+  try {
+    const parsed = JSON.parse(json || "{}") as unknown;
+    if (
+      parsed === null ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed)
+    ) {
+      return "it must be a JSON object, wrapped in { }";
+    }
+    return parsed as Record<string, unknown>;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 /**
  * Validates the form, returning either a backend-ready payload or a
- * human-readable error pointing at the first thing that went wrong. Keeps
- * the JSON config strings out of state until the user actually submits — the
- * happy path of typing JSON into a textarea is always going to spend time
- * unparseable.
+ * plain-English error naming the first problem and how to fix it. The JSON
+ * config strings stay as text until submit, because raw JSON spends most of
+ * its editing life unparseable.
  */
 export function toFormPayload(s: AgentFormState): ToFormPayloadResult {
   const name = s.name.trim();
   const role = s.role.trim();
-  if (!name) return { error: "Name is required." };
-  if (!role) return { error: "Role is required." };
-  let memory_config: Record<string, unknown>;
-  let llm_config: Record<string, unknown>;
-  try {
-    const parsed = JSON.parse(s.memoryConfigJson || "{}") as unknown;
-    if (
-      parsed === null ||
-      typeof parsed !== "object" ||
-      Array.isArray(parsed)
-    ) {
-      return { error: "Memory config must be a JSON object." };
-    }
-    memory_config = parsed as Record<string, unknown>;
-  } catch (e) {
+  if (!name)
+    return { error: "Give the agent a name so you can find it later." };
+  if (!role)
+    return { error: "Say in a line what the agent does, in the Role field." };
+  const memory = parseObject(s.memoryConfigJson);
+  if (typeof memory === "string") {
     return {
-      error: `Memory config is not valid JSON: ${(e as Error).message}`,
+      error: `The memory settings under Raw settings aren’t valid (${memory}). Fix them, or replace them with {} to start over.`,
     };
   }
-  try {
-    const parsed = JSON.parse(s.llmConfigJson || "{}") as unknown;
-    if (
-      parsed === null ||
-      typeof parsed !== "object" ||
-      Array.isArray(parsed)
-    ) {
-      return { error: "LLM config must be a JSON object." };
-    }
-    llm_config = parsed as Record<string, unknown>;
-  } catch (e) {
-    return { error: `LLM config is not valid JSON: ${(e as Error).message}` };
+  const llm = parseObject(s.llmConfigJson);
+  if (typeof llm === "string") {
+    return {
+      error: `The AI settings under Raw settings aren’t valid (${llm}). Fix them, or replace them with {} to start over.`,
+    };
   }
   return {
     payload: {
@@ -123,8 +126,8 @@ export function toFormPayload(s: AgentFormState): ToFormPayloadResult {
       goals: s.goals,
       instructions: s.instructions,
       tools: [...s.tools],
-      memory_config,
-      llm_config,
+      memory_config: memory,
+      llm_config: llm,
     },
   };
 }
@@ -157,131 +160,175 @@ export function AgentForm({
   };
 
   return (
-    <div>
-      <div>
-        <Field id="agent-name" label="name">
+    <div className={styles.form}>
+      <section className={styles.section} aria-labelledby="agent-form-about">
+        <h3 id="agent-form-about" className={styles.sectionTitle}>
+          What it is
+        </h3>
+        <Field
+          id="agent-name"
+          label="Name"
+          hint="Short and recognisable, like Inbox Sorter."
+        >
           <Input
             id="agent-name"
             value={value.name}
             onChange={(e) => setField("name", e.target.value)}
-            placeholder="ResearchAgent"
+            placeholder="Research Analyst"
             maxLength={120}
           />
         </Field>
-
-        <Field id="agent-role" label="role">
+        <Field id="agent-role" label="Role" hint="One line on what it does.">
           <Textarea
             id="agent-role"
             rows={2}
+            className={styles.short}
             value={value.role}
             onChange={(e) => setField("role", e.target.value)}
-            placeholder="research and summarise"
+            placeholder="Researches a topic on the web and writes a short summary"
             maxLength={200}
           />
         </Field>
-
-        <Field id="agent-goals" label="goals">
+        <Field
+          id="agent-goals"
+          label="Goals"
+          hint="Optional. What a good result looks like."
+        >
           <Textarea
             id="agent-goals"
             rows={2}
+            className={styles.short}
             value={value.goals}
             onChange={(e) => setField("goals", e.target.value)}
-            placeholder="what this agent is for"
+            placeholder="A five-bullet summary with a link for every claim"
           />
         </Field>
-
-        <Field id="agent-instructions" label="instructions">
+        <Field
+          id="agent-instructions"
+          label="Instructions"
+          hint="Optional. How it should behave and what to avoid."
+        >
           <Textarea
             id="agent-instructions"
-            rows={3}
+            rows={4}
             value={value.instructions}
             onChange={(e) => setField("instructions", e.target.value)}
-            placeholder="how it should behave, what to avoid"
+            placeholder="Prefer primary sources. Say so plainly when you can’t find an answer."
           />
         </Field>
+      </section>
 
-        <Field
-          label="tools"
-          meta={
-            tools.length === 0
-              ? undefined
-              : `${value.tools.length}/${tools.length}`
-          }
-        >
-          {toolsLoading ? (
-            <p>loading</p>
-          ) : tools.length === 0 ? (
-            <p>
-              no tools registered
-            </p>
-          ) : (
-            <div>
-              {tools.map((t) => {
-                const id = `tool-${t.name}`;
-                const checked = value.tools.includes(t.name);
-                const label = TOOL_LABELS[t.name] ?? t.name;
-                return (
-                  <label
-                    key={t.name}
-                    htmlFor={id}
-                    data-tool={t.name}
-                  >
-                    <Checkbox
-                      id={id}
-                      checked={checked}
-                      onCheckedChange={(state) =>
-                        toggleTool(t.name, state === true)
-                      }
-                    />
-                    <span>
-                      <span>
-                        {label}
-                      </span>
-                      <span>
-                        {t.description}
-                      </span>
+      <section className={styles.section} aria-labelledby="agent-form-tools">
+        <div className={styles.sectionHead}>
+          <h3 id="agent-form-tools" className={styles.sectionTitle}>
+            Tools it may use
+          </h3>
+          {tools.length > 0 ? (
+            <span className={styles.sectionMeta}>
+              {value.tools.length} of {tools.length} chosen
+            </span>
+          ) : null}
+        </div>
+        {toolsLoading ? (
+          <div className={styles.toolSkeleton} aria-label="Loading tools">
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ) : tools.length === 0 ? (
+          <p className={styles.note}>
+            No tools are available on this computer, so this agent can only
+            think and write. Tools appear here once the local engine registers
+            them.
+          </p>
+        ) : (
+          <div className={styles.toolList}>
+            {tools.map((t) => {
+              const id = `tool-${t.name}`;
+              const checked = value.tools.includes(t.name);
+              return (
+                <label
+                  key={t.name}
+                  htmlFor={id}
+                  data-tool={t.name}
+                  className={styles.toolRow}
+                >
+                  <Checkbox
+                    id={id}
+                    checked={checked}
+                    onCheckedChange={(state) =>
+                      toggleTool(t.name, state === true)
+                    }
+                  />
+                  <span className={styles.toolText}>
+                    <span className={styles.toolName}>
+                      {TOOL_LABELS[t.name] ?? t.name}
+                      <span className={styles.toolId}>{t.name}</span>
                     </span>
-                  </label>
-                );
-              })}
-            </div>
-          )}
-        </Field>
+                    <span className={styles.toolDesc}>{t.description}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
-        <Field label="ai">
-          <LlmSettings
-            json={value.llmConfigJson}
-            onChange={(next) => setField("llmConfigJson", next)}
-          />
-        </Field>
+      <section className={styles.section} aria-labelledby="agent-form-ai">
+        <h3 id="agent-form-ai" className={styles.sectionTitle}>
+          AI settings
+        </h3>
+        <LlmSettings
+          json={value.llmConfigJson}
+          onChange={(next) => setField("llmConfigJson", next)}
+        />
+        <MemorySettings
+          json={value.memoryConfigJson}
+          onChange={(next) => setField("memoryConfigJson", next)}
+        />
+      </section>
 
-        <Field label="memory">
-          <MemorySettings
-            json={value.memoryConfigJson}
-            onChange={(next) => setField("memoryConfigJson", next)}
-          />
-        </Field>
-      </div>
-
-      <details>
-        <summary>
-          advanced: raw memory + LLM config (JSON)
+      <details className={styles.raw}>
+        <summary className={styles.rawSummary}>
+          <svg
+            className={styles.rawChevron}
+            width="10"
+            height="10"
+            viewBox="0 0 10 10"
+            aria-hidden="true"
+          >
+            <path
+              d="M3.5 2 6.5 5l-3 3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+            />
+          </svg>
+          Raw settings (JSON)
         </summary>
-        <div>
-          <div>
+        <p className={styles.note}>
+          For settings the controls above don’t cover. Edits here and above stay
+          in sync.
+        </p>
+        <div className={styles.rawGrid}>
+          <div className={styles.field}>
             <Label htmlFor="agent-memory">Memory config</Label>
             <Textarea
               id="agent-memory"
-              rows={4}
+              rows={5}
+              className={styles.code}
+              spellCheck={false}
               value={value.memoryConfigJson}
               onChange={(e) => setField("memoryConfigJson", e.target.value)}
             />
           </div>
-          <div>
+          <div className={styles.field}>
             <Label htmlFor="agent-llm">LLM config</Label>
             <Textarea
               id="agent-llm"
-              rows={4}
+              rows={5}
+              className={styles.code}
+              spellCheck={false}
               value={value.llmConfigJson}
               onChange={(e) => setField("llmConfigJson", e.target.value)}
             />
@@ -292,48 +339,29 @@ export function AgentForm({
   );
 }
 
-/**
- * One row of the properties inspector: name on the left, control on the right.
- *
- * The form used to be a two-column grid of stacked label-above-input blocks,
- * which inside a 640px dialog gave every field about 280px and put the labels
- * on four different horizontal positions. A label column fixes the labels on
- * one axis and gives the controls the full remaining width, which is what a
- * settings surface wants — and it matches the readout rows the rest of the app
- * reports with.
- *
- * `id` is omitted for groups that have no single control (tools, ai, memory);
- * a `<label>` pointing at nothing is worse for a screen reader than a heading.
- */
+/** A label above its control, with an optional hint on the label's line. */
 function Field({
   id,
   label,
-  meta,
+  hint,
   children,
 }: {
-  id?: string;
+  id: string;
   label: string;
-  meta?: string;
+  hint?: string;
   children: React.ReactNode;
 }): React.ReactElement {
-  const heading = (
-    <span>
-      {label}
-    </span>
-  );
   return (
-    <div
-      data-field={label}
-    >
-      <div>
-        {id === undefined ? heading : <Label htmlFor={id}>{heading}</Label>}
-        {meta !== undefined ? (
-          <span>
-            {meta}
-          </span>
+    <div className={styles.field} data-field={label.toLowerCase()}>
+      <div className={styles.fieldHead}>
+        <Label htmlFor={id} className={styles.label}>
+          {label}
+        </Label>
+        {hint !== undefined ? (
+          <span className={styles.hint}>{hint}</span>
         ) : null}
       </div>
-      <div>{children}</div>
+      {children}
     </div>
   );
 }
@@ -355,21 +383,17 @@ interface ParsedLlmConfig {
   rest: Record<string, unknown>;
 }
 
+function looseObject(json: string): Record<string, unknown> {
+  // Invalid JSON (mid-edit in the raw textarea) falls back to defaults rather
+  // than crashing the structured controls.
+  const parsed = parseObject(json);
+  return typeof parsed === "string" ? {} : parsed;
+}
+
 function parseLlmConfig(json: string): ParsedLlmConfig {
-  let obj: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(json || "{}") as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      obj = parsed as Record<string, unknown>;
-    }
-  } catch {
-    // Invalid JSON (e.g. mid-edit in the raw textarea) — fall back to defaults
-    // rather than crashing the structured controls.
-  }
-  // max_tokens is intentionally not user-configurable — the platform caps
-  // it server-side (MAX_TOKENS_CEILING). If an old config already has it
-  // set, leave it untouched in `rest` rather than surfacing a control.
-  const { provider, model, temperature, ...rest } = obj;
+  // max_tokens is intentionally not user-configurable: the platform caps it
+  // server-side. An existing value rides along untouched in `rest`.
+  const { provider, model, temperature, ...rest } = looseObject(json);
   return {
     provider: typeof provider === "string" ? provider : "",
     model: typeof model === "string" ? model : "",
@@ -385,16 +409,7 @@ interface ParsedMemoryConfig {
 }
 
 function parseMemoryConfig(json: string): ParsedMemoryConfig {
-  let obj: Record<string, unknown> = {};
-  try {
-    const parsed = JSON.parse(json || "{}") as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      obj = parsed as Record<string, unknown>;
-    }
-  } catch {
-    // Invalid JSON mid-edit — fall back to defaults rather than crashing.
-  }
-  const { enabled, k, ...rest } = obj;
+  const { enabled, k, ...rest } = looseObject(json);
   return {
     enabled: enabled === true,
     k: typeof k === "number" ? k : null,
@@ -421,25 +436,24 @@ function MemorySettings({
   };
 
   return (
-    <div>
-      <label
-        htmlFor="agent-memory-enabled"
-      >
-        <Checkbox
-          id="agent-memory-enabled"
-          checked={cfg.enabled}
-          onCheckedChange={(state) => setEnabled(state === true)}
-        />
-        <span>
-          <span>Remember past conversations</span>
-          <span>
-            When on, this agent recalls relevant past exchanges before each
-            reply and saves new ones after. Off by default — no extra cost until
-            enabled.
-          </span>
+    <label
+      htmlFor="agent-memory-enabled"
+      className={styles.toolRow}
+      data-field="memory"
+    >
+      <Checkbox
+        id="agent-memory-enabled"
+        checked={cfg.enabled}
+        onCheckedChange={(state) => setEnabled(state === true)}
+      />
+      <span className={styles.toolText}>
+        <span className={styles.toolName}>Remember past conversations</span>
+        <span className={styles.toolDesc}>
+          Before each reply it recalls related past exchanges, and saves new
+          ones after. Off by default, and costs nothing until you turn it on.
         </span>
-      </label>
-    </div>
+      </span>
+    </label>
   );
 }
 
@@ -464,9 +478,13 @@ function LlmSettings({
   };
 
   return (
-    <div>
-      <div>
-        <Label htmlFor="agent-llm-provider">Provider</Label>
+    <div className={styles.aiGrid}>
+      <div className={styles.field}>
+        <div className={styles.fieldHead}>
+          <Label htmlFor="agent-llm-provider" className={styles.label}>
+            AI service
+          </Label>
+        </div>
         <select
           id="agent-llm-provider"
           value={cfg.provider}
@@ -478,35 +496,44 @@ function LlmSettings({
             </option>
           ))}
         </select>
-        <p>
-          Which AI service answers for this agent.
-        </p>
+        <p className={styles.hint}>Which AI service answers for this agent.</p>
       </div>
-      <div>
-        <Label htmlFor="agent-llm-model">Model (optional)</Label>
+      <div className={styles.field}>
+        <div className={styles.fieldHead}>
+          <Label htmlFor="agent-llm-model" className={styles.label}>
+            Model
+          </Label>
+          <span className={styles.hint}>Optional</span>
+        </div>
         <Input
           id="agent-llm-model"
+          className={styles.mono}
           value={cfg.model}
           onChange={(e) => update({ model: e.target.value })}
-          placeholder="leave blank for the provider's default"
+          placeholder="The service’s default"
         />
       </div>
-      <div>
-        <Label htmlFor="agent-llm-temperature">
-          Creativity ({cfg.temperature.toFixed(2)})
-        </Label>
+      <div className={`${styles.field} ${styles.span}`}>
+        <div className={styles.fieldHead}>
+          <Label htmlFor="agent-llm-temperature" className={styles.label}>
+            Creativity
+          </Label>
+          <span className={styles.value}>{cfg.temperature.toFixed(2)}</span>
+        </div>
         <input
           id="agent-llm-temperature"
           type="range"
+          className={styles.range}
           min={0}
           max={1}
           step={0.05}
           value={cfg.temperature}
           onChange={(e) => update({ temperature: Number(e.target.value) })}
         />
-        <p>
-          Lower = precise and consistent. Higher = varied and creative.
-        </p>
+        <div className={styles.scale} aria-hidden="true">
+          <span>Precise, consistent</span>
+          <span>Varied, inventive</span>
+        </div>
       </div>
     </div>
   );
