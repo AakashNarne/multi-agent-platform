@@ -81,6 +81,34 @@ function applySnapshot(
   if (error) state.runError = error;
 }
 
+/**
+ * Fill in node statuses from a terminal event's summary. A fast run can finish
+ * before the socket subscribes, and pub/sub drops the per-node events sent
+ * before that; the terminal event's outputs/skipped/failed lists still name
+ * every node. A node that already has its own terminal status keeps it.
+ */
+function settleFromSummary(
+  state: WorkflowRunState,
+  payload: Record<string, unknown>,
+): void {
+  const isTerminal = (s: NodeRunStatus | undefined): boolean =>
+    s === "completed" || s === "failed" || s === "skipped";
+  const outputs = asStringMap(payload.outputs) ?? {};
+  for (const [nodeId, text] of Object.entries(outputs)) {
+    if (!isTerminal(state.nodeStatuses[nodeId])) state.nodeStatuses[nodeId] = "completed";
+    state.nodeOutputs[nodeId] ??= text;
+  }
+  for (const key of ["skipped", "failed"] as const) {
+    const ids = payload[key];
+    if (!Array.isArray(ids)) continue;
+    for (const id of ids) {
+      if (typeof id === "string" && !isTerminal(state.nodeStatuses[id])) {
+        state.nodeStatuses[id] = key;
+      }
+    }
+  }
+}
+
 export function deriveRunState(events: RunEvent[]): WorkflowRunState {
   const state = emptyState();
   for (const e of events) {
@@ -119,6 +147,7 @@ export function deriveRunState(events: RunEvent[]): WorkflowRunState {
         state.runStatus = "completed";
         const outputs = asStringMap(p.outputs);
         if (outputs) state.finalOutputs = outputs;
+        settleFromSummary(state, p);
         break;
       }
       case "run.failed": {
@@ -126,6 +155,7 @@ export function deriveRunState(events: RunEvent[]): WorkflowRunState {
         state.runError = asString(p.error);
         const outputs = asStringMap(p.outputs);
         if (outputs) state.finalOutputs = outputs;
+        settleFromSummary(state, p);
         break;
       }
       default:
