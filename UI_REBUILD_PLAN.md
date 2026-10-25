@@ -1,6 +1,6 @@
 # UI Rebuild Plan — in-product app (`frontend/`)
 
-Status: **draft, awaiting your OK.** Nothing in `frontend/src` has been touched yet.
+Status: **direction locked (instrument dials), Phase 0 done 2026-10-25.** Next up: Phase 2 foundations.
 Scope: `frontend/` only. Storefront comes after, on the same world.
 Product truth: `PRODUCT.md` (written 2026-10-25 from your answers). Direction: picked on the decision page (Phase 1).
 
@@ -17,7 +17,7 @@ Product truth: `PRODUCT.md` (written 2026-10-25 from your answers). Direction: p
 
 ---
 
-## Phase 0 — Clean slate  *(~10 min)*
+## Phase 0 — Clean slate  ✅ *(done: stash `sep17-restyle-discarded`, baseline typecheck/lint/build green, run-state fix commit 3771348)*
 
 You chose: throw away the uncommitted Sep 17 restyle, logic fixes included.
 
@@ -31,17 +31,15 @@ You chose: throw away the uncommitted Sep 17 restyle, logic fixes included.
 
 ---
 
-## Phase 1 — Lock the world  *(you, ~5 min)*
+## Phase 1 — Lock the world  ✅
 
-You steered away from the rolled options toward **animejs.com's world**: warm stone ground and charcoal sections, precise line-drawn machinery, mono callouts on leader lines, a dark timeline-scrubber pill with one red tick, and a DIN-like grotesque.
-
-Working translation, **"Agents are machines"**: each agent is drawn as a line-art mechanism built from its real parts (model = core, tools = modules, memory = disc stack, instructions = plate), with labelled callouts. The part an agent is using lights up while it runs. Run history is the scrubber.
-
-Two mockups are in progress: Overview on stone, Agents on charcoal. When you OK them, the direction contract gets written to the surface brief (`impeccable surface-brief write`).
-
-Guard (Gemini MAJOR): the metaphor never replaces plain words. Every drawing has a text equivalent ("Research Buddy · step 3 of 5 · searching the web"), and every action is a normal labelled button.
-
----
+**Chosen: the instrument-dial world** (your pick, the Agents mockup `.impeccable/mocks/decision/anime-agents.png`), steered from animejs.com.
+- Watching screens (Overview, Agents, Runs, Insights, canvas) sit on warm charcoal, and each agent's day is a 24-hour dial: run arcs, a moving now hand, a red progress arc while live.
+- Authoring screens (forms, dialogs) sit on warm stone.
+- The line-art machine view (`anime-overview.png`) is the agent detail page, which assembles on load and explodes as you scroll its sections.
+- Scroll storytelling is reserved for the storefront.
+- The direction contract is in `.impeccable/surfaces/frontend-src-app.md`.
+- Guard: every drawing has a plain-text equivalent, and actions are normal labelled buttons.
 
 ## Phase 2 — Foundations  *(~1 session)*
 
@@ -137,10 +135,11 @@ Skills: `animate`, `anime-react`, `anime-timeline`, `anime-svg`, `animation-perf
 
 ## Decisions needed
 
-1. **Direction**: OK the animejs-style mockups, or steer them.
-2. **Safety stash** in Phase 0: keep (default, both reviewers agree) or skip?
-3. **Dark/light**: ship the world's own split (stone for building, charcoal for watching), on semantic tokens so a full dark mode can be added later.
-4. **Run-state fix**: rewrite it fresh in Phase 0 (default, Gemini's blocker) or leave it out like you said?
+All resolved 2026-10-25:
+1. Direction: instrument dials ✅
+2. Stash kept as `stash@{0}` "sep17-restyle-discarded". Drop it with `git stash drop` whenever you like.
+3. Charcoal (watching) and stone (authoring), on semantic tokens.
+4. Run-state fix rewritten fresh (commit 3771348). Verified with a tsx script: fast-run, own-event-wins and running-to-failed cases.
 
 ## Review log
 - **Gemini (agy), CONDITIONAL APPROVAL:** accepted the blocker (run-state fix moves to Phase 0), Library moved earlier, motion built per component, semantic tokens, Tauri titlebar inset, workflow builder split into its own phase, `/dev/kit` kept lightweight.
