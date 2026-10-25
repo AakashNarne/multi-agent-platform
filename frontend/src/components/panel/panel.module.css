@@ -1,0 +1,419 @@
+/* Shared route furniture. Ruled sections, not boxes. */
+
+.route {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--gutter) var(--space-9);
+  display: grid;
+  gap: var(--space-7);
+}
+
+.band {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.bandHeader {
+  display: flex;
+  align-items: flex-end;
+  min-height: 44px;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--hair) solid var(--line);
+}
+.bandHeader h2 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+.bandMeta {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.bandBody {
+  min-width: 0;
+}
+.bandRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--space-7);
+}
+
+/* Fold: the top of a route. Headline, one line, figures, actions. */
+.fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-5) var(--space-7);
+  padding-top: var(--space-4);
+}
+.fold h1 {
+  font-size: clamp(32px, 3.6vw, var(--text-3xl));
+  font-weight: 500;
+  grid-column: 1;
+}
+.foldLede {
+  grid-column: 1;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  max-width: 62ch;
+}
+.foldFigures {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-7);
+  padding-top: var(--space-4);
+  border-top: var(--hair) solid var(--line);
+}
+.foldFigures dt {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.foldFigures dd {
+  font-family: var(--font-cond);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.foldActions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  gap: var(--space-2);
+  align-self: end;
+}
+@media (max-width: 760px) {
+  .fold {
+    grid-template-columns: 1fr;
+  }
+  .foldActions {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+.foldAction {
+  min-height: 36px;
+  padding: 0 16px;
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.foldAction:first-child {
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  border-color: var(--primary-bg);
+}
+.foldAction:first-child:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+/* Pane */
+.pane {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.paneHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--hair) solid var(--line);
+}
+.paneTitle {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.paneMeta {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+.paneSection {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+.paneSection + .paneSection {
+  border-top: var(--hair) solid var(--line);
+}
+.paneSectionHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Readout: label ........ value */
+.readout {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: 5px 0;
+  font-size: var(--text-sm);
+}
+.readoutLabel {
+  color: var(--ink-3);
+  flex: none;
+}
+.readoutLeader {
+  flex: 1;
+  border-bottom: 1px dotted var(--line-strong);
+  translate: 0 -3px;
+  min-width: 12px;
+}
+.readoutValue {
+  color: var(--ink);
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.readoutMono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.readoutGroup {
+  display: grid;
+}
+
+.cell {
+  display: grid;
+  gap: 2px;
+}
+.cellLabel {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.cellValue {
+  font-family: var(--font-cond);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: 1.1;
+}
+.cellHint {
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+/* Meter: a scale with ticks, not a progress bar. */
+.meter {
+  display: grid;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.meterHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.meterHead > :first-child {
+  color: var(--ink-2);
+}
+.meterFigure {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.meterScale {
+  position: relative;
+  height: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--line-strong) 0 1px,
+    transparent 1px 10%
+  );
+}
+.meterFill {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  height: 4px;
+  background: var(--ink);
+  transition: width var(--dur-long) var(--ease-out);
+}
+
+/* Toolbar */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+.segmentedLabel {
+  color: var(--ink-3);
+}
+.segmentedGroup {
+  display: inline-flex;
+  padding: 2px;
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.segmentedGroup > button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.segmentedGroup > button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.toolButton {
+  min-height: 30px;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: var(--space-5);
+  border-bottom: var(--hair) solid var(--line);
+}
+.tab {
+  position: relative;
+  padding: 0 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+}
+
+/* Split */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, var(--ratio, 1fr)) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+.splitV {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 960px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+.splitPane {
+  min-width: 0;
+}
+
+/* Tape: a live event log */
+.tape {
+  max-height: 520px;
+  overflow: auto;
+  border-top: var(--hair) solid var(--line);
+  font-size: var(--text-sm);
+}
+.tapeRow {
+  display: grid;
+  grid-template-columns: 8ch 10ch minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  padding: 7px 0;
+  border-bottom: var(--hair) solid var(--line);
+  align-items: baseline;
+}
+.tapeTime {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.tapePhase {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-2);
+}
+.tapeBody {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tapeFigure {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-3);
+}
+.muted .tapeBody {
+  color: var(--ink-3);
+}
+.accent .tapePhase {
+  color: var(--scheduled-text);
+}
+.danger .tapeBody,
+.danger .tapePhase {
+  color: var(--failed-text);
+}
+
+/* DataTable */
+.table {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+.table th {
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+  border-bottom: var(--hair) solid var(--line-strong);
+}
+.table td {
+  padding: 10px var(--space-3);
+  vertical-align: middle;
+}
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+}
+.right {
+  text-align: right;
+}
+.numeric {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.row[tabindex] {
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+.row[tabindex]:hover {
+  background: var(--ground-raised);
+}
+.row[aria-selected="true"] {
+  background: var(--ground-hover);
+  box-shadow: inset 2px 0 0 var(--ink);
+}
+.empty {
+  padding: var(--space-6) 0;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  border-top: var(--hair) solid var(--line);
+}

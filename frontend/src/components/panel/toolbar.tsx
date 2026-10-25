@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import styles from "@/components/panel/panel.module.css";
 
 /** The controls that live in a pane's header. */
 
@@ -8,7 +9,7 @@ export const ToolButton = React.forwardRef<
   HTMLButtonElement,
   React.ButtonHTMLAttributes<HTMLButtonElement>
 >(({ type = "button", ...props }, ref) => (
-  <button ref={ref} type={type} {...props} />
+  <button ref={ref} type={type} className={styles.toolButton} {...props} />
 ));
 ToolButton.displayName = "ToolButton";
 
@@ -28,9 +29,9 @@ export function Segmented<T extends string | number>({
   onChange: (v: T) => void;
 }): React.ReactElement {
   return (
-    <div>
-      <span>{label}</span>
-      <div role="group" aria-label={label}>
+    <div className={styles.segmented}>
+      <span className={styles.segmentedLabel}>{label}</span>
+      <div role="group" aria-label={label} className={styles.segmentedGroup}>
         {options.map((o) => (
           <button
             key={String(o.value)}

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import styles from "@/components/panel/panel.module.css";
 
 /**
  * Route layout primitives. Structure only: the hue system, the gutter, the
@@ -14,7 +15,7 @@ export function RouteShell({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  return <div>{children}</div>;
+  return <div className={styles.route}>{children}</div>;
 }
 
 /** A content-height section of a route, with an optional heading. */
@@ -28,14 +29,14 @@ export function Band({
   meta?: React.ReactNode;
 } & Omit<React.HTMLAttributes<HTMLElement>, "title">): React.ReactElement {
   return (
-    <section {...props}>
+    <section className={styles.band} {...props}>
       {title !== undefined || meta !== undefined ? (
-        <header>
+        <header className={styles.bandHeader}>
           {typeof title === "string" ? <h2>{title}</h2> : title}
-          {meta !== undefined ? <div>{meta}</div> : null}
+          {meta !== undefined ? <div className={styles.bandMeta}>{meta}</div> : null}
         </header>
       ) : null}
-      <div>{children}</div>
+      <div className={styles.bandBody}>{children}</div>
     </section>
   );
 }
@@ -46,5 +47,5 @@ export function BandRow({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  return <div>{children}</div>;
+  return <div className={styles.bandRow}>{children}</div>;
 }

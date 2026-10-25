@@ -1,0 +1,64 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  padding: 0 9px 0 8px;
+  border-radius: var(--radius-pill);
+  border: var(--hair) solid var(--line-strong);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--idle);
+  flex: none;
+}
+.ok {
+  color: var(--ok-text);
+  border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+}
+.ok .mark {
+  background: var(--ok);
+}
+.failed {
+  color: var(--failed-text);
+  border-color: color-mix(in srgb, var(--failed) 60%, transparent);
+}
+.failed .mark {
+  background: var(--failed);
+  border-radius: 1px;
+  transform: rotate(45deg);
+}
+.running {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--live) 70%, transparent);
+  background: color-mix(in srgb, var(--live) 14%, transparent);
+}
+.running .mark {
+  background: var(--live);
+  animation: pulse 1.4s var(--ease-in-out) infinite;
+}
+.queued {
+  color: var(--scheduled-text);
+  border-color: color-mix(in srgb, var(--scheduled) 50%, transparent);
+  border-style: dashed;
+}
+.queued .mark {
+  background: transparent;
+  border: 1.5px solid var(--scheduled);
+}
+.cancelled .mark {
+  background: transparent;
+  border: 1.5px solid var(--idle);
+}
+@keyframes pulse {
+  50% {
+    transform: scale(0.55);
+    opacity: 0.55;
+  }
+}

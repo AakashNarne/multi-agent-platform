@@ -1,0 +1,21 @@
+.skeleton {
+  min-height: 14px;
+  border-radius: var(--radius-xs);
+  background: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ink) 7%, transparent) 50%,
+      transparent 100%
+    )
+    0 0 / 200% 100% no-repeat,
+    color-mix(in srgb, var(--ink) 6%, transparent);
+  animation: sweep 1.6s var(--ease-in-out) infinite;
+}
+@keyframes sweep {
+  from {
+    background-position: 150% 0, 0 0;
+  }
+  to {
+    background-position: -50% 0, 0 0;
+  }
+}

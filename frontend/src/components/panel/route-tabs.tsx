@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import styles from "@/components/panel/panel.module.css";
 
 /**
  * The tab strip at the top of a route holding more than one view.
@@ -31,12 +32,13 @@ export function RouteTabs({
   onChange: (id: string) => void;
 }): React.ReactElement {
   return (
-    <div role="tablist">
+    <div role="tablist" className={styles.tabs}>
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           role="tab"
+          className={styles.tab}
           data-tab={tab.id}
           aria-selected={tab.id === value}
           onClick={() => onChange(tab.id)}

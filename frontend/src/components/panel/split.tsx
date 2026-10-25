@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import styles from "@/components/panel/panel.module.css";
 
 /**
  * Two panes, one after the other.
@@ -22,9 +23,9 @@ export function Split({
   label: string;
 }): React.ReactElement {
   return (
-    <div>
-      <div>{first}</div>
-      <div>{second}</div>
+    <div className={styles.split}>
+      <div className={styles.splitPane}>{first}</div>
+      <div className={styles.splitPane}>{second}</div>
     </div>
   );
 }

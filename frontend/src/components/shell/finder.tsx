@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { DESTINATIONS, type Destination } from "@/lib/nav/destinations";
 import { useAgents, useWorkflows, useTools, useRuns } from "@/lib/api/hooks";
+import styles from "@/components/shell/shell.module.css";
 
 
 /**
@@ -190,20 +191,11 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Find anything"
-    >
-      <button
-        type="button"
-        aria-label="Close finder"
-        onClick={onClose}
-      />
-      <div
-        data-finder-panel
-      >
+    <div role="dialog" aria-modal="true" aria-label="Find anything" className={styles.finder}>
+      <button type="button" aria-label="Close finder" onClick={onClose} className={styles.finderScrim} />
+      <div data-finder-panel data-ground="stone" className={styles.finderPanel}>
         <input
+          className={styles.finderInput}
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -211,9 +203,9 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
           placeholder="Search screens, agents, workflows, tools, runs…"
           aria-label="Search"
         />
-        <ul>
+        <ul className={styles.finderList}>
           {results.length === 0 ? (
-            <li>
+            <li className={styles.finderEmpty}>
               Nothing matches “{query}”.
             </li>
           ) : (
@@ -221,23 +213,16 @@ function FinderPanel({ onClose }: { onClose: () => void }): React.ReactElement {
               <li key={result.id}>
                 <button
                   type="button"
+                  className={styles.finderItem}
+                  data-active={i === cursor ? "true" : undefined}
                   onMouseEnter={() => setCursor(i)}
                   onClick={() => go(result)}
                 >
-                  <span>
-                    {KIND_LABEL[result.kind]}
+                  <span className={styles.finderKind}>{KIND_LABEL[result.kind]}</span>
+                  <span className={styles.finderText}>
+                    <span className={styles.finderTitle}>{result.title}</span>
+                    <span className={styles.finderDetail}>{result.detail}</span>
                   </span>
-                  <span>
-                    <span>
-                      {result.title}
-                    </span>
-                    <span>
-                      {result.detail}
-                    </span>
-                  </span>
-                  {i === cursor ? (
-                    null
-                  ) : null}
                 </button>
               </li>
             ))

@@ -3,39 +3,27 @@
 import * as React from "react";
 import { usePathname } from "next/navigation";
 
-import { Sidebar } from "@/components/shell/sidebar";
+import { BackendDown, TopBar } from "@/components/shell/top-bar";
 import { Finder } from "@/components/shell/finder";
-import { Rail } from "@/components/shell/rail";
+
+import styles from "./shell.module.css";
 
 /**
- * The app frame: a status rail, the primary navigation, and the work area.
- * The fixed-viewport layout went with the design reset, so the document
- * scrolls normally.
- *
- * The finder's open state lives here rather than in a store because exactly two
- * things open it — ⌘K and the sidebar button — and both are inside this tree.
+ * The app frame: one top bar, then the work area. The finder's open state
+ * lives here because exactly two things open it (⌘K and the bar's button).
  */
 export function Shell({ children }: { children: React.ReactNode }): React.ReactElement {
   const [finderOpen, setFinderOpen] = React.useState(false);
   const pathname = usePathname();
 
-  /*
-   * Hydration marker.
-   *
-   * Server-rendered markup is present and focusable long before React attaches
-   * its handlers, so a click that lands in that window moves focus and does
-   * nothing else. That is invisible to a human — nobody clicks that fast — and
-   * perfectly reproducible in a test runner, which is where it showed up: the
-   * finder's own specs clicked the button, got focus, and no dialog.
-   *
-   * Exposing the boundary is better than having every interaction test guess at
-   * it with a sleep, so the end-to-end suite waits on this attribute.
-   */
+  // The e2e suite waits on this: clicks before hydration only move focus.
   const [hydrated, setHydrated] = React.useState(false);
   React.useEffect(() => setHydrated(true), []);
 
-  // Navigating closes the finder. Without this, following a result leaves the
-  // panel open over the screen it just took you to.
+  React.useEffect(() => {
+    if ("__TAURI_INTERNALS__" in window) document.documentElement.dataset.tauri = "";
+  }, []);
+
   React.useEffect(() => {
     setFinderOpen(false);
   }, [pathname]);
@@ -55,18 +43,12 @@ export function Shell({ children }: { children: React.ReactNode }): React.ReactE
   const closeFinder = React.useCallback(() => setFinderOpen(false), []);
 
   return (
-    <div
-      data-hydrated={hydrated ? "true" : undefined}
-    >
-      <Rail />
-      <div>
-        <Sidebar onOpenFinder={openFinder} />
-        <main
-          data-scroll-root
-        >
-          {children}
-        </main>
-      </div>
+    <div className={styles.frame} data-hydrated={hydrated ? "true" : undefined}>
+      <TopBar onOpenFinder={openFinder} />
+      <BackendDown />
+      <main className={styles.main} data-scroll-root>
+        {children}
+      </main>
       <Finder open={finderOpen} onClose={closeFinder} />
     </div>
   );

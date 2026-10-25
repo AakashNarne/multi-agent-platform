@@ -2,10 +2,8 @@
 
 import * as React from "react";
 
-/**
- * One cell of a readout column: a label, its figure, and an optional hint.
- * Text only since the design reset.
- */
+import styles from "@/components/panel/panel.module.css";
+
 export function InstrumentReadout({
   label,
   value,
@@ -16,9 +14,10 @@ export function InstrumentReadout({
   hint?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div>
-      <span>{label}</span> <span>{value}</span>
-      {hint !== undefined ? <span> {hint}</span> : null}
+    <div className={styles.cell}>
+      <span className={styles.cellLabel}>{label}</span>
+      <span className={styles.cellValue}>{value}</span>
+      {hint !== undefined ? <span className={styles.cellHint}>{hint}</span> : null}
     </div>
   );
 }

@@ -1,9 +1,10 @@
-/**
- * A loading placeholder. It had a shimmer; the design reset removed it, so
- * this is an empty box that occupies the slot until content arrives.
- */
-export function Skeleton(
-  props: React.HTMLAttributes<HTMLDivElement>,
-): React.ReactElement {
-  return <div {...props} />;
+import { cx } from "@/lib/css";
+import styles from "./skeleton.module.css";
+
+/** Loading placeholder: a faint bar with a slow sweep (stilled under reduced motion). */
+export function Skeleton({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>): React.ReactElement {
+  return <div aria-hidden="true" className={cx(styles.skeleton, className)} {...props} />;
 }

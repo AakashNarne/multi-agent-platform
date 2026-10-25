@@ -1,0 +1,101 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--scrim);
+  animation: fade var(--dur-medium) var(--ease-out);
+}
+.surface {
+  position: fixed;
+  z-index: 51;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.25);
+  animation: rise var(--dur-medium) var(--ease-out);
+}
+.close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+}
+.close:hover {
+  background: var(--ground-hover);
+  color: var(--ink);
+}
+.header {
+  display: grid;
+  gap: 6px;
+  margin-bottom: var(--space-5);
+  padding-right: var(--space-6);
+}
+.title {
+  font-size: var(--text-xl);
+  font-weight: 500;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+}
+.description {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: var(--hair) solid var(--line);
+}
+
+.sheet {
+  position: fixed;
+  z-index: 51;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: min(560px, 100vw);
+  overflow: auto;
+  padding: var(--space-6);
+  border-left: var(--hair) solid var(--line);
+  box-shadow: -24px 0 64px -24px rgba(0, 0, 0, 0.5);
+  animation: slide var(--dur-medium) var(--ease-out);
+}
+.sheet[data-side="left"] {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: var(--hair) solid var(--line);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}

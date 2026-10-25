@@ -1,0 +1,86 @@
+.dial {
+  display: block;
+  overflow: visible;
+}
+.ring {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.face {
+  fill: var(--ground-sunken);
+}
+.tick {
+  stroke: var(--line-art);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.tickMajor {
+  stroke: var(--line-art);
+  stroke-width: 1.25;
+}
+.hourLabel {
+  font-family: var(--font-mono);
+  font-size: 7.5px;
+  fill: var(--ink-3);
+  letter-spacing: 0.04em;
+}
+.arc {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: butt;
+}
+.ok {
+  stroke: var(--ok);
+}
+.failed {
+  stroke: var(--failed);
+}
+.live {
+  stroke: var(--live);
+}
+.queued {
+  stroke: var(--scheduled);
+}
+.cancelled {
+  stroke: var(--idle);
+}
+.scheduled {
+  stroke: var(--scheduled);
+  stroke-dasharray: 2 2.5;
+  stroke-width: 3;
+  opacity: 0.85;
+}
+.hand {
+  stroke: var(--ink);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+.handTail {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+.hub {
+  stroke: var(--ground);
+  stroke-width: 2;
+}
+.hubText {
+  font-family: var(--font-cond);
+  font-weight: 600;
+  font-size: 11px;
+  fill: var(--charcoal-900);
+  letter-spacing: 0.02em;
+}
+.progress {
+  fill: none;
+  stroke: var(--live);
+  stroke-width: 2;
+}
+.progressTrack {
+  fill: none;
+  stroke: color-mix(in srgb, var(--live) 25%, transparent);
+  stroke-width: 2;
+}
+.liveDot {
+  fill: var(--live);
+}

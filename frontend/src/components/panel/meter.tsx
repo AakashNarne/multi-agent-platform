@@ -2,13 +2,9 @@
 
 import * as React from "react";
 
-/**
- * A labelled value and its share of the whole.
- *
- * The bar itself was visual and was removed in the design reset; the label and
- * the figure it annotated are data, so they stay as text. `barClassName` is
- * accepted and ignored.
- */
+import styles from "@/components/panel/panel.module.css";
+
+/** A quantity against its limit, drawn as a ruled scale with a filled bar. */
 export function Meter({
   label,
   value,
@@ -17,18 +13,22 @@ export function Meter({
 }: {
   label: React.ReactNode;
   value: number;
-  /** The largest value in the set. */
   max: number;
   barClassName?: string;
-  /** Overrides the right-hand figure when it is not just `value`. */
   figure?: React.ReactNode;
 }): React.ReactElement {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div>
-      <span>{label}</span>{" "}
-      <span>
-        {figure ?? value.toLocaleString()} of {max.toLocaleString()}
-      </span>
+    <div className={styles.meter}>
+      <div className={styles.meterHead}>
+        <span>{label}</span>
+        <span className={styles.meterFigure}>
+          {figure ?? value.toLocaleString()} of {max.toLocaleString()}
+        </span>
+      </div>
+      <div className={styles.meterScale} aria-hidden="true">
+        <span className={styles.meterFill} style={{ width: `${pct}%` }} />
+      </div>
     </div>
   );
 }

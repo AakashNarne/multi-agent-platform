@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import styles from "@/components/panel/panel.module.css";
 
 /**
  * A titled block. Semantics only — the visual treatment was removed in the
@@ -12,7 +13,7 @@ export function PaneTitle({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  return <span>{children}</span>;
+  return <span className={styles.paneTitle}>{children}</span>;
 }
 
 // `title` is widened from the DOM attribute (string) to a node, so a pane
@@ -26,11 +27,11 @@ interface PaneProps extends Omit<React.HTMLAttributes<HTMLElement>, "title"> {
 
 export const Pane = React.forwardRef<HTMLElement, PaneProps>(
   ({ title, meta, children, ...props }, ref) => (
-    <section ref={ref} {...props}>
+    <section ref={ref} className={styles.pane} {...props}>
       {title !== undefined || meta !== undefined ? (
-        <header>
+        <header className={styles.paneHeader}>
           {typeof title === "string" ? <PaneTitle>{title}</PaneTitle> : title}
-          {meta !== undefined ? <div>{meta}</div> : null}
+          {meta !== undefined ? <div className={styles.paneMeta}>{meta}</div> : null}
         </header>
       ) : null}
       <div>{children}</div>
@@ -50,9 +51,9 @@ export function PaneSection({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section>
-      <div>
-        <PaneTitle>{label}</PaneTitle>
+    <section className={styles.paneSection}>
+      <div className={styles.paneSectionHead}>
+        <span>{label}</span>
         {meta !== undefined ? <span>{meta}</span> : null}
       </div>
       {children}

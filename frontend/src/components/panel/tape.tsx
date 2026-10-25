@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import styles from "@/components/panel/panel.module.css";
 
 /**
  * An append-only log surface.
@@ -37,7 +38,7 @@ export function Tape({
   }, [tailKey]);
 
   return (
-    <div ref={ref} onScroll={onScroll}>
+    <div ref={ref} onScroll={onScroll} className={styles.tape}>
       {children}
     </div>
   );
@@ -49,20 +50,20 @@ export function TapeRow({
   phase,
   children,
   figure,
+  tone = "default",
 }: {
   time?: React.ReactNode;
   phase?: React.ReactNode;
   children: React.ReactNode;
   figure?: React.ReactNode;
-  /** Accepted and ignored. */
   tone?: "default" | "muted" | "accent" | "danger";
 }): React.ReactElement {
   return (
-    <div>
-      <span>{time}</span>
-      {phase !== undefined ? <span>{phase}</span> : null}
-      <span>{children}</span>
-      {figure !== undefined ? <span>{figure}</span> : null}
+    <div className={`${styles.tapeRow} ${tone !== "default" ? styles[tone] : ""}`}>
+      <span className={styles.tapeTime}>{time}</span>
+      <span className={styles.tapePhase}>{phase}</span>
+      <span className={styles.tapeBody}>{children}</span>
+      <span className={styles.tapeFigure}>{figure}</span>
     </div>
   );
 }

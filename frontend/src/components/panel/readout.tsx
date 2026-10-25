@@ -2,39 +2,36 @@
 
 import * as React from "react";
 
-/**
- * One labelled value. The dotted leader, the mono figures and the arrival
- * sequence were visual and were removed in the design reset.
- *
- * Deliberately a pair of <span>s rather than <dt>/<dd>: most call sites use a
- * Readout on its own rather than inside a ReadoutGroup, and a dt outside a dl
- * is invalid markup.
- */
+import styles from "@/components/panel/panel.module.css";
+
+/** A label, a dotted leader, a value: the instrument's way of printing a reading. */
 export function Readout({
   label,
   children,
+  leader = true,
+  mono = false,
 }: {
   label: React.ReactNode;
   children: React.ReactNode;
-  /** Accepted and ignored. */
   leader?: boolean;
-  /** Accepted and ignored. */
   mono?: boolean;
 }): React.ReactElement {
   return (
-    <div>
-      <span>{label}</span> <span>{children}</span>
+    <div className={styles.readout}>
+      <span className={styles.readoutLabel}>{label}</span>
+      {leader ? <span className={styles.readoutLeader} aria-hidden="true" /> : null}
+      <span className={mono ? `${styles.readoutValue} ${styles.readoutMono}` : styles.readoutValue}>
+        {children}
+      </span>
     </div>
   );
 }
 
-/** A column of readouts. */
 export function ReadoutGroup({
   children,
 }: {
   children: React.ReactNode;
-  /** Accepted and ignored. */
   animateKey?: string | number | null;
 }): React.ReactElement {
-  return <div>{children}</div>;
+  return <div className={styles.readoutGroup}>{children}</div>;
 }

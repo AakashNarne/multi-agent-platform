@@ -8,7 +8,7 @@
 
 import * as React from "react";
 
-import { Band } from "@/components/panel/route";
+import styles from "@/components/panel/panel.module.css";
 
 export interface FoldFigure {
   label: string;
@@ -28,12 +28,12 @@ export function Fold({
   children?: React.ReactNode;
 }): React.ReactElement {
   return (
-    <Band>
+    <header className={styles.fold}>
       <h1>{headline}</h1>
-      <p>{lede}</p>
+      <p className={styles.foldLede}>{lede}</p>
 
       {figures === undefined || figures.length === 0 ? null : (
-        <dl>
+        <dl className={styles.foldFigures}>
           {figures.map((figure) => (
             <div key={figure.label}>
               <dt>{figure.label}</dt>
@@ -43,8 +43,8 @@ export function Fold({
         </dl>
       )}
 
-      {actions === undefined ? null : <div>{actions}</div>}
-    </Band>
+      {actions === undefined ? null : <div className={styles.foldActions}>{actions}</div>}
+    </header>
   );
 }
 
@@ -55,7 +55,7 @@ export function FoldAction({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement>): React.ReactElement {
   return (
-    <button type="button" onClick={onClick} {...props}>
+    <button type="button" onClick={onClick} className={styles.foldAction} {...props}>
       {children}
     </button>
   );

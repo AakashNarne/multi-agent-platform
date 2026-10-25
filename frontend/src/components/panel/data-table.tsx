@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import styles from "@/components/panel/panel.module.css";
 
 /**
  * The dense table the app lists things in. Structure, selection and keyboard
@@ -41,15 +42,20 @@ export function DataTable<T>({
   label: string;
 }): React.ReactElement {
   if (rows.length === 0) {
-    return <div>{empty ?? "no rows"}</div>;
+    return <div className={styles.empty}>{empty ?? "Nothing here yet."}</div>;
   }
 
   return (
-    <table aria-label={label}>
+    <table aria-label={label} className={styles.table}>
       <thead>
         <tr>
           {columns.map((c) => (
-            <th key={c.key} scope="col">
+            <th
+              key={c.key}
+              scope="col"
+              style={c.width ? { width: c.width } : undefined}
+              className={c.align === "right" || c.numeric ? styles.right : undefined}
+            >
               {c.header ?? c.key}
             </th>
           ))}
@@ -74,10 +80,16 @@ export function DataTable<T>({
                   : undefined
               }
               tabIndex={onSelect ? 0 : undefined}
+              className={styles.row}
               aria-selected={onSelect ? selected : undefined}
             >
               {columns.map((c) => (
-                <td key={c.key}>{c.render(row)}</td>
+                <td
+                  key={c.key}
+                  className={[c.align === "right" || c.numeric ? styles.right : "", c.numeric ? styles.numeric : ""].join(" ").trim() || undefined}
+                >
+                  {c.render(row)}
+                </td>
               ))}
             </tr>
           );
