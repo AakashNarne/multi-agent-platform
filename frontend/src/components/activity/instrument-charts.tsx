@@ -14,7 +14,7 @@ import styles from "./charts.module.css";
 /* ------------------------------------------------------------ measure --- */
 
 /** Width of an element, tracked. Starts at `fallback` so the first paint has geometry. */
-export function useWidth<T extends HTMLElement>(fallback = 600): [React.RefObject<T>, number] {
+export function useWidth<T extends HTMLElement>(fallback = 600): [React.RefObject<T | null>, number] {
   const ref = React.useRef<T>(null);
   const [width, setWidth] = React.useState(fallback);
   React.useEffect(() => {

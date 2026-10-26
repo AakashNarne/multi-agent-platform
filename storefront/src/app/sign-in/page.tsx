@@ -10,7 +10,7 @@ import { Eyebrow } from "@/components/layout/section-header";
 import { signIn } from "../../../auth";
 
 interface SignInPageProps {
-  searchParams: { error?: string };
+  searchParams: Promise<{ error?: string }>;
 }
 
 async function handleSignIn(formData: FormData): Promise<void> {
@@ -37,10 +37,11 @@ async function handleSignIn(formData: FormData): Promise<void> {
   }
 }
 
-export default function SignInPage({
+export default async function SignInPage({
   searchParams,
-}: SignInPageProps): React.ReactElement {
-  const hasError = searchParams.error === "credentials";
+}: SignInPageProps): Promise<React.ReactElement> {
+  const { error } = await searchParams;
+  const hasError = error === "credentials";
 
   return (
     <Section>

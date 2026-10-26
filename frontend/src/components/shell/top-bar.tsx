@@ -9,6 +9,13 @@ import { useAgents, useHealth, useRuns, useTriggers, useWorkflows } from "@/lib/
 
 import styles from "./shell.module.css";
 
+/**
+ * Trig results can differ in the last float digit between Node (SSR) and the
+ * browser, which React 19 reports as a hydration attribute mismatch. Three
+ * decimals is far below a device pixel at this size.
+ */
+const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+
 /** The product mark: a small dial with one rust tick at the top. */
 export function Mark({ className }: { className?: string }): React.ReactElement {
   return (
@@ -20,10 +27,10 @@ export function Mark({ className }: { className?: string }): React.ReactElement 
         return (
           <line
             key={i}
-            x1={12 + r0 * Math.sin(a)}
-            y1={12 - r0 * Math.cos(a)}
-            x2={12 + 9.4 * Math.sin(a)}
-            y2={12 - 9.4 * Math.cos(a)}
+            x1={r3(12 + r0 * Math.sin(a))}
+            y1={r3(12 - r0 * Math.cos(a))}
+            x2={r3(12 + 9.4 * Math.sin(a))}
+            y2={r3(12 - 9.4 * Math.cos(a))}
             stroke={i === 0 ? "var(--rust)" : "currentColor"}
             strokeWidth={i === 0 ? 1.8 : 1}
           />

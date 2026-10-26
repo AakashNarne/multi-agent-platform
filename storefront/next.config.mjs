@@ -1,11 +1,17 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+import { withSentryConfig } from "@sentry/nextjs/config";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  // Required on Next 14.x for instrumentation.ts to run (default-on in Next 15).
-  experimental: { instrumentationHook: true },
+  // Pin the tracing root to this app; a stray lockfile higher up the tree
+  // otherwise makes Next infer the wrong workspace root.
+  outputFileTracingRoot: here,
 };
 
 export default withSentryConfig(nextConfig, {
@@ -13,5 +19,7 @@ export default withSentryConfig(nextConfig, {
   project: "javascript-nextjs",
   silent: !process.env.CI,
   widenClientFileUpload: true,
-  disableLogger: true,
+  webpack: {
+    treeshake: { removeDebugLogging: true },
+  },
 });

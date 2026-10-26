@@ -6,14 +6,15 @@ import { Section } from "@/components/layout/section";
 import { SectionHeader, Eyebrow } from "@/components/layout/section-header";
 
 interface PageProps {
-  searchParams: { ids?: string; paid?: string };
+  searchParams: Promise<{ ids?: string; paid?: string }>;
 }
 
-export default function ThanksPage({
+export default async function ThanksPage({
   searchParams,
-}: PageProps): React.ReactElement {
-  const ids = (searchParams.ids ?? "").split(",").filter(Boolean);
-  const paid = searchParams.paid === "1";
+}: PageProps): Promise<React.ReactElement> {
+  const sp = await searchParams;
+  const ids = (sp.ids ?? "").split(",").filter(Boolean);
+  const paid = sp.paid === "1";
 
   return (
     <Section>

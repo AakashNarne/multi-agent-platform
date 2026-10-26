@@ -7,11 +7,11 @@ import { NextResponse } from "next/server";
 import { adminFetch, type AdminListing } from "@/lib/admin";
 
 interface Params {
-  params: { id: string; action: string };
+  params: Promise<{ id: string; action: string }>;
 }
 
 export async function POST(req: Request, { params }: Params): Promise<Response> {
-  const { id, action } = params;
+  const { id, action } = await params;
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json({ error: "unknown_action" }, { status: 400 });
   }

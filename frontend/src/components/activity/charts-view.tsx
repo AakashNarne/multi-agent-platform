@@ -52,7 +52,7 @@ export function ChartsView(): React.ReactElement {
   const data = stats.data;
   const ready = data !== undefined && day.data !== undefined;
 
-  const root: React.RefObject<HTMLDivElement> = useAnimeScope<HTMLDivElement>(
+  const root: React.RefObject<HTMLDivElement | null> = useAnimeScope<HTMLDivElement>(
     ({ reduced }) => {
       const el = root.current;
       if (reduced || !ready || el === null) return;

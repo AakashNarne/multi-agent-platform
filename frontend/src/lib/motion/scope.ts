@@ -14,7 +14,7 @@ import { prefersReducedMotion } from "./reduced";
 export function useAnimeScope<T extends HTMLElement | SVGElement>(
   setup: (ctx: { reduced: boolean; scope: Scope }) => void,
   deps: React.DependencyList,
-): React.RefObject<T> {
+): React.RefObject<T | null> {
   const root = React.useRef<T>(null);
   React.useEffect(() => {
     if (root.current === null) return;

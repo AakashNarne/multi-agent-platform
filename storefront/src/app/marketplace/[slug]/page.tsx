@@ -11,13 +11,14 @@ import { AddToCartButton } from "@/components/add-to-cart-button";
 import { formatPrice, getListingBySlug } from "@/lib/api";
 
 interface PageProps {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: PageProps) {
-  const listing = await getListingBySlug(params.slug);
+  const { slug } = await params;
+  const listing = await getListingBySlug(slug);
   if (!listing) return { title: "Not found" };
   return {
     title: `${listing.name} — Marketplace`,
@@ -30,7 +31,8 @@ export async function generateMetadata({ params }: PageProps) {
 export default async function ListingDetailPage({
   params,
 }: PageProps): Promise<React.ReactElement> {
-  const listing = await getListingBySlug(params.slug);
+  const { slug } = await params;
+  const listing = await getListingBySlug(slug);
   if (!listing || listing.status !== "approved") {
     notFound();
   }

@@ -7,3 +7,6 @@ Sentry.init({
   enableLogs: true,
   tracesSampleRate: 1.0,
 });
+
+// Lets Sentry instrument App Router navigations (Next 15.3+).
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

@@ -1,16 +1,26 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { withSentryConfig } from "@sentry/nextjs/config";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  // Next 15 infers the tracing root from the nearest lockfile and picks up a
+  // stray ~/package-lock.json, which nests server.js under
+  // .next/standalone/<abs path>/ and breaks the Tauri bundle mapping
+  // (`../.next/standalone/` -> `frontend/`). Pin it to this package.
+  outputFileTracingRoot: here,
   // Verification builds must not overwrite the dev server's chunk manifest in
   // `.next` while `pnpm dev` is serving :3000 — the running app goes unstyled.
   // `NEXT_DIST_DIR=.next-check pnpm build` sends the output elsewhere.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   reactStrictMode: true,
   poweredByHeader: false,
-  // Required on Next 14.x for instrumentation.ts to run (default-on in Next 15).
-  experimental: { instrumentationHook: true },
+  // instrumentation.ts is stable and on by default since Next 15 — the old
+  // `experimental.instrumentationHook` flag is gone (Next 15 warns on it).
   // The browser hits the FastAPI backend directly on the customer's machine. In
   // dev we don't proxy through Next — keeping the network path identical to
   // production simplifies CORS reasoning and matches how the dev dashboard
@@ -35,7 +45,7 @@ const nextConfig = {
     { source: "/automations", destination: "/schedules", permanent: true },
   ],
 
-  // typedRoutes is intentionally OFF for now. Next 14.2.x has a known issue
+  // typedRoutes is intentionally OFF for now. Next 14.2.x had a known issue
   // where <Link> to an absolute URL (e.g. the localhost:8000 reference in the
   // dashboard) throws during prefetch and unmounts the tree. Reintroduce in
   // phase 9 once we route everything internally.
@@ -46,5 +56,5 @@ export default withSentryConfig(nextConfig, {
   project: "javascript-nextjs",
   silent: !process.env.CI,
   widenClientFileUpload: true,
-  disableLogger: true,
+  webpack: { treeshake: { removeDebugLogging: true } },
 });

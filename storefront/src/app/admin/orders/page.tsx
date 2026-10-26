@@ -6,7 +6,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { adminFetch, type AdminOrder } from "@/lib/admin";
 
 interface PageProps {
-  searchParams: { status?: string };
+  searchParams: Promise<{ status?: string }>;
 }
 
 const FILTERS = ["all", "paid", "pending", "refunded", "failed"] as const;
@@ -21,8 +21,9 @@ function dollars(cents: number): string {
 export default async function AdminOrdersPage({
   searchParams,
 }: PageProps): Promise<React.ReactElement> {
-  const status = (FILTERS as readonly string[]).includes(searchParams.status ?? "")
-    ? (searchParams.status ?? "all")
+  const { status: rawStatus } = await searchParams;
+  const status = (FILTERS as readonly string[]).includes(rawStatus ?? "")
+    ? (rawStatus ?? "all")
     : "all";
   const query = status !== "all" ? `?status=${status}` : "";
 
