@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { Label } from "@/components/ui/label";
-
+import styles from "./field.module.css";
 
 /**
  * Label + control + help/error, wired together.
@@ -35,7 +35,7 @@ export function Field({
   const messageId = error || hint ? `${id}-message` : undefined;
 
   return (
-    <div>
+    <div className={styles.field}>
       <Label htmlFor={id}>{label}</Label>
       {children({
         id,
@@ -43,11 +43,11 @@ export function Field({
         "aria-invalid": error ? true : undefined,
       })}
       {error ? (
-        <p id={messageId} role="alert">
+        <p id={messageId} role="alert" className={`${styles.message} ${styles.error}`}>
           {error}
         </p>
       ) : hint ? (
-        <p id={messageId}>
+        <p id={messageId} className={styles.message}>
           {hint}
         </p>
       ) : null}

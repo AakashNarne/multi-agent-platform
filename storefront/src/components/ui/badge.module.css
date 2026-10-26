@@ -1,0 +1,27 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 20px;
+  padding: 0 var(--space-2);
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-mono);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Colour only for state: teal is ok, rust is failed. */
+.ok {
+  border-color: var(--ok);
+  color: var(--ok-text);
+}
+
+.failed {
+  border-color: var(--failed);
+  color: var(--failed-text);
+}

@@ -1,0 +1,305 @@
+.bar {
+  --nav-h: 64px;
+  --nav-gutter: 64px;
+
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  height: var(--nav-h);
+  border-bottom: var(--hair) solid transparent;
+  background: transparent;
+  color: var(--ink);
+  transition: background-color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+
+/* Past 8px of scroll (data-scrolled is flipped from a scroll listener), or
+   while the phone sheet is open: the current ground at 85%, blurred, ruled. */
+.bar[data-scrolled],
+.bar[data-open] {
+  background: color-mix(in srgb, var(--ground) 85%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border-bottom-color: var(--line);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  height: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: var(--nav-gutter);
+}
+
+/* ------------------------------------------------------------- skip --- */
+
+.skip {
+  position: fixed;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 60;
+  padding: var(--space-2) var(--space-4);
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transform: translateY(calc(-100% - var(--space-4)));
+}
+
+.skip:focus-visible {
+  transform: none;
+}
+
+/* ------------------------------------------------------------ brand --- */
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: var(--radius-xs);
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.mark {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ links --- */
+
+.menu {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.links,
+.secondary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.links {
+  margin-left: var(--space-6);
+}
+
+.secondary {
+  margin-left: auto;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--radius-xs);
+  transition: color var(--dur-short) var(--ease-out);
+}
+
+.link:hover {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.link[aria-current="page"] {
+  color: var(--ink);
+}
+
+.link:focus-visible,
+.brand:focus-visible,
+.menuButton:focus-visible,
+.download:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.label {
+  position: relative;
+  display: inline-block;
+  padding-block: var(--space-1);
+}
+
+/* The rule under the active route; hover previews it. */
+.label::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--hair);
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.link:hover .label::after,
+.link[aria-current="page"] .label::after {
+  transform: scaleX(1);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------- actions --- */
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+}
+
+.download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: var(--hair) solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.download:hover {
+  background: var(--primary-hover);
+  color: var(--primary-ink);
+  text-decoration: none;
+}
+
+.menuButton {
+  display: none;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------ breakpoints --- */
+
+@media (max-width: 1023px) {
+  .bar {
+    --nav-gutter: 32px;
+  }
+
+  .links,
+  .secondary {
+    gap: var(--space-4);
+  }
+
+  .links {
+    margin-left: var(--space-4);
+  }
+}
+
+/* Phones: links, cart and sign in fold into a sheet under the bar. The sheet
+   is absolute inside the header (backdrop-filter makes the header the
+   containing block for fixed descendants anyway). Download stays in the bar. */
+@media (max-width: 767px) {
+  .bar {
+    --nav-gutter: 24px;
+  }
+
+  .inner {
+    gap: var(--space-3);
+  }
+
+  .brand {
+    margin-right: auto;
+    font-size: var(--text-base);
+  }
+
+  .menuButton {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    max-height: calc(100dvh - var(--nav-h));
+    overflow-y: auto;
+    padding: var(--space-2) var(--nav-gutter) var(--space-5);
+    background: var(--ground);
+    border-bottom: var(--hair) solid var(--line);
+  }
+
+  .menu[data-open="true"] {
+    display: flex;
+  }
+
+  .links,
+  .secondary {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-left: 0;
+  }
+
+  .secondary {
+    margin-top: var(--space-4);
+    padding-top: var(--space-2);
+    border-top: var(--hair) solid var(--line);
+  }
+
+  .menu .link {
+    display: flex;
+    min-height: 52px;
+    font-size: var(--text-md);
+    color: var(--ink);
+  }
+
+  .menu li + li .link {
+    border-top: var(--hair) solid var(--line);
+  }
+}
+
+/* Reduced motion: the bar and everything on it changes state without easing. */
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .bar *,
+  .skip {
+    transition: none !important;
+  }
+}

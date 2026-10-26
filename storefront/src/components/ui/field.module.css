@@ -1,0 +1,14 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.message {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.error {
+  color: var(--failed-text);
+}
