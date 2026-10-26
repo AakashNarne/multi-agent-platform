@@ -1,0 +1,30 @@
+/* ==========================================================================
+   Marketplace List Page Layout
+   Ground: stone (default)
+   Container: max 1440px, 64px gutters (24px phones), 128px top padding below 64px nav
+   ========================================================================== */
+
+.page {
+  background: var(--ground);
+  color: var(--ink);
+  min-height: calc(100vh - 64px);
+}
+
+.container {
+  max-width: 1440px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 64px;
+  padding-right: 64px;
+  padding-top: 128px;
+  padding-bottom: 128px;
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding-left: 24px;
+    padding-right: 24px;
+    padding-top: 64px;
+    padding-bottom: 64px;
+  }
+}

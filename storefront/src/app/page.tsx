@@ -1,124 +1,71 @@
-import Link from "next/link";
+import { Chapter } from "@/components/landing/Chapter";
+import { Hero } from "@/components/landing/Hero";
+import { RunSection } from "@/components/landing/RunSection";
+import styles from "./page.module.css";
 
-import { Section } from "@/components/layout/section";
-import { SectionHeader, Eyebrow } from "@/components/layout/section-header";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardTitle } from "@/components/ui/card";
-
+/*
+ * Static landing layout. Every chapter is a <section data-chapter> with a copy slot and a
+ * figure slot, in normal document flow. This is what JS-off, reduced-motion and phones get;
+ * the scroll stage is layered on top of it later.
+ */
 export default function LandingPage(): React.ReactElement {
   return (
-    <>
-      {/* ---------------------------------------------------------- hero -- */}
-      <Section>
-        <p>Self-hostable · one-time purchase</p>
+    // globals.css only drops main's top padding for a direct child marked data-under-nav.
+    <div className={styles.page} data-under-nav>
+      <Hero />
 
-        <h1>Build AI agents. Run them on your machine. Sell them to others.</h1>
+      <Chapter
+        chapter="role"
+        index="01 / 05"
+        heading="Give it a job."
+        copy="An agent starts as a job description in plain words: “every morning, read these three sites and write me a summary.” Give it a name, a role and a few goals, and the setup is done."
+        figureSide="right"
+        figureTitle="The machine with its role nameplate slid out"
+      />
+      <Chapter
+        chapter="tools"
+        index="02 / 05"
+        heading="Hand it tools."
+        copy="Choose what it may use: web search, web pages, Python, SQL, and reading and writing files in a folder you set aside. It can’t touch anything you haven’t handed it."
+        figureSide="left"
+        figureTitle="The machine with its four tool cartridges slid out"
+      />
+      <Chapter
+        chapter="memory"
+        index="03 / 05"
+        heading="It remembers."
+        copy="Turn memory on and the agent keeps the useful facts from each run, like your preferences or the project you’re in the middle of, and starts the next run with them. It saves what’s worth keeping, not the whole conversation."
+        figureSide="right"
+        figureTitle="The machine with its memory drum lifted clear"
+      />
+      <Chapter
+        chapter="model"
+        index="04 / 05"
+        heading="Your computer is the brain."
+        copy="By default the thinking happens on your own machine through Ollama: no account, nothing sent anywhere. If one agent needs a cloud model, you can pick a provider for that agent and leave the rest local."
+        figureSide="left"
+        figureTitle="The machine with its model core lifted clear and lit"
+      />
+      <Chapter
+        chapter="schedule"
+        index="05 / 05"
+        heading="It wakes up on time."
+        copy="Set a schedule, like every day at 07:00, or let a webhook start it when something happens. You can also just run it once. Either way it does the job and leaves the result in your folder."
+        figureSide="right"
+        figureTitle="The machine with its schedule wheel set to 07:00"
+      />
 
-        <p>
-          A complete multi-agent platform you own outright. Run one install
-          script, build agents in a visual editor, and ship workflows to a
-          two-sided marketplace. No SaaS, no per-seat fees, no data leaving your
-          laptop.
-        </p>
+      <RunSection />
 
-        <div>
-          <Button variant="accent" size="lg" asChild>
-            <Link href="/pricing">See pricing</Link>
-          </Button>
-          <Button variant="outline" size="lg" asChild>
-            <Link href="/sign-in">Sign in</Link>
-          </Button>
-        </div>
-      </Section>
-
-      {/* -------------------------------------------------- value props -- */}
-      <Section>
-        <ValueProp
-          title="Visual agent builder"
-          body="Form-driven create and edit, a tool picker covering web fetch, a Python sandbox and SQL, plus memory and model settings. Live event tail while it runs."
-        />
-        <ValueProp
-          title="Workflow DAGs"
-          body="Drag agents onto a canvas and wire them with conditional edges. A shared scratchpad threads each output into the next node, with per-node status as it runs."
-        />
-        <ValueProp
-          title="Triggers and scheduling"
-          body="Cron schedules and webhook entry points out of the box. The scheduler runs in-process; webhook tokens are generated server-side."
-        />
-      </Section>
-
-      {/* ------------------------------------------------- how it works -- */}
-      <Section>
-        <SectionHeader
-          eyebrow="How it works"
-          title="Three steps and you're orchestrating."
-        />
-
-        <ol>
-          <Step
-            n={1}
-            title="Install"
-            body="One-time download, then one install script. It sets up Postgres, Redis and Ollama as services on your own machine — no containers, no cloud account."
-          />
-          <Step
-            n={2}
-            title="Build"
-            body="Open the in-product UI, create an agent, drop it into a workflow on the canvas. Tools, memory and conditional edges are all configurable from there."
-          />
-          <Step
-            n={3}
-            title="Ship"
-            body="Put it on a cron, expose it as a webhook, or sell the template on the marketplace. We keep 17% of a marketplace sale; your cut is 83%, paid out through Stripe."
-          />
-        </ol>
-      </Section>
-
-      {/* ----------------------------------------------------------- CTA -- */}
-      <Section>
-        <h2>Own the platform. Skip the per-seat tax.</h2>
-        <p>
-          $10 for the Basic license. Another $15 for Pro if you want to publish
-          marketplace listings. That is the whole price list.
-        </p>
-        <div>
-          <Button variant="accent" size="lg" asChild>
-            <Link href="/pricing">Pricing</Link>
-          </Button>
-        </div>
-      </Section>
-    </>
-  );
-}
-
-function ValueProp({
-  title,
-  body,
-}: {
-  title: string;
-  body: string;
-}): React.ReactElement {
-  return (
-    <Card>
-      <CardTitle>{title}</CardTitle>
-      <CardBody>{body}</CardBody>
-    </Card>
-  );
-}
-
-function Step({
-  n,
-  title,
-  body,
-}: {
-  n: number;
-  title: string;
-  body: string;
-}): React.ReactElement {
-  return (
-    <li>
-      <Eyebrow>0{n}.</Eyebrow>
-      <div>{title}</div>
-      <p>{body}</p>
-    </li>
+      {/* Placeholders for later tasks. Do not build here; each task fills in its own section. */}
+      {/* chain: several machines wired into a workflow (charcoal) */}
+      <section id="chain" data-chapter="chain" data-ground="charcoal" />
+      {/* yours: "stays on your machine" spec sheet (stone) */}
+      <section id="yours" data-chapter="yours" data-ground="stone" />
+      {/* market: marketplace teaser (stone) */}
+      <section id="market" data-chapter="market" data-ground="stone" />
+      {/* close: final download call (charcoal) */}
+      <section id="close" data-chapter="close" data-ground="charcoal" />
+    </div>
   );
 }

@@ -1,0 +1,115 @@
+/* Static chapter layout (the base for JS-off, reduced motion and phones).
+   Copy block + figure slot; hairline rule above; left-aligned asymmetric grid. */
+
+.section {
+  background: var(--ground);
+  color: var(--ink);
+  border-top: var(--hair) solid var(--line);
+  padding-block: 128px;
+  overflow-x: clip;
+}
+
+.container {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 24px;
+  display: grid;
+  gap: 48px;
+  align-items: center;
+}
+
+.index {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-mono);
+  color: var(--ink-3);
+}
+
+.heading {
+  margin-top: 20px;
+  font-size: clamp(36px, 4vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.body {
+  max-width: 400px;
+  margin-top: 24px;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.figure {
+  margin: 0;
+  min-width: 0;
+}
+
+/* Callout text is in SVG units (viewBox 1220 wide). It has to read at >= 12px on screen,
+   so the unit size is raised in step with the rendered width of the drawing:
+   stacked, the drawing is the container width (>= 896px from 1024px); side by side it is 70%. */
+.machine {
+  --machine-callout-size: 16.5px;
+  width: 100%;
+}
+
+/* Phones and small tablets: the drawing is too small for 12px callouts; the copy beside it
+   says the same thing, so they are dropped here. */
+@media (max-width: 1023px) {
+  .machine :global([data-callout]) {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .section {
+    padding-block: 128px;
+  }
+  .container {
+    padding-inline: 64px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .container {
+    gap: 0;
+  }
+  .container {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+  }
+  [data-figure-side="left"] .container {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  }
+  [data-figure-side="left"] .copy {
+    order: 2;
+    padding-left: 48px;
+  }
+  [data-figure-side="left"] .figure {
+    order: 1;
+  }
+  .machine {
+    --machine-callout-size: 16px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .machine {
+    --machine-callout-size: 16px;
+  }
+}
+
+@media (max-width: 767px) {
+  .section {
+    padding-block: 96px;
+  }
+
+  /* The drawing only fills the middle of its box (callouts are dropped here), so crop in. */
+  .figure {
+    overflow: hidden;
+  }
+  .machine {
+    width: 170%;
+    max-width: none;
+    margin-left: -35%;
+  }
+}

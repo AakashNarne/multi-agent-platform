@@ -1,0 +1,10 @@
+/* Page-level only. Each landing section styles itself in components/landing/. */
+
+.page {
+  overflow-x: clip;
+}
+
+/* The anchor target for "See it run" must clear the fixed 64px nav. */
+.page :where(section[id]) {
+  scroll-margin-top: 64px;
+}

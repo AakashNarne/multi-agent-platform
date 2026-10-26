@@ -1,0 +1,122 @@
+/* First viewport: stone ground, machine centre-right (~65%), hook lower-left.
+   The section sits under the transparent nav (data-under-nav removes main's top padding). */
+
+.hero {
+  position: relative;
+  min-height: max(760px, 100svh);
+  background: var(--ground);
+  color: var(--ink);
+  overflow: clip;
+}
+
+.inner {
+  position: relative;
+  max-width: 1440px;
+  min-height: inherit;
+  margin-inline: auto;
+  padding: 128px 24px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.headline {
+  max-width: 8.4em;
+  font-size: clamp(44px, 5.4vw, 80px);
+  line-height: 0.96;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.headline span {
+  display: block;
+  color: var(--ink-3);
+}
+
+.sub {
+  max-width: 480px;
+  margin-top: 24px;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.platforms {
+  margin-top: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-mono);
+  color: var(--ink-3);
+}
+
+.figure {
+  position: relative;
+  z-index: 0;
+  margin: 0;
+}
+
+.machine {
+  --machine-callout-size: 12px;
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .inner {
+    padding-inline: 64px;
+    padding-bottom: 96px;
+    justify-content: flex-end;
+  }
+
+  /* The assembled machine only fills ~37% of the drawing's 1220-unit width (the rest is the
+     callout columns, empty in this pose), so the SVG is drawn at ~111vw and positioned so the
+     machine itself sits centre-right. The section clips the empty margins; the drawing is
+     centred on the hero's height so its empty top doesn't push the machine down. */
+  .figure {
+    position: absolute;
+    z-index: 0;
+    top: 50%;
+    left: 25.5vw;
+    width: min(92vw, 1460px);
+    transform: translateY(-60%);
+  }
+}
+
+@media (min-width: 1760px) {
+  .figure {
+    left: calc(50% - 350px);
+  }
+}
+
+@media (max-width: 767px) {
+  .inner {
+    padding-top: 112px;
+    padding-bottom: 64px;
+  }
+
+  /* Copy first, then the machine, cropped to the part of the drawing that has anything in it. */
+  .figure {
+    overflow: hidden;
+  }
+  .machine {
+    width: 175%;
+    max-width: none;
+    margin-left: -37.5%;
+    margin-top: -22vw;
+  }
+}
