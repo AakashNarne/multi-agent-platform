@@ -14,7 +14,7 @@ import styles from "./charts.module.css";
 /* ------------------------------------------------------------ measure --- */
 
 /** Width of an element, tracked. Starts at `fallback` so the first paint has geometry. */
-export function useWidth<T extends HTMLElement>(fallback = 600): [React.RefObject<T | null>, number] {
+function useWidth<T extends HTMLElement>(fallback = 600): [React.RefObject<T | null>, number] {
   const ref = React.useRef<T>(null);
   const [width, setWidth] = React.useState(fallback);
   React.useEffect(() => {
@@ -31,7 +31,7 @@ export function useWidth<T extends HTMLElement>(fallback = 600): [React.RefObjec
 }
 
 /** Rounds up to 1, 2 or 5 × 10^n so axis ticks land on readable numbers. */
-export function niceMax(v: number): number {
+function niceMax(v: number): number {
   if (v <= 0) return 1;
   const mag = 10 ** Math.floor(Math.log10(v));
   const n = v / mag;

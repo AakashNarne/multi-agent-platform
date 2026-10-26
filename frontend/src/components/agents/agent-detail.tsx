@@ -23,7 +23,7 @@ import {
 } from "@/components/runs/run-status";
 import { Button } from "@/components/ui/button";
 import { AgentMachine } from "@/components/agents/agent-machine";
-import { TOOL_LABELS } from "@/components/agents/agent-form";
+import { TOOL_LABELS } from "@/components/agents/tool-labels";
 import { BackLink } from "@/components/agents/back-link";
 import { useAgentMemories, useRunsByAgent, useTools } from "@/lib/api/hooks";
 import type { AgentRead, RunRead } from "@/lib/api/types";

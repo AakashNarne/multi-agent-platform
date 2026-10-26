@@ -137,7 +137,3 @@ export function AgentNode({ data }: NodeProps): React.ReactElement {
     </div>
   );
 }
-
-export const nodeTypes = {
-  agentNode: AgentNode,
-} as const;
