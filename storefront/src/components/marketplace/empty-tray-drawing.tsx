@@ -319,10 +319,10 @@ export function EmptyTrayDrawing(): ReactElement {
         className={styles.trayLeader}
       />
       <text x={elbowX + 6} y={elbowY - 8} className={styles.trayCalloutMono}>
-        BAY 02 // CARTRIDGE BAY
+        Empty shelf
       </text>
       <text x={elbowX + 6} y={elbowY + 12} className={styles.trayCalloutSub}>
-        VACANT · AWAITING PRO ARTIFACT
+        Awaiting a Pro listing
       </text>
 
       {/* Leader line 2: Chassis note */}

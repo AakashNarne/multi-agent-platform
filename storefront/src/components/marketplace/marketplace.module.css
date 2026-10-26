@@ -46,22 +46,14 @@
   gap: var(--space-2);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .headerIndexTag {
   color: var(--ochre-ink);
   font-weight: 500;
-}
-
-.headerTagDot {
-  color: var(--ink-3);
-}
-
-.headerTagText {
-  color: var(--ink-2);
 }
 
 .headerTitle {
@@ -89,10 +81,9 @@
 .headerIndex {
   display: flex;
   flex-direction: column;
-  border: var(--hair) solid var(--line);
-  background: var(--ground-sunken);
-  padding: var(--space-4);
-  border-radius: var(--radius-sm);
+  border-top: var(--hair) solid var(--line);
+  border-bottom: var(--hair) solid var(--line);
+  padding: var(--space-3) 0;
 }
 
 .indexHeader {
@@ -104,9 +95,9 @@
   border-bottom: var(--hair) solid var(--line);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .indexList {
@@ -307,9 +298,9 @@
   padding: var(--space-3) 0;
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .statusMono {
@@ -532,33 +523,8 @@
    -------------------------------------------------------------------------- */
 .emptyStateSection {
   margin-top: var(--space-6);
-  border: var(--hair) solid var(--line);
-  background: var(--ground-sunken);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.emptyPlateHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-5);
+  border-top: var(--hair) solid var(--line);
   border-bottom: var(--hair) solid var(--line);
-  background: var(--ground);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-mono);
-  color: var(--ink-3);
-  text-transform: uppercase;
-}
-
-.emptyPlateMono {
-  color: var(--ochre-ink);
-  font-weight: 500;
-}
-
-.emptyPlateIndex {
-  color: var(--ink-3);
 }
 
 .emptyPlateGrid {
@@ -594,9 +560,9 @@
 .emptyPlateEyebrow {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .emptyPlateTitle {
@@ -701,7 +667,7 @@
   gap: var(--space-2);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
 }
 
 @media (max-width: 480px) {
@@ -713,7 +679,7 @@
 
 .emptySpecLabel {
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .emptySpecVal {
@@ -832,7 +798,7 @@
 .trayBayLabel {
   font-family: var(--font-mono);
   font-size: 8px;
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   fill: var(--ink-3);
 }
 
@@ -856,14 +822,14 @@
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 500;
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   fill: var(--ink);
 }
 
 .trayCalloutSub {
   font-family: var(--font-mono);
   font-size: 8px;
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   fill: var(--ink-3);
 }
 
@@ -874,10 +840,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-8) var(--space-4);
-  border: var(--hair) solid var(--line);
-  background: var(--ground-sunken);
-  border-radius: var(--radius-sm);
+  padding: var(--space-8) 0;
+  border-top: var(--hair) solid var(--line);
+  border-bottom: var(--hair) solid var(--line);
   margin-top: var(--space-6);
   text-align: left;
 }
@@ -885,9 +850,9 @@
 .filteredEmptyEyebrow {
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  letter-spacing: var(--tracking-mono);
+  letter-spacing: normal;
   color: var(--ink-3);
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .filteredEmptyTitle {

@@ -218,9 +218,9 @@ export function MarketplaceCatalog({
       <div className={styles.catalogStatusRow}>
         <span className={styles.statusMono}>
           {filteredListings.length}{" "}
-          {filteredListings.length === 1 ? "RESULT" : "RESULTS"}
-          {selectedCategory !== "all" && ` // CATEGORY: ${selectedCategory.toUpperCase()}`}
-          {searchQuery.trim() && ` // QUERY: "${searchQuery.trim()}"`}
+          {filteredListings.length === 1 ? "template" : "templates"}
+          {selectedCategory !== "all" && ` in ${selectedCategory}`}
+          {searchQuery.trim() && ` matching "${searchQuery.trim()}"`}
         </span>
       </div>
 

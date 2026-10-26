@@ -19,11 +19,7 @@ export function MarketplaceHeader({
       {/* Left-aligned display column */}
       <div className={styles.headerMain}>
         <div className={styles.headerEyebrow}>
-          <span className={styles.headerIndexTag}>03 / MARKETPLACE</span>
-          <span className={styles.headerTagDot} aria-hidden="true">
-            ·
-          </span>
-          <span className={styles.headerTagText}>REGISTRY</span>
+          <span className={styles.headerIndexTag}>Marketplace</span>
         </div>
         <h1 className={styles.headerTitle}>Agents other people built.</h1>
         <p className={styles.headerSub}>
@@ -37,8 +33,8 @@ export function MarketplaceHeader({
         aria-label="Category table of contents"
       >
         <div className={styles.indexHeader}>
-          <span className={styles.indexTitle}>INDEX // CATEGORIES</span>
-          <span className={styles.indexTotal}>[{categories.length}]</span>
+          <span className={styles.indexTitle}>Categories</span>
+          <span className={styles.indexTotal}>{categories.length}</span>
         </div>
         <ul className={styles.indexList}>
           {categories.map((cat, idx) => {

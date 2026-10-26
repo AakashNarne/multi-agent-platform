@@ -17,7 +17,7 @@ export function MarketplaceEmptyState({
   if (isFiltered) {
     return (
       <div className={styles.filteredEmptyState}>
-        <div className={styles.filteredEmptyEyebrow}>00 / NO MATCH</div>
+        <div className={styles.filteredEmptyEyebrow}>No match</div>
         <h2 className={styles.filteredEmptyTitle}>No listings found.</h2>
         <p className={styles.filteredEmptyText}>
           {category && category !== "all"
@@ -42,13 +42,6 @@ export function MarketplaceEmptyState({
       className={styles.emptyStateSection}
       aria-labelledby="empty-state-title"
     >
-      <div className={styles.emptyPlateHeader}>
-        <span className={styles.emptyPlateMono}>
-          REGISTRY STATE // REPOSITORY VACANT
-        </span>
-        <span className={styles.emptyPlateIndex}>[00 ARTIFACTS APPROVED]</span>
-      </div>
-
       <div className={styles.emptyPlateGrid}>
         {/* Left side: Technical isometric line drawing */}
         <div className={styles.emptyPlateIllustration}>
@@ -57,7 +50,7 @@ export function MarketplaceEmptyState({
 
         {/* Right side: Asymmetric editorial content */}
         <div className={styles.emptyPlateContent}>
-          <div className={styles.emptyPlateEyebrow}>00 / VACANT SHELF</div>
+          <div className={styles.emptyPlateEyebrow}>Empty shelf</div>
           <h2 id="empty-state-title" className={styles.emptyPlateTitle}>
             Nothing here yet.
           </h2>
@@ -85,19 +78,19 @@ export function MarketplaceEmptyState({
 
           <dl className={styles.emptySpecSheet}>
             <div className={styles.emptySpecItem}>
-              <dt className={styles.emptySpecLabel}>01 RUNTIME</dt>
+              <dt className={styles.emptySpecLabel}>Runtime</dt>
               <dd className={styles.emptySpecVal}>
                 Local by default · Ollama / Claude / OpenAI
               </dd>
             </div>
             <div className={styles.emptySpecItem}>
-              <dt className={styles.emptySpecLabel}>02 PRICING</dt>
+              <dt className={styles.emptySpecLabel}>Pricing</dt>
               <dd className={styles.emptySpecVal}>
                 Buy once · Install on your computer · Keep forever
               </dd>
             </div>
             <div className={styles.emptySpecItem}>
-              <dt className={styles.emptySpecLabel}>03 REVENUE</dt>
+              <dt className={styles.emptySpecLabel}>Revenue</dt>
               <dd className={styles.emptySpecVal}>
                 83% creator payout · 17% platform fee
               </dd>
