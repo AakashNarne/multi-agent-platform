@@ -1,0 +1,208 @@
+/* Values come from DESIGN.md and are set here on purpose, so the drawing doesn't depend on
+   which global tokens the page has loaded. Faces fill with --ground to hide lines behind them. */
+
+.root {
+  --ground: #dad6d1;
+  --line-art: rgba(37, 36, 35, 0.68);
+  --line: rgba(37, 36, 35, 0.15);
+  --line-strong: rgba(37, 36, 35, 0.34);
+  --line-detail: rgba(37, 36, 35, 0.46);
+  --ink: #252423;
+  --ink-2: #4c4843;
+  --ink-3: #57534d;
+  --ochre: #c99a3e;
+  --ochre-text: #8c6a22;
+  --teal: #4f9a8f;
+  --rust: #c4533f;
+  --machine-stroke: 1.25px;
+  --machine-detail: 0.75px;
+  --machine-callout-size: 12px;
+
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.root[data-ground="charcoal"] {
+  --ground: #252423;
+  --line-art: rgba(236, 232, 226, 0.62);
+  --line: rgba(236, 232, 226, 0.13);
+  --line-strong: rgba(236, 232, 226, 0.3);
+  --line-detail: rgba(236, 232, 226, 0.4);
+  --ink: #ece8e2;
+  --ink-2: #cbc5bd;
+  --ink-3: #a19b93;
+  --ochre-text: #e2bd6f;
+}
+
+.root path,
+.root circle {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+/* Rotating parts spin about their own local origin inside a face-plane matrix. */
+.root [data-part="hand"],
+.root [data-part="gear"],
+.root [data-part="drum"] {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.face {
+  fill: var(--ground);
+  stroke: var(--line-art);
+  stroke-width: var(--machine-stroke);
+}
+
+.edge {
+  fill: none;
+  stroke: var(--line-art);
+  stroke-width: var(--machine-stroke);
+}
+
+.hair {
+  fill: none;
+  stroke: var(--line-detail);
+  stroke-width: var(--machine-detail);
+}
+
+.axis {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 0.9px;
+  stroke-dasharray: 14 4 2 4;
+}
+
+.guide {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: var(--machine-detail);
+  stroke-dasharray: 3 4;
+}
+
+.reg {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1px;
+}
+
+/* State colour: ochre = scheduled (always dashed or outlined), teal = ok, rust = live. */
+.hand {
+  fill: none;
+  stroke: var(--ochre);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+}
+
+.root[data-live] .hand {
+  stroke: var(--rust);
+}
+
+.schedDash {
+  fill: none;
+  stroke: var(--ochre);
+  stroke-width: 2px;
+  stroke-dasharray: 3 2.5;
+}
+
+.tappet {
+  fill: var(--ground);
+  stroke: var(--ochre);
+  stroke-width: var(--machine-stroke);
+}
+
+.led {
+  fill: var(--ground);
+  stroke: var(--teal);
+  stroke-width: 1.5px;
+}
+
+.root[data-live] .led {
+  stroke: var(--rust);
+}
+
+.light {
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 1.5px;
+}
+
+/* Lettering on the machine is sized in world units and skewed onto its face. */
+.dialLabel,
+.plateLabel,
+.plateValue,
+.plateName,
+.cartLabel,
+.schedLabel,
+.coTitle,
+.coBody {
+  font-family: var(--font-mono, var(--font-jetbrains, "JetBrains Mono")), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialLabel {
+  font-size: 8px;
+  fill: var(--ink-3);
+}
+
+.plateLabel {
+  font-size: 7px;
+  fill: var(--ink-3);
+}
+
+.plateValue {
+  font-size: 10px;
+  fill: var(--ink-2);
+}
+
+.plateName {
+  font-size: 9px;
+  fill: var(--ink-2);
+}
+
+.cartLabel {
+  font-size: 9px;
+  fill: var(--ink-2);
+  white-space: pre;
+}
+
+.schedLabel {
+  font-size: 9px;
+  fill: var(--ochre-text);
+}
+
+/* Callouts */
+.leader {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.9px;
+}
+
+.pin {
+  fill: var(--ground);
+  stroke: var(--ink);
+  stroke-width: 0.9px;
+}
+
+.pinDot {
+  fill: var(--ink);
+  stroke: none;
+}
+
+.coTitle {
+  font-size: var(--machine-callout-size);
+  font-weight: 500;
+  fill: var(--ink);
+}
+
+.coIndex {
+  fill: var(--ink-3);
+  font-weight: 400;
+}
+
+.coBody {
+  font-size: var(--machine-callout-size);
+  fill: var(--ink-2);
+}
