@@ -26,7 +26,7 @@ Each `<g data-part>` is a group that the timelines target. `PART_SELECTOR` maps 
 | `housing` | body; dial face on the front (24 h ticks, 00/06/12/18), nameplate seat, vents | static |
 | `hand` | dial hand, inside `housing`, in the dial-face plane | `rotate` (deg clockwise from 00; 15° per hour) |
 | `io` | input chute + sheet (right side), output tray + paper (front) | static |
-| `guides` | dashed alignment lines (stack corners + nameplate slide) | `opacity`; `d` per pose |
+| `guides` | dashed alignment lines (stack corners + nameplate slide); one `<path data-variant>` per pose | group `opacity`; variants crossfade |
 | `role` | nameplate ("research") | slides out along world x |
 | `model` | finned core, "local" | lifts |
 | `core-light` | teal outline on the core (model "lights") | `opacity` |
@@ -37,15 +37,18 @@ Each `<g data-part>` is a group that the timelines target. `PART_SELECTOR` maps 
 | `schedule` | 24 h time-switch wheel, fixed hub ("07:00") and index | lifts |
 | `gear` | the wheel and its outlined ochre 07:00 tappet, top plane | `rotate`; the schedule chapter turns it +105° until the tappet meets the index |
 
-Other markers: the dash-dot centre axis is `<path data-axis>`, which has a `d` per pose. The `<svg>` carries `data-pose`, `data-ground`, and `data-live` (present when `running`, which turns the hand and the status lamp rust).
+Other markers: the dash-dot centre axis is `<g data-axis>`. Nothing animates `d`: the axis and the guides are pre-drawn once per pose (`<path data-variant="<pose>">`, see `AXIS_VARIANT` / `GUIDE_VARIANT`, poses with identical lines share one) and only the current pose's variant is visible; timelines crossfade neighbours by opacity. The `<svg>` carries `data-pose`, `data-ground`, and `data-live` (present when `running`, which turns the hand and the status lamp rust).
 
 Rotations are applied *inside* a face-plane matrix (`planeMatrix`), so `rotate` spins a part in its own isometric plane rather than in screen space. CSS sets `transform-origin: 0 0; transform-box: view-box` on `hand`, `gear` and `drum`. Each one's local origin is its centre.
 
 ## Callout contract
 
 `<g data-callout="role|tools|memory|model|schedule">` holds:
-- `<path data-leader>`: always `M pin L elbow H end`. Stroke-draw it with `svg.createDrawable`. Pins ride on moving parts, so `poseGeometry(pose).leaders[key]` gives the `d` for each pose with the same command structure. anime can interpolate `d` between poses.
-- a pin (ring + dot) in `<g data-pin>`, drawn at the rendered pose's pin; translate it by `calloutPins(next)[k] - calloutPins(rendered)[k]` to follow the parts. Then one `<text>`: a title line (`01  Role`) and one or two plain-words benefit lines, stacked up from the rule in em. The copy (benefit pre-broken into lines of at most 27 characters) lives in `CALLOUT_COPY`.
+- `<path data-leader>`: `M pin L elbow`, drawn once with the pin where it sits in the callout's own pose (`calloutLines(k)`).
+- `<path data-rule>`: `M elbow H end`, the fixed rule under the label.
+- a pin (ring + dot) in `<g data-pin>`, drawn at the same reference pin.
+
+  Pins ride on moving parts. `calloutTransforms(k, pin)` returns the pin's `translate` and the leader's `matrix` for any pin position (the matrix keeps the elbow fixed and the stroke weight unchanged), so a timeline tweens a pin proxy and writes those two `transform` attributes; no `d` morphs. Stroke-draw leader then rule with `svg.createDrawable`. Then one `<text>`: a title line (`01  Role`) and one or two plain-words benefit lines, stacked up from the rule in em. The copy (benefit pre-broken into lines of at most 27 characters) lives in `CALLOUT_COPY`.
 
 Callout state per pose is `on` (1), `dim` (0.38) or `off` (0). See `calloutTargets(pose)`.
 
@@ -82,11 +85,12 @@ for (const id of PART_IDS) utils.set(svg.querySelector(PART_SELECTOR[id]), from[
 const to = partTargets(next);
 for (const id of PART_IDS) tl.add(svg.querySelector(PART_SELECTOR[id]), to[id], 0);
 
-// 3. Leaders and guides: tween `d` (same command structure in every pose), then stroke-draw the active one.
+// 3. Axis and guides: crossfade the `data-variant` paths. Callouts: tween a pin proxy and write
+//    calloutTransforms(k, pin) to the leader and pin on render, then stroke-draw leader and rule.
 ```
 
-Only part groups get transforms (16 targets). Nothing per-path, in line with the paint-cost rule in the plan. Add `will-change` only while a chapter is active.
+Only part groups, pins and leaders get transforms, and only opacity otherwise. Set `will-change` once while the drawing is in view, not per chapter.
 
 ## Ground
 
-`ground="stone"` (default) or `"charcoal"`. Faces fill with `--ground` to hide lines behind them, so the `ground` prop must match whatever is behind the drawing. During the schedule → run flip, switch the prop (or `data-ground`) together with the background crossfade.
+`ground="stone"` (default) or `"charcoal"`. Faces fill with `--ground` to hide lines behind them, so the `ground` prop must match whatever is behind the drawing. The landing stage flips by stacking a charcoal copy of the drawing over the stone one and fading it in with the background, so no colour tweens per frame.

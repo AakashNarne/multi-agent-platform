@@ -51,10 +51,30 @@
   transform: translateY(-50%);
 }
 
-/* 13px at 1px per unit; the engine rewrites it from the rendered width. */
+/* 13px at 1px per unit; the engine rewrites it (and --machine-px, SVG units per CSS px) from the
+   rendered width. */
 .figure :global(svg) {
   --machine-callout-size: 13px;
   width: 100%;
+}
+
+/* The engine stacks a charcoal copy of the drawing over the stone one for the ground flip. */
+@media (min-width: 1200px) {
+  .figure :global(svg[data-stage-clone]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+
+/* Callout lines and pins move every frame by transforms the engine builds to keep line weight, so
+   they skip non-scaling-stroke (which re-projects the path on every transform change and makes
+   anime's draw-in read getCTM() per frame) and size their stroke from --machine-px instead. */
+.figure :global([data-leader]),
+.figure :global([data-rule]),
+.figure :global([data-pin] path) {
+  vector-effect: none;
+  stroke-width: calc(0.9px * var(--machine-px, 1));
 }
 
 /* Tracks */

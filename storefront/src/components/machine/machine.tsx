@@ -21,6 +21,8 @@ import {
   type ViewBox,
 } from "./geometry";
 import {
+  AXIS_VARIANT,
+  AXIS_VARIANTS,
   CALLOUT_COPY,
   CALLOUT_KEYS,
   CALLOUT_LAYOUT,
@@ -30,6 +32,8 @@ import {
   DIAL,
   DRUM,
   GEAR,
+  GUIDE_VARIANT,
+  GUIDE_VARIANTS,
   HOUSING,
   INDEX_DEG,
   MODEL,
@@ -38,8 +42,12 @@ import {
   POSES,
   TAPPET_HOUR,
   TOOL_ORDER,
+  axisPath,
+  calloutLines,
+  calloutPins,
+  calloutTransforms,
+  guidesPath,
   offsetOf,
-  poseGeometry,
   type PartState,
   type Pose,
   type ToolId,
@@ -331,7 +339,7 @@ export function Machine({ pose, ground = "stone", className, title, view = FULL_
   const descId = `${uid}-desc`;
   const def = POSES[pose];
   const p = def.parts;
-  const geo = poseGeometry(pose);
+  const pins = calloutPins(pose);
 
   return (
     <svg
@@ -348,11 +356,19 @@ export function Machine({ pose, ground = "stone", className, title, view = FULL_
       <desc id={descId}>{POSE_DESCRIPTION[pose]}</desc>
 
       <path className={styles.reg} d={regMarks(view)} />
-      <path data-axis className={styles.axis} d={geo.axis} />
+      <g data-axis>
+        {AXIS_VARIANTS.map((v) => (
+          <path key={v} data-variant={v} className={styles.axis} d={axisPath(v)} opacity={v === AXIS_VARIANT[pose] ? undefined : 0} />
+        ))}
+      </g>
 
       <Housing hand={p.hand.rotate} />
       <Io />
-      <path data-part="guides" className={styles.guide} d={geo.guides} opacity={p.guides.opacity} />
+      <g data-part="guides" opacity={p.guides.opacity}>
+        {GUIDE_VARIANTS.map((v) => (
+          <path key={v} data-variant={v} className={styles.guide} d={guidesPath(v)} opacity={v === GUIDE_VARIANT[pose] ? undefined : 0} />
+        ))}
+      </g>
       <Role state={p.role} />
       <Model state={p.model} light={p["core-light"].opacity} />
       <Memory state={p.memory} drum={p.drum.rotate} />
@@ -366,7 +382,8 @@ export function Machine({ pose, ground = "stone", className, title, view = FULL_
       {CALLOUT_KEYS.map((k) => {
         const L = CALLOUT_LAYOUT[k];
         const copy = CALLOUT_COPY[k];
-        const pin = geo.pins[k];
+        const lines = calloutLines(k);
+        const moved = calloutTransforms(k, pins[k]);
         const opacity = CALLOUT_OPACITY[def.callouts[k]];
         const left = L.side === "left";
         const tx = left ? L.x + CALLOUT_WIDTH : L.x;
@@ -374,10 +391,11 @@ export function Machine({ pose, ground = "stone", className, title, view = FULL_
         const top = CO_RULE_GAP + copy.benefit.length * CO_LINE;
         return (
           <g key={k} data-callout={k} data-state={def.callouts[k]} opacity={opacity}>
-            <path data-leader className={styles.leader} d={geo.leaders[k]} />
-            <g data-pin>
-              <path className={styles.pin} d={circles([[pin[0], pin[1], 4.5]])} />
-              <path className={styles.pinDot} d={circles([[pin[0], pin[1], 1.6]])} />
+            <path data-leader className={styles.leader} d={lines.leader} transform={moved.leader} />
+            <path data-rule className={styles.leader} d={lines.rule} />
+            <g data-pin transform={moved.pin}>
+              <path className={styles.pin} d={circles([[lines.pin[0], lines.pin[1], 4.5]])} />
+              <path className={styles.pinDot} d={circles([[lines.pin[0], lines.pin[1], 1.6]])} />
             </g>
             <text className={styles.coText} x={tx} y={L.ruleY} textAnchor={left ? "end" : "start"}>
               <tspan className={styles.coTitle} x={tx} dy={`${-top}em`}>

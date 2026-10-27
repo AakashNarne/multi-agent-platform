@@ -17,7 +17,7 @@ export interface StageChapter {
 }
 
 export const STAGE_CHAPTERS: readonly StageChapter[] = [
-  { pose: "assembled", label: "assembled", track: 1.5 },
+  { pose: "assembled", label: "assembled", track: 1 },
   { pose: "role", label: "role", track: 1 },
   { pose: "tools", label: "tools", track: 1 },
   { pose: "memory", label: "memory", track: 1 },
@@ -38,7 +38,7 @@ export const TOTAL_VH = STAGE_CHAPTERS.reduce((sum, c) => sum + c.track, 0);
 /** Scroll distance in vh while the wrapper is pinned (enter "top top" → leave "bottom bottom"). */
 export const SCROLL_VH = TOTAL_VH - 1;
 
-/** Track top of each chapter in vh. Each chapter's copy is centred and its pose settled here. */
+/** Track top of each chapter in vh. Each chapter's copy is centred and its pose lands here. */
 export const CHAPTER_TOP: readonly number[] = STAGE_CHAPTERS.map((_, i) =>
   STAGE_CHAPTERS.slice(0, i).reduce((sum, c) => sum + c.track, 0),
 );
@@ -46,12 +46,14 @@ export const CHAPTER_TOP: readonly number[] = STAGE_CHAPTERS.map((_, i) =>
 /** Track top of chapter k in vh (0 outside the table). */
 export const topOf = (k: number): number => CHAPTER_TOP[k] ?? 0;
 
-/** The move into chapter k runs over [top - LEAD, top - LEAD + MOVE] (vh). */
-export const MOVE_LEAD = 0.6;
-export const MOVE_SPAN = 0.5;
+/**
+ * The move into chapter k runs from the moment chapter k-1's copy is centred to the moment k's
+ * is: segments sit back to back, so the machine is always moving while the stage scrolls.
+ */
+export const segmentOf = (k: number): readonly [number, number] => [topOf(k - 1), topOf(k)];
 
-/** Chapter k counts as active from halfway through its move. */
-export const ACTIVE_LEAD = MOVE_LEAD - MOVE_SPAN / 2;
+/** After the run pose lands, the rest of the pinned scroll plays the run (tape and dial). */
+export const RUN_SPAN: readonly [number, number] = [topOf(LAST_CHAPTER), SCROLL_VH];
 
 /** Inline custom properties for the stage root: `--track-<pose>` per chapter. */
 export const TRACK_VARS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -76,10 +78,13 @@ export function scrollAtHudValue(v: number): number {
   return topOf(k) + (c - k) * (topOf(k + 1) - topOf(k));
 }
 
-/** Index of the active chapter at scroll position y (vh). */
+/** Index of the active chapter at scroll position y (vh): chapter k from halfway through its move. */
 export function activeChapterAt(y: number): number {
   let active = 0;
-  for (let k = 1; k <= LAST_CHAPTER; k++) if (y >= topOf(k) - ACTIVE_LEAD) active = k;
+  for (let k = 1; k <= LAST_CHAPTER; k++) {
+    const [a, b] = segmentOf(k);
+    if (y >= (a + b) / 2) active = k;
+  }
   return active;
 }
 

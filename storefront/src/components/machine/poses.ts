@@ -1,5 +1,5 @@
 // One pose table drives both the static server render (SVG transform attributes)
-// and the anime.js timelines (partTargets / calloutTargets / poseGeometry).
+// and the anime.js timelines (partTargets / calloutTargets / calloutTransforms).
 
 import { along, add, f, P, S, hourDeg, polar, type Pt } from "./geometry";
 
@@ -318,32 +318,129 @@ export function calloutPins(pose: Pose): Record<CalloutKey, Pt> {
   };
 }
 
-export interface PoseGeometry {
-  /** Leader `d` per callout: always `M pin L elbow H end`, so anime can interpolate `d` between poses. */
-  leaders: Record<CalloutKey, string>;
-  pins: Record<CalloutKey, Pt>;
-  /** Dash-dot centre axis: `M bottom L top`. */
-  axis: string;
-  /** Dashed alignment lines: three stack corners plus three nameplate slide lines (fixed command count). */
-  guides: string;
+const seg = (a: Pt, b: Pt): string => `M${f(a)}L${f(b)}`;
+const round1 = (p: Pt): Pt => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
+
+/*
+ * Callout lines never change shape. Each callout is drawn once in its own chapter's pose (the
+ * callout keys are pose names): a leader `M pin L elbow` and a fixed rule `M elbow H end` under
+ * the label. Other poses move the pin with a translate and the leader with a matrix that keeps
+ * the elbow fixed and lands the start on the new pin, so the stage animates transforms, not `d`.
+ */
+
+interface CalloutFrame {
+  pin: Pt;
+  elbow: Pt;
+  far: number;
 }
 
-const seg = (a: Pt, b: Pt): string => `M${f(a)}L${f(b)}`;
+const CALLOUT_FRAME = {} as Record<CalloutKey, CalloutFrame>;
+for (const k of CALLOUT_KEYS) {
+  const L = CALLOUT_LAYOUT[k];
+  const near = L.side === "right" ? L.x - 6 : L.x + CALLOUT_WIDTH;
+  const far = L.side === "right" ? L.x + CALLOUT_WIDTH : L.x;
+  CALLOUT_FRAME[k] = { pin: round1(calloutPins(k)[k]), elbow: [near, L.ruleY], far: Math.round(far) };
+}
 
-export function poseGeometry(pose: Pose): PoseGeometry {
+export interface CalloutLines {
+  /** `M pin L elbow`, with the pin where it sits in the callout's own pose. */
+  leader: string;
+  /** `M elbow H end`: the rule under the label. Never moves. */
+  rule: string;
+  /** Pin centre in the callout's own pose. */
+  pin: Pt;
+}
+
+export function calloutLines(k: CalloutKey): CalloutLines {
+  const { pin, elbow, far } = CALLOUT_FRAME[k];
+  return { leader: `M${f(pin)}L${f(elbow)}`, rule: `M${f(elbow)}H${far}`, pin };
+}
+
+export interface CalloutTransforms {
+  /** `transform` for the leader path; undefined when the pin is where the leader was drawn. */
+  leader?: string;
+  /** `transform` for the pin group; undefined likewise. */
+  pin?: string;
+}
+
+const m4 = (v: number): string => {
+  const r = Math.round(v * 10000) / 10000;
+  return Object.is(r, -0) ? "0" : String(r);
+};
+
+/**
+ * Transforms that move callout k's pin to `pin` (SVG units) and stretch its leader to follow.
+ * The leader matrix fixes the elbow, maps the drawn pin onto `pin` and keeps the line's
+ * perpendicular at unit length, so the stroke weight never changes.
+ */
+export function calloutTransforms(k: CalloutKey, pin: Pt): CalloutTransforms {
+  const ref = CALLOUT_FRAME[k];
+  const dx = pin[0] - ref.pin[0];
+  const dy = pin[1] - ref.pin[1];
+  if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return {};
+  const [ex, ey] = ref.elbow;
+  const v0x = ref.pin[0] - ex;
+  const v0y = ref.pin[1] - ey;
+  const l0 = Math.hypot(v0x, v0y);
+  const vx = pin[0] - ex;
+  const vy = pin[1] - ey;
+  const l = Math.hypot(vx, vy) || 1;
+  const ux = v0x / l0;
+  const uy = v0y / l0;
+  const nx = -vy / l;
+  const ny = vx / l;
+  // A = v·u0ᵀ/|v0| + n·n0ᵀ, with n0 = (-uy, ux): A·v0 = v and A·n0 = n.
+  const a = (vx * ux) / l0 - nx * uy;
+  const c = (vx * uy) / l0 + nx * ux;
+  const b = (vy * ux) / l0 - ny * uy;
+  const d = (vy * uy) / l0 + ny * ux;
+  const e = ex - (a * ex + c * ey);
+  const g = ey - (b * ex + d * ey);
+  return {
+    leader: `matrix(${m4(a)} ${m4(b)} ${m4(c)} ${m4(d)} ${m4(e)} ${m4(g)})`,
+    pin: `translate(${m4(dx)} ${m4(dy)})`,
+  };
+}
+
+/*
+ * The centre axis and the guides don't morph either: each is drawn once per pose and the stage
+ * crossfades neighbours. A pose maps to the variant it shows; poses with the same lines share one.
+ * Guides are hidden (group opacity 0) in assembled and running, which keep a neighbour's lines so
+ * only the fade is seen.
+ */
+export const AXIS_VARIANT: Readonly<Record<Pose, Pose>> = {
+  assembled: "assembled",
+  role: "role",
+  tools: "tools",
+  memory: "memory",
+  model: "model",
+  schedule: "schedule",
+  running: "assembled",
+};
+
+export const GUIDE_VARIANT: Readonly<Record<Pose, Pose>> = {
+  assembled: "role",
+  role: "role",
+  tools: "tools",
+  memory: "memory",
+  model: "model",
+  schedule: "schedule",
+  running: "schedule",
+};
+
+export const AXIS_VARIANTS: readonly Pose[] = POSE_ORDER.filter((p) => AXIS_VARIANT[p] === p);
+export const GUIDE_VARIANTS: readonly Pose[] = POSE_ORDER.filter((p) => GUIDE_VARIANT[p] === p);
+
+/** Dash-dot centre axis: `M bottom L top`. */
+export function axisPath(pose: Pose): string {
+  const gearTop = GEAR.z0 + GEAR.h + POSES[pose].parts.schedule.lift;
+  return seg(P(0, 0, -36), P(0, 0, gearTop + 70));
+}
+
+/** Dashed alignment lines: three stack corners plus three nameplate slide lines. */
+export function guidesPath(pose: Pose): string {
   const p = POSES[pose].parts;
-  const pins = calloutPins(pose);
-  const leaders = {} as Record<CalloutKey, string>;
-  for (const k of CALLOUT_KEYS) {
-    const L = CALLOUT_LAYOUT[k];
-    const near = L.side === "right" ? L.x - 6 : L.x + CALLOUT_WIDTH;
-    const far = L.side === "right" ? L.x + CALLOUT_WIDTH : L.x;
-    leaders[k] = `M${f(pins[k])}L${f([near, L.ruleY])}H${Math.round(far)}`;
-  }
-
   const stackTop = cartBase("web") + CART.h + p.tools.lift + p["tool:web"].lift;
-  const gearTop = GEAR.z0 + GEAR.h + p.schedule.lift;
-  const axis = seg(P(0, 0, -36), P(0, 0, gearTop + 70));
 
   // Corner guides run from the housing top to the top of the cartridge stack. The front corner
   // (x+, y+) is left out: it would pass in front of the drum and model.
@@ -367,8 +464,7 @@ export function poseGeometry(pose: Pose): PoseGeometry {
       return seg(a, add(a, slide));
     })
     .join("");
-
-  return { leaders, pins, axis, guides };
+  return guides;
 }
 
 /** Plain-words description of each pose, for the drawing's <desc>. */

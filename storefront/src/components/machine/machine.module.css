@@ -172,11 +172,12 @@
   fill: var(--ochre-text);
 }
 
-/* Callouts */
+/* Callouts. Leader and rule are two paths meeting at the elbow; round caps close the joint. */
 .leader {
   fill: none;
   stroke: var(--ink);
   stroke-width: 0.9px;
+  stroke-linecap: round;
 }
 
 .pin {
