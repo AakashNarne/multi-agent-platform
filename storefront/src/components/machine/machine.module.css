@@ -136,8 +136,7 @@
 .plateName,
 .cartLabel,
 .schedLabel,
-.coTitle,
-.coBody {
+.coText {
   font-family: var(--font-mono, var(--font-jetbrains, "JetBrains Mono")), monospace;
   font-variant-numeric: tabular-nums;
 }
@@ -191,8 +190,12 @@
   stroke: none;
 }
 
-.coTitle {
+/* One <text> per callout; its tspans step down in em, so the size lives here only. */
+.coText {
   font-size: var(--machine-callout-size);
+}
+
+.coTitle {
   font-weight: 500;
   fill: var(--ink);
 }
@@ -203,6 +206,5 @@
 }
 
 .coBody {
-  font-size: var(--machine-callout-size);
   fill: var(--ink-2);
 }

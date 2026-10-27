@@ -10,6 +10,21 @@ const KB = Math.SQRT1_2;
 /** Fixed viewBox; the machine origin (0,0,0) sits at (OX, OY). */
 export const VIEW = { w: 1220, h: 820, ox: 600, oy: 680 } as const;
 
+export interface ViewBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export const FULL_VIEW: ViewBox = { x: 0, y: 0, w: VIEW.w, h: VIEW.h };
+
+/**
+ * Crop for the landing's pinned stage: every pose, its callouts at 13px and the axis fit,
+ * with the empty side margins of the full view cut away so the drawing can be drawn larger.
+ */
+export const STAGE_VIEW: ViewBox = { x: 160, y: 44, w: 940, h: 772 };
+
 export type Pt = readonly [number, number];
 
 export function P(x: number, y: number, z: number): Pt {

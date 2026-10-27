@@ -1,0 +1,163 @@
+/* Desktop scroll stage. Everything here applies only after mount, under data-mode="desktop";
+   the static layout (JS off, reduced motion, phones) is untouched.
+   One sticky stage (machine right, background crossfade) sits under the chapter tracks;
+   each track is `--track × 100svh` with its copy centred in a sticky 100svh box. */
+
+.landing {
+  /* Copy column on the left, drawing to its right. The stage drawing uses STAGE_VIEW
+     (940 × 772 SVG units); --fig-unit is the rendered size of one unit. It is as large as the
+     height allows under the 64px nav (with the same margin below), and capped so the callout
+     text block (x 189–1076 at 13px) fits between the copy column + 16px and 40px off the right
+     edge. 1440 × 900 lands at 1px per unit: the machine at the approved sketch's size. */
+  --copy-x: 64px;
+  --copy-w: clamp(320px, 28vw, 440px);
+  --fig-left: calc(var(--copy-x) + var(--copy-w) + 16px);
+  --fig-unit: min(calc((100svh - 128px) / 772), calc((100vw - 40px - var(--fig-left)) / 887));
+}
+
+.track {
+  position: relative;
+}
+
+.stage {
+  display: none;
+}
+
+.landing[data-mode="desktop"] .stage {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 0;
+  height: 100svh;
+  margin-bottom: -100svh;
+  overflow: hidden;
+  background: var(--ground);
+}
+
+.bg {
+  position: absolute;
+  inset: 0;
+  background: var(--ground);
+  opacity: 0;
+}
+
+/* Right-anchored: x 1076 (end of the right callout rules) sits 40px off the edge; the viewBox
+   runs 24 units further. */
+.figure {
+  position: absolute;
+  top: 50%;
+  right: calc(40px - var(--fig-unit) * 24);
+  width: calc(var(--fig-unit) * 940);
+  transform: translateY(-50%);
+}
+
+/* 13px at 1px per unit; the engine rewrites it from the rendered width. */
+.figure :global(svg) {
+  --machine-callout-size: 13px;
+  width: 100%;
+}
+
+/* Tracks */
+.landing[data-mode="desktop"] .track > :global(section[data-chapter]) {
+  position: relative;
+  z-index: 1;
+  height: calc(var(--track, 1) * 100svh);
+  min-height: 0;
+  padding: 0;
+  border-top: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.landing[data-mode="desktop"] .track > :global([data-chapter="assembled"]) { --track: var(--track-assembled); }
+.landing[data-mode="desktop"] .track > :global([data-chapter="role"]) { --track: var(--track-role); }
+.landing[data-mode="desktop"] .track > :global([data-chapter="tools"]) { --track: var(--track-tools); }
+.landing[data-mode="desktop"] .track > :global([data-chapter="memory"]) { --track: var(--track-memory); }
+.landing[data-mode="desktop"] .track > :global([data-chapter="model"]) { --track: var(--track-model); }
+.landing[data-mode="desktop"] .track > :global([data-chapter="schedule"]) { --track: var(--track-schedule); }
+.landing[data-mode="desktop"] .track > :global([data-chapter="running"]) { --track: var(--track-running); }
+
+/* The section's inner wrapper becomes a sticky viewport-high column, copy centred. */
+.landing[data-mode="desktop"] .track > :global(section[data-chapter]) > :global(div) {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 32px;
+  height: 100svh;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 64px 0 0 var(--copy-x);
+}
+
+.landing[data-mode="desktop"] .track :global([data-slot="copy"]) {
+  order: 0;
+  width: var(--copy-w);
+  padding: 0;
+}
+
+.landing[data-mode="desktop"] .track > :global([data-chapter="assembled"] [data-slot="copy"]) {
+  width: min(620px, 42vw);
+}
+
+/* The stage draws the machine; each chapter's own drawing stays in the accessibility tree only. */
+.landing[data-mode="desktop"] .track :global([data-slot="figure"]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  transform: none;
+}
+
+.landing[data-mode="desktop"] .track :global([data-slot="tape"]) {
+  order: 1;
+  width: min(520px, 42vw);
+  max-width: none;
+}
+
+/* 768–1199: no room for callout columns. Drop them and crop the drawing to the machine:
+   x 360–900 of the stage view (540 of 940 units) across, the full height of the view. */
+@media (max-width: 1199px) {
+  .landing {
+    --copy-x: 40px;
+    --copy-w: 280px;
+    --fig-left: calc(var(--copy-x) + var(--copy-w) + 16px);
+    --fig-avail: calc(100vw - var(--fig-left) - 24px);
+    --fig-w: min(calc(var(--fig-avail) * 1.74), calc((100svh - 96px) * 1.2176));
+  }
+
+  .figure {
+    top: 0;
+    right: auto;
+    left: var(--fig-left);
+    width: var(--fig-avail);
+    height: 100%;
+    overflow: hidden;
+    transform: none;
+  }
+
+  .figure :global(svg) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--fig-w);
+    max-width: none;
+    transform: translate(-50%, -50%);
+  }
+
+  .figure :global([data-callout]) {
+    display: none;
+  }
+
+  /* The running machine is assembled and centred, so the tape can run past the copy column. */
+  .landing[data-mode="desktop"] .track :global([data-slot="tape"]) {
+    width: min(440px, calc(var(--fig-left) + 40px));
+  }
+}

@@ -5,7 +5,7 @@
   background: var(--ground);
   color: var(--ink);
   border-top: var(--hair) solid var(--line);
-  padding-block: 128px;
+  padding-block: 96px;
   overflow-x: clip;
 }
 
@@ -45,9 +45,9 @@
   min-width: 0;
 }
 
-/* Callout text is in SVG units (viewBox 1220 wide). It has to read at >= 12px on screen,
-   so the unit size is raised in step with the rendered width of the drawing:
-   stacked, the drawing is the container width (>= 896px from 1024px); side by side it is 70%. */
+/* Callout text is in SVG units (viewBox 1220 wide) and has to render at >= 12px:
+   size = 12 × 1220 / rendered width. Stacked (1024–1279) the drawing is the container width
+   (>= 896px); side by side it is 76% of the container (>= 875px at 1280, 997px from 1440). */
 .machine {
   --machine-callout-size: 16.5px;
   width: 100%;
@@ -63,38 +63,40 @@
 
 @media (min-width: 768px) {
   .section {
-    padding-block: 128px;
+    padding-block: 96px;
   }
   .container {
     padding-inline: 64px;
+  }
+  .figure {
+    min-width: 560px;
   }
 }
 
 @media (min-width: 1280px) {
   .container {
     gap: 0;
-  }
-  .container {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 7fr);
+    grid-template-columns: minmax(0, 12fr) minmax(0, 38fr);
   }
   [data-figure-side="left"] .container {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 38fr) minmax(0, 12fr);
   }
   [data-figure-side="left"] .copy {
     order: 2;
-    padding-left: 48px;
+    /* Clears the right-hand callouts, which run a little past the drawing's edge. */
+    padding-left: 72px;
   }
   [data-figure-side="left"] .figure {
     order: 1;
   }
   .machine {
-    --machine-callout-size: 16px;
+    --machine-callout-size: 17px;
   }
 }
 
 @media (min-width: 1440px) {
   .machine {
-    --machine-callout-size: 16px;
+    --machine-callout-size: 15px;
   }
 }
 

@@ -1,0 +1,128 @@
+/* Desktop stage scrubber: a charcoal card fixed bottom-right on every ground.
+   The tick bar is the rail the playhead travels; links sit under each tick. */
+
+.hud {
+  --head: 16px;
+  --rail: calc(100% - var(--head));
+
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  width: 336px;
+  padding: 14px 16px 10px;
+  background: var(--ground);
+  color: var(--ink);
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-md);
+  transition:
+    opacity var(--dur-short, 180ms) ease-out,
+    visibility 0s linear var(--dur-short, 180ms);
+}
+
+.hud[data-visible="false"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hud[data-visible="true"] {
+  transition-delay: 0s;
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+
+.name {
+  color: var(--ink);
+}
+
+.bar {
+  position: relative;
+  height: 24px;
+  margin-top: 10px;
+}
+
+.bar::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--head) / 2);
+  right: calc(var(--head) / 2);
+  top: 50%;
+  border-top: var(--hair) solid var(--line);
+}
+
+.tick {
+  position: absolute;
+  top: 6px;
+  width: 1px;
+  height: 12px;
+  background: var(--line-strong);
+}
+
+.head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--head);
+  height: 24px;
+  cursor: grab;
+  touch-action: pan-y;
+  border-radius: var(--radius-xs);
+}
+
+.head::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--rust);
+}
+
+.head:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.links {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  list-style: none;
+}
+
+.links li {
+  width: var(--head);
+  display: flex;
+  justify-content: center;
+}
+
+.link {
+  padding: 2px 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+  color: var(--ink);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

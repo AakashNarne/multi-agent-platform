@@ -1,4 +1,5 @@
 export { Machine, type MachineProps } from "./machine";
+export { FULL_VIEW, STAGE_VIEW, type ViewBox } from "./geometry";
 export {
   CALLOUT_COPY,
   CALLOUT_KEYS,
@@ -9,6 +10,7 @@ export {
   POSE_GROUND,
   POSE_ORDER,
   POSES,
+  calloutPins,
   calloutTargets,
   partTargets,
   poseGeometry,

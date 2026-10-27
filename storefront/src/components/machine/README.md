@@ -45,11 +45,13 @@ Rotations are applied *inside* a face-plane matrix (`planeMatrix`), so `rotate` 
 
 `<g data-callout="role|tools|memory|model|schedule">` holds:
 - `<path data-leader>`: always `M pin L elbow H end`. Stroke-draw it with `svg.createDrawable`. Pins ride on moving parts, so `poseGeometry(pose).leaders[key]` gives the `d` for each pose with the same command structure. anime can interpolate `d` between poses.
-- a pin (ring + dot), a title line (`01  Role`) and a plain-words benefit line. The copy lives in `CALLOUT_COPY`.
+- a pin (ring + dot) in `<g data-pin>`, drawn at the rendered pose's pin; translate it by `calloutPins(next)[k] - calloutPins(rendered)[k]` to follow the parts. Then one `<text>`: a title line (`01  Role`) and one or two plain-words benefit lines, stacked up from the rule in em. The copy (benefit pre-broken into lines of at most 27 characters) lives in `CALLOUT_COPY`.
 
 Callout state per pose is `on` (1), `dim` (0.38) or `off` (0). See `calloutTargets(pose)`.
 
-Labels sit in fixed columns: right at x 852 (schedule, tools, model, role), left at x 24 (memory). Text is `var(--machine-callout-size)`, 12 SVG units by default. At ~900px rendered width that's ~9px, so raise it on small renders.
+Labels sit in fixed 224-unit columns: right starting at x 852 (schedule, tools, model, role), left ending at x 400 (memory, set ragged-left so it grows away from the machine). Text is `var(--machine-callout-size)`, 12 SVG units by default. At ~900px rendered width that's ~9px, so raise it on small renders.
+
+The `view` prop crops the drawing (registration marks follow the crop). `STAGE_VIEW` (x 160–1100, y 44–816) holds every pose and its callouts at 13 units; the landing's pinned stage uses it so the machine can be drawn at about 1px per unit.
 
 ## Poses ↔ chapters (STOREFRONT_PLAN.md)
 

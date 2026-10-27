@@ -9,6 +9,7 @@ import {
   circles,
   cylDetail,
   cylSide,
+  FULL_VIEW,
   gearOutline,
   hourDeg,
   n,
@@ -17,13 +18,14 @@ import {
   polar,
   poly,
   seg,
-  VIEW,
+  type ViewBox,
 } from "./geometry";
 import {
   CALLOUT_COPY,
   CALLOUT_KEYS,
   CALLOUT_LAYOUT,
   CALLOUT_OPACITY,
+  CALLOUT_WIDTH,
   CART,
   DIAL,
   DRUM,
@@ -50,6 +52,8 @@ export interface MachineProps {
   className?: string;
   /** Accessible name; the <desc> always describes the current pose. */
   title?: string;
+  /** Part of the drawing to show (registration marks follow it). Defaults to the full view. */
+  view?: ViewBox;
 }
 
 const DEFAULT_TITLE = "An AI agent, drawn as a machine";
@@ -302,20 +306,26 @@ function Schedule({ state, gear }: { state: PartState; gear: number }): ReactEle
 // ---- Construction marks
 
 const REG = 22;
-const regMarks = (
-  [
-    [REG, REG],
-    [VIEW.w - REG, REG],
-    [REG, VIEW.h - REG],
-    [VIEW.w - REG, VIEW.h - REG],
-  ] as const
-)
-  .map(([x, y]) => `M${x - 7},${y}H${x + 7}M${x},${y - 7}V${y + 7}`)
-  .join("");
+function regMarks({ x, y, w, h }: ViewBox): string {
+  return (
+    [
+      [x + REG, y + REG],
+      [x + w - REG, y + REG],
+      [x + REG, y + h - REG],
+      [x + w - REG, y + h - REG],
+    ] as const
+  )
+    .map(([u, v]) => `M${u - 7},${v}H${u + 7}M${u},${v - 7}V${v + 7}`)
+    .join("");
+}
+
+/** Callout line height and the gap from the last baseline to the rule, in em of the callout size. */
+const CO_LINE = 1.25;
+const CO_RULE_GAP = 0.55;
 
 // ---- Component
 
-export function Machine({ pose, ground = "stone", className, title }: MachineProps): ReactElement {
+export function Machine({ pose, ground = "stone", className, title, view = FULL_VIEW }: MachineProps): ReactElement {
   const uid = useId();
   const titleId = `${uid}-title`;
   const descId = `${uid}-desc`;
@@ -325,7 +335,7 @@ export function Machine({ pose, ground = "stone", className, title }: MachinePro
 
   return (
     <svg
-      viewBox={`0 0 ${VIEW.w} ${VIEW.h}`}
+      viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
       role="img"
       aria-labelledby={titleId}
       aria-describedby={descId}
@@ -337,7 +347,7 @@ export function Machine({ pose, ground = "stone", className, title }: MachinePro
       <title id={titleId}>{title ?? DEFAULT_TITLE}</title>
       <desc id={descId}>{POSE_DESCRIPTION[pose]}</desc>
 
-      <path className={styles.reg} d={regMarks} />
+      <path className={styles.reg} d={regMarks(view)} />
       <path data-axis className={styles.axis} d={geo.axis} />
 
       <Housing hand={p.hand.rotate} />
@@ -358,17 +368,27 @@ export function Machine({ pose, ground = "stone", className, title }: MachinePro
         const copy = CALLOUT_COPY[k];
         const pin = geo.pins[k];
         const opacity = CALLOUT_OPACITY[def.callouts[k]];
+        const left = L.side === "left";
+        const tx = left ? L.x + CALLOUT_WIDTH : L.x;
+        // Stacked up from the rule in em, so the block holds together at any callout size.
+        const top = CO_RULE_GAP + copy.benefit.length * CO_LINE;
         return (
           <g key={k} data-callout={k} data-state={def.callouts[k]} opacity={opacity}>
             <path data-leader className={styles.leader} d={geo.leaders[k]} />
-            <path className={styles.pin} d={circles([[pin[0], pin[1], 4.5]])} />
-            <path className={styles.pinDot} d={circles([[pin[0], pin[1], 1.6]])} />
-            <text className={styles.coTitle} x={L.x} y={L.ruleY - 22}>
-              <tspan className={styles.coIndex}>{copy.index}</tspan>
-              <tspan dx="12">{copy.title}</tspan>
-            </text>
-            <text className={styles.coBody} x={L.x} y={L.ruleY - 7}>
-              {copy.benefit}
+            <g data-pin>
+              <path className={styles.pin} d={circles([[pin[0], pin[1], 4.5]])} />
+              <path className={styles.pinDot} d={circles([[pin[0], pin[1], 1.6]])} />
+            </g>
+            <text className={styles.coText} x={tx} y={L.ruleY} textAnchor={left ? "end" : "start"}>
+              <tspan className={styles.coTitle} x={tx} dy={`${-top}em`}>
+                <tspan className={styles.coIndex}>{copy.index}</tspan>
+                <tspan dx="0.9em">{copy.title}</tspan>
+              </tspan>
+              {copy.benefit.map((line) => (
+                <tspan key={line} className={styles.coBody} x={tx} dy={`${CO_LINE}em`}>
+                  {line}
+                </tspan>
+              ))}
             </text>
           </g>
         );

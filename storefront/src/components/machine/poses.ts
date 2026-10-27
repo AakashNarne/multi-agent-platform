@@ -277,22 +277,25 @@ export interface CalloutLayout {
   side: "left" | "right";
 }
 
-export const CALLOUT_WIDTH = 340;
+/** Column width: the longest benefit line (27 mono characters) at 13 units, plus a little air. */
+export const CALLOUT_WIDTH = 224;
 
+/** Left-hand columns are set ragged-left (text-anchor end), so text always grows away from the machine. */
 export const CALLOUT_LAYOUT: Readonly<Record<CalloutKey, CalloutLayout>> = {
   schedule: { x: 852, ruleY: 120, side: "right" },
   tools: { x: 852, ruleY: 272, side: "right" },
   model: { x: 852, ruleY: 432, side: "right" },
   role: { x: 852, ruleY: 738, side: "right" },
-  memory: { x: 24, ruleY: 332, side: "left" },
+  memory: { x: 176, ruleY: 332, side: "left" },
 };
 
-export const CALLOUT_COPY: Readonly<Record<CalloutKey, { index: string; title: string; benefit: string }>> = {
-  role: { index: "01", title: "Role", benefit: "the job, in plain words" },
-  tools: { index: "02", title: "Tools", benefit: "reads web pages, runs code, opens your files" },
-  memory: { index: "03", title: "Memory", benefit: "remembers what it learned last time" },
-  model: { index: "04", title: "Model", benefit: "runs on your computer by default" },
-  schedule: { index: "05", title: "Schedule", benefit: "wakes up at 07:00 and gets on with it" },
+/** `benefit` is pre-broken into lines (SVG text doesn't wrap); keep each line within 27 characters. */
+export const CALLOUT_COPY: Readonly<Record<CalloutKey, { index: string; title: string; benefit: readonly string[] }>> = {
+  role: { index: "01", title: "Role", benefit: ["the job, in plain words"] },
+  tools: { index: "02", title: "Tools", benefit: ["reads web pages, runs code,", "opens your files"] },
+  memory: { index: "03", title: "Memory", benefit: ["remembers what it", "learned last time"] },
+  model: { index: "04", title: "Model", benefit: ["runs on your computer", "by default"] },
+  schedule: { index: "05", title: "Schedule", benefit: ["wakes up at 07:00", "and gets on with it"] },
 };
 
 /** Point on the top plane of a part at world height z, given a wheel angle and radius. */
