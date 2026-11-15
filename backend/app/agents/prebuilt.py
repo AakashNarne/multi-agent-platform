@@ -5,6 +5,10 @@ docs/roadmap.md). Pure data; tools must be real names from `app.tools`.
 Each entry carries `min_tier` (free|starter|pro) and `model_tier`
 (basic|standard|premium). Licensing (Phase 12) enforces those; here they are
 metadata for the catalog UI and future gating.
+
+`llm_config` pins the template's preferred FreeLLMAPI model (verified against
+the gateway's /v1/models). It flows through to both the installed agent and the
+"try it" preview; an empty one would inherit the install's default provider.
 """
 
 from __future__ import annotations
@@ -29,6 +33,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["web_search", "http_fetch"],
         "min_tier": "free",
         "model_tier": "basic",
+        "llm_config": {"model": "gemini-3.5-flash"},
     },
     {
         "id": "page-summarizer",
@@ -46,6 +51,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["http_fetch"],
         "min_tier": "free",
         "model_tier": "basic",
+        "llm_config": {"model": "gpt-oss-120b"},
     },
     {
         "id": "meeting-prep",
@@ -63,6 +69,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["web_search", "http_fetch"],
         "min_tier": "free",
         "model_tier": "basic",
+        "llm_config": {"model": "gemini-3.5-flash"},
     },
     {
         "id": "support-triage",
@@ -80,6 +87,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": [],
         "min_tier": "free",
         "model_tier": "basic",
+        "llm_config": {"model": "llama-3.1-8b-instant"},
     },
     {
         "id": "data-analyst",
@@ -97,6 +105,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["sql_query", "python_exec"],
         "min_tier": "starter",
         "model_tier": "standard",
+        "llm_config": {"model": "qwen3-next-80b"},
     },
     {
         "id": "seo-brief",
@@ -114,6 +123,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["web_search", "http_fetch", "file_write"],
         "min_tier": "starter",
         "model_tier": "standard",
+        "llm_config": {"model": "nemotron-3-super-120b"},
     },
     {
         "id": "competitor-watch",
@@ -131,6 +141,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["web_search", "http_fetch", "file_write"],
         "min_tier": "starter",
         "model_tier": "standard",
+        "llm_config": {"model": "qwen3-next-80b"},
     },
     {
         "id": "report-generator",
@@ -148,6 +159,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["sql_query", "python_exec", "file_write"],
         "min_tier": "pro",
         "model_tier": "premium",
+        "llm_config": {"model": "gpt-oss-120b"},
     },
     {
         "id": "code-assistant",
@@ -166,6 +178,7 @@ _PREBUILT: list[dict[str, object]] = [
         "tools": ["file_read", "python_exec", "file_write"],
         "min_tier": "pro",
         "model_tier": "premium",
+        "llm_config": {"model": "qwen3-next-80b"},
     },
 ]
 

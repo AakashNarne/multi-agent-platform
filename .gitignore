@@ -74,3 +74,4 @@ graphify-out/
 
 # pnpm content-addressable store (local cache, never tracked)
 .pnpm-store/
+frontend/agentdb.rvf

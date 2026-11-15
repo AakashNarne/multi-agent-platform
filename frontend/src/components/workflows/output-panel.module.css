@@ -179,6 +179,27 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.providerExplanation {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.providerStep {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.technicalDetails {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.technicalDetails summary {
+  cursor: pointer;
+}
+.technicalDetails pre {
+  max-height: 10rem;
+  overflow: auto;
+  margin-top: var(--space-2);
+}
 .quiet {
   color: var(--ink-3);
   font-size: var(--text-sm);

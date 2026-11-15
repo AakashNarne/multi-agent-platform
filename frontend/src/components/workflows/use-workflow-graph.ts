@@ -139,21 +139,32 @@ export function useWorkflowGraph(
   const onConnect = React.useCallback((params: Connection) => {
     if (!params.source || !params.target || params.source === params.target)
       return;
+    const source = params.source;
+    const target = params.target;
     setEdges((eds) => {
-      if (
-        eds.some(
-          (e) => e.source === params.source && e.target === params.target,
-        )
-      ) {
+      if (eds.some((e) => e.source === source && e.target === target)) {
         return eds;
       }
       const newEdge: ConditionEdge = {
-        id: `e_${Date.now()}_${params.source}_${params.target}`,
-        source: params.source,
-        target: params.target,
+        id: `e_${Date.now()}_${source}_${target}`,
+        source,
+        target,
         data: { condition: null },
       };
       return addEdge(newEdge, eds) as ConditionEdge[];
+    });
+    // A new connection should pass the source output into the target by
+    // default, but never overwrite a template the user has customized.
+    setNodeForms((forms) => {
+      const sourceForm = forms[source];
+      const targetForm = forms[target];
+      if (!sourceForm || !targetForm || !isDefaultInput(targetForm.input)) {
+        return forms;
+      }
+      const input = `{{ scratchpad.${sourceForm.nodeKey} }}`;
+      return targetForm.input === input
+        ? forms
+        : { ...forms, [target]: { ...targetForm, input } };
     });
   }, []);
 
@@ -331,3 +342,8 @@ export function useWorkflowGraph(
 }
 
 export type WorkflowGraph = ReturnType<typeof useWorkflowGraph>;
+
+const DEFAULT_INPUT_RE = /^\s*\{\{\s*inputs\.text\s*\}\}\s*$/;
+function isDefaultInput(input: string): boolean {
+  return input.trim() === "" || DEFAULT_INPUT_RE.test(input);
+}

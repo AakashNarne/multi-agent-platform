@@ -9,6 +9,7 @@ import type { Status } from "@/components/runs/run-status";
 import { Tape, TapeRow } from "@/components/panel/tape";
 import { Button } from "@/components/ui/button";
 import type { WorkflowRunState } from "@/lib/workflows/run-state";
+import { detectProviderError } from "@/components/workflows/provider-error";
 import type { RunEvent } from "@/lib/api/types";
 import { eventKey } from "@/lib/api/event-key";
 
@@ -40,6 +41,7 @@ const RUN_STATUS: Record<WorkflowRunState["runStatus"], Status> = {
   pending: "queued",
   running: "running",
   completed: "ok",
+  completed_with_errors: "failed",
   failed: "failed",
 };
 
@@ -180,15 +182,7 @@ function ResultView({
         </article>
       ))}
       {failedEntries.map(([nodeId, err]) => (
-        <article key={nodeId} className={styles.result} data-tone="failed">
-          <header className={styles.resultHead}>
-            <span className={styles.resultName}>
-              <span className={styles.diamond} aria-hidden="true" />
-              {nodeLabels[nodeId] ?? nodeId} failed
-            </span>
-          </header>
-          <p className={styles.failureText}>{err}</p>
-        </article>
+        <NodeError key={nodeId} label={nodeLabels[nodeId] ?? nodeId} err={err} />
       ))}
       {skippedEntries.map(([nodeId, reason]) => (
         <article key={nodeId} className={styles.result} data-tone="skipped">
@@ -202,6 +196,39 @@ function ResultView({
         </article>
       ))}
     </div>
+  );
+}
+
+function NodeError({
+  label,
+  err,
+}: {
+  label: string;
+  err: string;
+}): React.ReactElement {
+  const provider = detectProviderError(err);
+
+  return (
+    <article className={styles.result} data-tone="failed">
+      <header className={styles.resultHead}>
+        <span className={styles.resultName}>
+          <span className={styles.diamond} aria-hidden="true" />
+          {provider?.title ?? `${label} failed`}
+        </span>
+      </header>
+      {provider ? (
+        <>
+          <p className={styles.providerExplanation}>{provider.explanation}</p>
+          <p className={styles.providerStep}>Step: {label}</p>
+          <details className={styles.technicalDetails}>
+            <summary>Technical details</summary>
+            <pre className={styles.failureText}>{provider.raw}</pre>
+          </details>
+        </>
+      ) : (
+        <p className={styles.failureText}>{err}</p>
+      )}
+    </article>
   );
 }
 

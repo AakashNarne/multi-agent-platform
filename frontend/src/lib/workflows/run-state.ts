@@ -1,4 +1,5 @@
 import type { NodeRunStatus } from "@/lib/workflows/node-data";
+import { detectProviderError } from "@/components/workflows/provider-error";
 import type { RunEvent } from "@/lib/api/types";
 
 /**
@@ -8,7 +9,13 @@ import type { RunEvent } from "@/lib/api/types";
  * refreshing mid-run — still reconstructs the full picture.
  */
 export interface WorkflowRunState {
-  runStatus: "idle" | "pending" | "running" | "completed" | "failed";
+  runStatus:
+    | "idle"
+    | "pending"
+    | "running"
+    | "completed"
+    | "completed_with_errors"
+    | "failed";
   nodeStatuses: Record<string, NodeRunStatus>;
   /** Per-node output text, streamed in as each node completes. */
   nodeOutputs: Record<string, string>;
@@ -162,5 +169,38 @@ export function deriveRunState(events: RunEvent[]): WorkflowRunState {
         break;
     }
   }
+
+  // A provider/model error is swallowed by the agent runtime into the node's
+  // OUTPUT text, so the backend reports the node — and the run — as
+  // "completed". Detect those from the output shape and reclassify them as
+  // failed, moving the text into nodeErrors so the UI renders it as an error
+  // rather than a normal answer. This is the only signal the frontend has for
+  // that failure mode (see provider-error.ts).
+  const outputSources: Record<string, string> = {
+    ...state.nodeOutputs,
+    ...state.finalOutputs,
+  };
+  for (const [nodeId, text] of Object.entries(outputSources)) {
+    if (state.nodeStatuses[nodeId] === "failed") continue;
+    if (detectProviderError(text) !== null) {
+      state.nodeStatuses[nodeId] = "failed";
+      state.nodeErrors[nodeId] = text;
+      delete state.nodeOutputs[nodeId];
+      delete state.finalOutputs[nodeId];
+    }
+  }
+
+  // Aggregate: a run the backend marked "completed" is only truly clean when no
+  // node failed (including the reclassified provider errors above). Any failure
+  // downgrades the status so the pill can't claim success while a node errored.
+  // An in-progress run wins over any node's terminal state, so this only
+  // applies once the run itself has reached "completed".
+  if (state.runStatus === "completed") {
+    const anyFailed = Object.values(state.nodeStatuses).some(
+      (s) => s === "failed",
+    );
+    if (anyFailed) state.runStatus = "completed_with_errors";
+  }
+
   return state;
 }
