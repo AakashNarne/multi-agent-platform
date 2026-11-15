@@ -1,0 +1,106 @@
+.pill {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 10px 14px 10px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--hud-ground);
+  color: var(--hud-ink);
+  border: var(--hair) solid var(--hud-line);
+}
+.clock {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-mono);
+  color: var(--hud-ink);
+  min-width: 5ch;
+}
+.track {
+  position: relative;
+  height: 30px;
+}
+.tick {
+  position: absolute;
+  bottom: 9px;
+  width: 1px;
+  height: 6px;
+  background: var(--hud-tick);
+}
+.tickHour {
+  height: 10px;
+  background: var(--hud-tick-hour);
+}
+.hour {
+  position: absolute;
+  bottom: -3px;
+  translate: -50% 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--hud-label);
+}
+.run {
+  position: absolute;
+  top: 3px;
+  width: 2px;
+  min-width: 2px;
+  height: 13px;
+  border-radius: 1px;
+  background: var(--ok);
+}
+.run[data-kind="failed"] {
+  background: var(--failed);
+  height: 17px;
+  top: 1px;
+}
+.run[data-kind="live"] {
+  background: var(--live);
+}
+.run[data-kind="queued"],
+.run[data-kind="scheduled"] {
+  background: transparent;
+  border: 1px solid var(--scheduled);
+}
+.run[data-kind="cancelled"] {
+  background: var(--idle);
+}
+.now {
+  position: absolute;
+  top: -4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--rust);
+}
+.now::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  background: var(--rust);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@media (max-width: 560px) {
+  .pill {
+    grid-template-columns: auto 1fr;
+    border-radius: var(--radius-md);
+    row-gap: 6px;
+  }
+  .end {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+  .hour {
+    font-size: 9px;
+  }
+}
+.end {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+  color: var(--hud-meta);
+  white-space: nowrap;
+}

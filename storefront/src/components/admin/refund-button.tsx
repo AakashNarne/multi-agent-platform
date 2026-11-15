@@ -47,10 +47,10 @@ export function RefundButton({
   }
 
   if (status === "refunded" || status === "failed") {
-    return <span className="text-xs text-foreground/40">—</span>;
+    return <span>—</span>;
   }
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div>
       <Button
         size="sm"
         variant="outline"
@@ -59,7 +59,7 @@ export function RefundButton({
       >
         Refund
       </Button>
-      {err && <p className="text-xs text-red-500">{err}</p>}
+      {err && <p>{err}</p>}
     </div>
   );
 }

@@ -3,10 +3,11 @@ import { NextResponse } from "next/server";
 import { adminFetch, type AdminOrder } from "@/lib/admin";
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export async function POST(req: Request, { params }: Params): Promise<Response> {
+  const { id } = await params;
   let body: { reason?: string; stripe_refund?: boolean } = {};
   try {
     body = (await req.json()) as { reason?: string; stripe_refund?: boolean };
@@ -15,7 +16,7 @@ export async function POST(req: Request, { params }: Params): Promise<Response> 
   }
   try {
     const data = await adminFetch<AdminOrder>(
-      `/api/v1/admin/orders/${params.id}/refund`,
+      `/api/v1/admin/orders/${id}/refund`,
       {
         method: "POST",
         body: JSON.stringify({

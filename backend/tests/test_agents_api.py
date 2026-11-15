@@ -17,7 +17,7 @@ from app.tools.file_read import FileReadTool
 
 # Stub provider is deterministic and needs no network/Ollama, so route tests
 # stay fast and hermetic. See app/llm/stub.py for its echo/USE_TOOL: behaviour.
-STUB_LLM_CONFIG = {"provider": "stub"}
+STUB_LLM_CONFIG = {"provider": "stub", "model": "stub-echo-1"}
 
 
 async def _create_agent(client: AsyncClient, **overrides: Any) -> dict[str, Any]:

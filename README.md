@@ -1,6 +1,6 @@
 # Multi-Agent Platform
 
-A multi-agent platform sold as a paid one-time download, with a two-sided marketplace for user-created agents and workflows. The product runs locally on the customer's machine (Docker Compose, local Ollama for LLM inference); the storefront, license validation, and marketplace transaction layer run centrally.
+A multi-agent platform sold as a paid one-time download, with a two-sided marketplace for user-created agents and workflows. The product runs locally on the customer's machine (native PostgreSQL, Redis and Ollama services; no containers); the storefront, license validation, and marketplace transaction layer run centrally.
 
 See `docs/roadmap.md` for the business model, tier definitions, marketplace mechanics, and design direction.
 
@@ -11,7 +11,7 @@ This repository is being built phase by phase. Each phase ends with a runnable c
 | Phase | Description | Status |
 |------:|-------------|--------|
 | 0 | Repo scaffold, CLAUDE.md, env example | done |
-| 1 | Docker Compose, Postgres+pgvector, Redis, Ollama, init SQL | done |
+| 1 | Local service stack: Postgres+pgvector, Redis, Ollama, init SQL | done |
 | 2 | FastAPI skeleton, SQLAlchemy models (incl. users, licenses, listings, orders, payouts), Alembic | next |
 | 3 | Agent runtime (LangGraph), tool registry, vector memory — LLM call stubbed | pending |
 | 4 | Multi-agent workflows, WebSocket streaming | pending |
@@ -25,16 +25,17 @@ This repository is being built phase by phase. Each phase ends with a runnable c
 | 12 | Billing: Stripe one-time, Stripe Connect, license-key issuance and validation | pending |
 | 13 | LLM integration: Ollama + OpenRouter adapters (replaces Phase 3 stub) | pending |
 | 14 | Admin dashboard | pending |
-| 15 | Hardening: rate limiting, metrics, sandboxing, prod compose | done |
+| 15 | Hardening: rate limiting, metrics, sandboxing, production deployment | done |
 
 ## Prerequisites
 
-- Docker Desktop or Docker Engine 24+ with Compose v2.
+- Homebrew (macOS) or your distro's package manager, for PostgreSQL 17 + pgvector, Redis 7, and Ollama.
+- Python 3.11+ and [uv](https://docs.astral.sh/uv/), Node 20+, pnpm 9+.
 - 8 GB RAM minimum for the full stack (Ollama with a small model needs ~4 GB).
-- Optional for local dev outside containers: Python 3.11, Node 20+, pnpm 9+.
 - A Stripe account (free) for Phases 11–12. Test-mode keys only until launch.
 
-Works on macOS, Linux, and Windows (WSL2 recommended for Windows).
+Works on macOS and Linux. `scripts/install.sh` automates the macOS path; on Linux install
+the equivalent distro packages and then run `scripts/bootstrap-local.sh`.
 
 ## Layout
 
@@ -42,9 +43,10 @@ Works on macOS, Linux, and Windows (WSL2 recommended for Windows).
 backend/     FastAPI app (added in Phase 2)
 frontend/    Next.js in-product UI (added in Phase 6)
 storefront/  Next.js public marketing + marketplace (added in Phase 10)
-infra/       Init SQL, compose overrides
-docs/        Architecture notes, roadmap, runbooks
-docker-compose.yml
+infra/       Init SQL, desktop packaging
+scripts/     install.sh, bootstrap-local.sh, install-services.sh
+docs/        Architecture notes, roadmap, runbooks, self-hosting
+archive/     Superseded Docker Compose setup, kept for reference
 .env.example
 CLAUDE.md    Conventions and glossary
 ```
@@ -59,12 +61,35 @@ cp .env.example .env
 
 Edit `.env` and set `API_KEY` (and `NEXT_PUBLIC_API_KEY` to the same value) to a long random string. Stripe keys are not needed until Phase 11; defaults are fine for earlier phases.
 
-To bring up infra (Phase 1 onward):
+Then install the service tier and create the database:
 
 ```bash
-docker compose up -d postgres redis ollama
-docker compose ps   # all three should be healthy
+scripts/install.sh
 ```
+
+That installs `postgresql@17`, `pgvector`, `redis` and `ollama` via Homebrew, starts
+them, syncs the backend's Python dependencies, and runs `scripts/bootstrap-local.sh`
+(schema baseline + `alembic upgrade head`). It is idempotent — re-run it any time.
+
+Check the services:
+
+```bash
+brew services list                    # postgresql@17, redis, ollama running
+curl http://localhost:8000/api/v1/health
+```
+
+To have the stack start itself at login and stay up — no terminal, no app to open:
+
+```bash
+bash scripts/install-services.sh
+```
+
+That adds login agents for the API server and the in-product UI, the two pieces
+Homebrew has no formula for. See [`docs/always-on.md`](docs/always-on.md) for what
+it writes, how to restart after a code change, and how to remove it.
+
+For a server deployment (systemd units, reverse proxy, TLS, resource limits), see
+[`docs/self-hosting.md`](docs/self-hosting.md).
 
 ## How phases progress
 
@@ -72,7 +97,7 @@ Each phase is delivered as a set of complete files. After a phase, run its check
 
 - Backend phases: `cd backend && ruff check . && mypy app && pytest -q`
 - Frontend / storefront phases: `cd <dir> && pnpm lint && pnpm typecheck && pnpm build`
-- Infra phases: `docker compose config && docker compose up -d <services>`
+- Infra phases: `scripts/install.sh` then `brew services list`
 
 ## Configuration
 

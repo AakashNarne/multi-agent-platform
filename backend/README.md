@@ -2,19 +2,23 @@
 
 FastAPI app for the multi-agent platform. Python 3.11.
 
-## Local dev (against Docker infra)
+## Local dev
+
+PostgreSQL 17 (with pgvector), Redis and Ollama run as native services on
+localhost. From the repo root:
 
 ```bash
-# from repo root, bring up infra
-docker compose up -d postgres redis ollama
-
-# from this directory
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+scripts/install.sh          # brew services + deps + database bootstrap
 ```
 
-If running the backend outside Docker, set in `../.env`:
+Then, from this directory:
+
+```bash
+uv sync                     # or: python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+```
+
+The settings defaults in `app/core/config.py` already point at localhost, so no
+`.env` overrides are needed for a standard local install:
 
 ```
 DATABASE_URL=postgresql+asyncpg://platform:platform@localhost:5432/platform
@@ -23,12 +27,12 @@ REDIS_URL=redis://localhost:6379/0
 OLLAMA_HOST=http://localhost:11434
 ```
 
-(Inside Docker the hostnames are `postgres`, `redis`, `ollama` instead of `localhost`.)
-
 ## Run
 
 ```bash
-# Apply migrations (creates the business tables on top of the init SQL baseline)
+# Apply migrations (creates the business tables on top of the init SQL baseline).
+# scripts/bootstrap-local.sh already does this; run it by hand after pulling a
+# branch that adds a migration.
 alembic upgrade head
 
 # Start the API

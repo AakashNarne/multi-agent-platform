@@ -1,29 +1,19 @@
 import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/lib/utils";
 
-const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none transition-colors",
-  {
-    variants: {
-      variant: {
-        default: "border-faint bg-hover/50 text-muted",
-        accent: "border-accent/30 bg-accent/10 text-accent",
-        success: "border-accent/30 bg-accent/10 text-accent",
-        destructive: "border-destructive/30 bg-destructive/10 text-destructive",
-        outline: "border-faint text-foreground",
-      },
-    },
-    defaultVariants: { variant: "default" },
-  },
-);
+import { cx } from "@/lib/css";
+import styles from "./badge.module.css";
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof badgeVariants> {}
-
-function Badge({ className, variant, ...props }: BadgeProps): React.ReactElement {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
+  variant?: "default" | "accent" | "success" | "destructive" | "outline";
 }
 
-export { Badge, badgeVariants };
+function Badge({ variant = "outline", className, ...props }: BadgeProps): React.ReactElement {
+  return (
+    <div
+      className={cx(styles.badge, variant !== "outline" && styles[variant], className)}
+      {...props}
+    />
+  );
+}
+
+export { Badge };

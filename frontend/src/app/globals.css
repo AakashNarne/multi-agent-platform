@@ -1,265 +1,579 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 /*
- * Token layer — synthesized theme, per THEME.md (repo root). THEME.md is the
- * ground truth; DESIGN.md (Apple) and USEJARVIS-DESIGN.md (usejarvis "Brand
- * Book III") are its two sources. Synthesis principle: Apple structural rigor
- * (type scale, spacing, radii, motion, semantic-token architecture) as the
- * SKELETON; usejarvis identity (dark-first, cool-tinted neutrals, restrained
- * accent, agent state palette, mono micro-labels) as the SKIN.
+ * Tokens and base element styles. Components read semantic names only.
  *
- * Two tiers:
- *   1. PRIMITIVES  — neutral ramp + the runtime accent scale. Never in JSX.
- *   2. SEMANTIC    — role tokens components consume (via Tailwind names).
- * All color values are HSL channel triplets so Tailwind opacity modifiers
- * (bg-canvas/70 etc.) keep working. Source hex in comments.
- *
- * Light path keeps DESIGN.md (Apple) neutrals; dark path adopts USEJARVIS
- * cool-tinted slate as the primary identity, tuned to the research band.
- *
- * Contrast verification (color_defaults_research.md; computed via culori
- * wcagContrast, 2026-07-08):
- *   Body text AAA (≥7:1 required):
- *     light  --text-primary #1d1d1f vs --bg-canvas #f5f5f7 = 15.46:1 ✓
- *     dark   --text-primary #dbe0e6 vs --bg-canvas #0d0f12 = 14.46:1 ✓
- *   Secondary / muted (AA ≥4.5:1):
- *     light  secondary #6e6e73 = 4.66  muted #707070 = 4.55  ✓
- *     dark   secondary #aeb4bd = 9.20  muted #7c858f = 5.13  metadata #8a929c = 6.10  ✓
- *   Focus ring (≥3:1 vs every surface, WCAG 2.2 SC 1.4.11):
- *     light  #0071e3 vs canvas #f5f5f7 = 4.31 ✓  elevated #ffffff = 4.70 ✓  wash #f4f8fb = 4.40 ✓  hover #e8e8ed = 3.85 ✓
- *     dark   #2997ff vs canvas #0d0f12 = 6.37 ✓  elevated #1b1f25 = 5.49 ✓  wash #14171b = 5.96 ✓  hover #272c33 = 4.66 ✓
- *   Dark canvas OKLCH L = 0.168 (deepest cool value that still supports the
- *     4-level ladder canvas<wash<elevated<hover; research §5.4 elevation band).
- *   Dark text-primary OKLCH L = 0.905 (~87% white, research §5.4 anti-halation).
+ * Two grounds share one set of names:
+ *   charcoal (default): the screens you watch, like Overview, Agents, Runs and the canvas.
+ *   stone: the screens you author on, like forms, dialogs and sheets. Set it with data-ground="stone".
+ * Colour encodes state or identity only, never decoration.
  */
 
-@layer base {
-  :root {
-    /* ---- PRIMITIVES: neutral ramp, light (DESIGN.md §1.1, Apple) ---- */
-    --gray-50: 240 11% 96%; /* #f5f5f7 */
-    --gray-100: 240 24% 96%; /* #f2f2f7 */
-    --gray-200: 240 11% 91%; /* #e5e5ea */
-    --gray-300: 240 6% 83%; /* #d2d2d7 */
-    --gray-400: 240 5% 79%; /* #c7c7cc */
-    --gray-500: 240 3% 69%; /* #aeaeb2 */
-    --gray-600: 240 2% 57%; /* #8e8e93 */
-    --gray-700: 240 2% 44%; /* #6e6e73 */
-    --gray-800: 240 2% 26%; /* #424245 */
-    --gray-900: 240 3% 21%; /* #333336 */
-    --gray-950: 240 3% 12%; /* #1d1d1f */
+/* ------------------------------------------------------------- reset --- */
 
-    /* ---- PRIMITIVES: runtime accent scale (default: Action Blue #0071e3).
-       JS overwrites --accent-light-* / --accent-dark-* on accent change;
-       these are the no-JS / first-paint defaults. (DESIGN.md §1.2) ---- */
-    --accent-light-50: 210 100% 97%;
-    --accent-light-100: 210 100% 94%;
-    --accent-light-200: 210 100% 88%;
-    --accent-light-300: 210 100% 78%;
-    --accent-light-400: 210 100% 64%;
-    --accent-light-500: 210 100% 53%;
-    --accent-light-600: 210 100% 45%; /* #0071e3 */
-    --accent-light-700: 210 100% 40%; /* #0066cc link blue */
-    --accent-light-800: 210 100% 32%;
-    --accent-light-900: 210 100% 25%;
-    --accent-light-950: 210 100% 16%;
-    --accent-dark-50: 210 100% 93%;
-    --accent-dark-100: 210 100% 88%;
-    --accent-dark-200: 210 100% 82%;
-    --accent-dark-300: 209 100% 70%;
-    --accent-dark-400: 209 100% 58%; /* #2997ff signal blue */
-    --accent-dark-500: 210 100% 52%;
-    --accent-dark-600: 210 100% 45%; /* #0071e3 — action stays constant */
-    --accent-dark-700: 210 100% 38%;
-    --accent-dark-800: 210 100% 30%;
-    --accent-dark-900: 210 100% 22%;
-    --accent-dark-950: 210 100% 14%;
-
-    /* Active-mode accent steps (flipped by .dark below). */
-    --accent-50: var(--accent-light-50);
-    --accent-100: var(--accent-light-100);
-    --accent-200: var(--accent-light-200);
-    --accent-300: var(--accent-light-300);
-    --accent-400: var(--accent-light-400);
-    --accent-500: var(--accent-light-500);
-    --accent-600: var(--accent-light-600);
-    --accent-700: var(--accent-light-700);
-    --accent-800: var(--accent-light-800);
-    --accent-900: var(--accent-light-900);
-    --accent-950: var(--accent-light-950);
-
-    /* ---- SEMANTIC TOKENS, light (THEME.md §semantic) ---- */
-    --bg-canvas: var(--gray-50); /* #f5f5f7 Frost */
-    --bg-elevated: 0 0% 100%; /* #ffffff */
-    --bg-wash: 206 47% 97%; /* #f4f8fb Ice */
-    --bg-hover: 240 12% 92%; /* #e8e8ed */
-    --bg-fill: 240 5% 89%; /* #e2e2e5 */
-    --text-primary: var(--gray-950); /* #1d1d1f Carbon */
-    --text-secondary: var(--gray-700); /* #6e6e73 */
-    --text-muted: 0 0% 44%; /* #707070 Ash */
-    --text-metadata: 217 6% 45%; /* #6b7078 — mono micro-label ink (USEJARVIS skin) */
-    --text-accent: var(--accent-700); /* #0066cc Link Blue */
-    --accent: var(--accent-600); /* #0071e3 Action Blue */
-    --accent-contrast: 0 0% 100%; /* #ffffff */
-    --border-default: var(--gray-300); /* #d2d2d7 hairline */
-    --border-strong: 0 0% 52%; /* #858585 Mist */
-    --ring-focus: var(--accent-600); /* #0071e3 */
-    --status-success: 135 59% 49%; /* #34c759 */
-    --status-warning: 35 100% 50%; /* #ff9500 */
-    --status-destructive: 3 100% 59%; /* #ff3b30 */
-
-    /* ---- AGENT STATE PALETTE, light (THEME.md §state; USEJARVIS pebble
-       adapted: jarvis hues for awaiting/running/success/failed, gray idle,
-       indigo thinking — 6 maximally-CVD-separable hues). Hand-tuned sRGB
-       hexes, so inherently gamut-safe. ---- */
-    --state-idle: 212 8% 57%; /* #8a929b — calm neutral (jarvis "clear glass") */
-    --state-thinking: 250 74% 62%; /* #6e56e6 — indigo (jarvis "thinking" is achromatic; indigo maximizes separation from running-blue) */
-    --state-awaiting: 40 91% 46%; /* #e0980a — amber (jarvis --hold, "asks first") */
-    --state-running: 219 100% 59%; /* #2d78ff — blue (jarvis --speak, active) */
-    --state-success: 147 67% 37%; /* #1f9d57 — green (jarvis --ok, "job landing") */
-    --state-failed: 4 74% 53%; /* #e0392c — red (jarvis --listen, remapped to error) */
-
-    /* Backdrop grid line color (consumed as hsl(var(--grid) / a)). */
-    --grid: 240 12% 12%;
-    --radius: 0.375rem;
-
-    /* Overlay elevation (THEME.md §shadows): USEJARVIS cool blue-black tint
-       (rgb 20,30,45 → hsl 216 38% 13%), Apple-restrained depth + hairline. */
-    --shadow-sm: 0 1px 2px 0 hsl(216 38% 13% / 0.05), 0 4px 16px -4px hsl(216 38% 13% / 0.12);
-    --shadow-md: 0 2px 8px 0 hsl(216 38% 13% / 0.08), 0 16px 40px -12px hsl(216 38% 13% / 0.20);
-    --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.35), 0 12px 32px -10px hsl(var(--accent) / 0.18);
-
-    /* Motion (THEME.md §motion): Apple eases/durations (skeleton) + the
-       USEJARVIS signature ease and a state-transition duration (skin). */
-    --ease-standard: cubic-bezier(0.4, 0, 0.6, 1);
-    --ease-apple-web: cubic-bezier(0.28, 0.11, 0.32, 1);
-    --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
-    --ease-jarvis: cubic-bezier(0.2, 0.7, 0.2, 1);
-    --duration-short: 180ms;
-    --duration-medium: 300ms;
-    --duration-long: 450ms;
-    --duration-state: 220ms;
-  }
-
-  .dark {
-    /* ---- PRIMITIVES: neutral ramp, dark (THEME.md §neutrals; USEJARVIS
-       cool-tinted slate, hue ≈ 213–216. Inverse role ladder: gray-50 is the
-       deepest surface, gray-950 the strongest ink). ---- */
-    --gray-50: 216 16% 6%; /* #0d0f12 canvas-tone */
-    --gray-100: 214 15% 9%; /* #14171b */
-    --gray-200: 216 16% 13%; /* #1b1f25 */
-    --gray-300: 214 14% 19%; /* #2a3038 hairline */
-    --gray-400: 215 14% 26%; /* #3a424d */
-    --gray-500: 213 12% 34%; /* #4c5661 */
-    --gray-600: 212 8% 52%; /* #7c858f */
-    --gray-700: 216 10% 71%; /* #aeb4bd */
-    --gray-800: 213 15% 80%; /* #c4ccd4 */
-    --gray-900: 213 18% 88%; /* #dbe0e6 */
-    --gray-950: 216 20% 93%; /* #e9ecf1 Pearl */
-
-    --accent-50: var(--accent-dark-50);
-    --accent-100: var(--accent-dark-100);
-    --accent-200: var(--accent-dark-200);
-    --accent-300: var(--accent-dark-300);
-    --accent-400: var(--accent-dark-400);
-    --accent-500: var(--accent-dark-500);
-    --accent-600: var(--accent-dark-600);
-    --accent-700: var(--accent-dark-700);
-    --accent-800: var(--accent-dark-800);
-    --accent-900: var(--accent-dark-900);
-    --accent-950: var(--accent-dark-950);
-
-    /* ---- SEMANTIC TOKENS, dark (THEME.md §semantic; USEJARVIS cool slate,
-       tuned per color_defaults_research.md §1.5/§5.4: off-black canvas — pure
-       #000 precludes surface elevation and strains OLED. OKLCH L=0.168.
-       Ladder monotonic: canvas 6% < wash 9% < elevated 13% < hover 18%). ---- */
-    --bg-canvas: 216 16% 6%; /* #0d0f12 (off-black cool) */
-    --bg-elevated: 216 16% 13%; /* #1b1f25 graphite surface */
-    --bg-wash: 214 15% 9%; /* #14171b deep surface */
-    --bg-hover: 215 13% 18%; /* #272c33 elevated surface */
-    --bg-fill: 215 13% 18%; /* #272c33 */
-    --text-primary: 213 18% 88%; /* #dbe0e6 — ~87% white (research §5.4 anti-halation). 14.46:1 vs canvas. */
-    --text-secondary: 216 10% 71%; /* #aeb4bd 9.20:1 */
-    --text-muted: 212 8% 52%; /* #7c858f 5.13:1 */
-    --text-metadata: 213 8% 58%; /* #8a929c mono micro-label ink, 6.10:1 */
-    --text-accent: var(--accent-400); /* #2997ff Signal Blue */
-    --accent: var(--accent-600); /* #0071e3 — constant across modes */
-    --accent-contrast: 0 0% 100%;
-    --border-default: 214 14% 19%; /* #2a3038 */
-    --border-strong: 215 14% 26%; /* #3a424d */
-    --ring-focus: var(--accent-400); /* #2997ff brighter on dark */
-    --status-success: 135 64% 50%; /* #30d158 */
-    --status-warning: 36 100% 52%; /* #ff9f0a */
-    --status-destructive: 3 100% 61%; /* #ff453a */
-
-    /* Agent state palette, dark — brightened + desaturated per research §5.4
-       (matches USEJARVIS dark-scene lift: #e63b2e→#ff6a5c etc.). */
-    --state-idle: 214 9% 46%; /* #6b7480 */
-    --state-thinking: 250 100% 76%; /* #9b87ff */
-    --state-awaiting: 39 88% 59%; /* #f2b23a */
-    --state-running: 219 100% 68%; /* #5c95ff */
-    --state-success: 147 49% 51%; /* #46c07d */
-    --state-failed: 5 100% 68%; /* #ff6a5c */
-
-    --grid: 214 16% 90%;
-
-    --shadow-sm: 0 1px 2px 0 hsl(220 40% 2% / 0.40), 0 4px 16px -4px hsl(220 40% 2% / 0.50);
-    --shadow-md: 0 2px 8px 0 hsl(220 40% 2% / 0.45), 0 16px 40px -12px hsl(220 40% 2% / 0.60);
-    --shadow-glow: 0 0 0 1px hsl(var(--accent) / 0.4), 0 14px 40px -12px hsl(var(--accent) / 0.22);
-  }
-
-  * {
-    @apply border-faint;
-  }
-
-  body {
-    @apply bg-canvas text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1;
-  }
-
-  ::selection {
-    background: hsl(var(--accent) / 0.28);
-    color: hsl(var(--text-primary));
-  }
-
-  /* Thin, surface-tinted scrollbars. */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--border-default)) transparent;
-  }
-  *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  *::-webkit-scrollbar-thumb {
-    background: hsl(var(--border-default));
-    border: 3px solid transparent;
-    background-clip: padding-box;
-    border-radius: 9999px;
-  }
-  *::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--text-muted) / 0.6);
-    background-clip: padding-box;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-@layer utilities {
-  /* Inset top highlight that gives surfaces a refracted top edge. */
-  .edge-highlight {
-    box-shadow: inset 0 1px 0 0 hsl(var(--grid) / 0.06);
-  }
-  .text-balance {
-    text-wrap: balance;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color-scheme: dark;
+}
+
+body,
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+/* ------------------------------------------------------------ tokens --- */
+
+:root {
+  --charcoal-950: #1b1a19;
+  --charcoal-900: #252423;
+  --charcoal-850: #2c2b29;
+  --charcoal-800: #343230;
+  --charcoal-700: #45423f;
+  --stone-100: #e7e4e0;
+  --stone-200: #dad6d1;
+  --stone-300: #c9c4bd;
+  --stone-500: #8f8982;
+  --stone-600: #6f6a64;
+
+  --teal: #4f9a8f;
+  --teal-ink: #2f6e65;
+  --rust: #c4533f;
+  --rust-ink: #a8402e;
+  --ochre: #c99a3e;
+  --ochre-ink: #8c6a22;
+  --slate: #6f87a6;
+  --olive: #8d9658;
+  --clay: #b07c5b;
+  --sage: #7fa08a;
+
+  --font-sans: var(--font-barlow), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-cond: var(--font-barlow-cond), var(--font-sans);
+  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+  --text-3xl: 56px;
+  --leading-tight: 1.08;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --tracking-display: -0.025em;
+  --tracking-mono: 0.04em;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --gutter: clamp(20px, 3vw, 40px);
+  --page-max: 1480px;
+  --measure: 68ch;
+
+  /* Instruments are machined, so radii stay small. Pills are for status only. */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+  --hair: 1px;
+
+  /* Mirrored in lib/motion/tokens.ts */
+  --dur-instant: 90ms;
+  --dur-short: 180ms;
+  --dur-medium: 320ms;
+  --dur-long: 640ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --topbar-h: 56px;
+
+  /* The clock ribbon remains a dark instrument surface in either theme. */
+  --hud-ground: #111713;
+  --hud-ink: #dce99a;
+  --hud-line: rgba(237, 241, 232, 0.08);
+  --hud-tick: rgba(237, 241, 232, 0.22);
+  --hud-tick-hour: rgba(237, 241, 232, 0.4);
+  --hud-label: rgba(237, 241, 232, 0.66);
+  --hud-meta: rgba(237, 241, 232, 0.7);
+}
+
+:root,
+[data-ground="charcoal"] {
+  --ground: var(--charcoal-900);
+  --ground-sunken: var(--charcoal-950);
+  --ground-raised: var(--charcoal-850);
+  --ground-hover: var(--charcoal-800);
+  --ink: #ece8e2;
+  --ink-2: #cbc5bd;
+  --ink-3: #a19b93;
+  --line: rgba(236, 232, 226, 0.13);
+  --line-strong: rgba(236, 232, 226, 0.3);
+  --line-art: rgba(236, 232, 226, 0.62);
+  --focus: #e9c46a;
+
+  --ok: var(--teal);
+  --failed: var(--rust);
+  --scheduled: var(--ochre);
+  --live: var(--rust);
+  --idle: var(--stone-600);
+  --ok-text: #7cc2b7;
+  --failed-text: #ee8f7b;
+  --scheduled-text: #e2bd6f;
+
+  --primary-bg: var(--stone-200);
+  --primary-ink: var(--charcoal-900);
+  --primary-hover: #f4f1ed;
+  --scrim: rgba(12, 11, 10, 0.62);
+
+  color: var(--ink);
+}
+
+[data-ground="stone"] {
+  --ground: var(--stone-200);
+  --ground-sunken: #e6e2dd;
+  --ground-raised: var(--stone-100);
+  --ground-hover: #cfcac4;
+  --ink: var(--charcoal-900);
+  --ink-2: #4c4843;
+  --ink-3: #57534d;
+  --line: rgba(37, 36, 35, 0.15);
+  --line-strong: rgba(37, 36, 35, 0.34);
+  --line-art: rgba(37, 36, 35, 0.68);
+  --focus: #8c5a10;
+
+  --ok-text: var(--teal-ink);
+  --failed-text: var(--rust-ink);
+  --scheduled-text: var(--ochre-ink);
+
+  --primary-bg: var(--charcoal-900);
+  --primary-ink: var(--stone-100);
+  --primary-hover: #000000;
+
+  background: var(--ground);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+/* -------------------------------------------------------------- base --- */
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  background: var(--ground);
+  color: var(--ink);
+  caret-color: var(--focus);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: tabular-nums lining-nums;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+h1 {
+  font-size: var(--text-2xl);
+}
+h2 {
+  font-size: var(--text-xl);
+}
+h3 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.01em;
+}
+h4 {
+  font-size: var(--text-md);
+  letter-spacing: 0;
+}
+
+p {
+  max-width: var(--measure);
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+kbd {
+  display: inline-block;
+  padding: 0 5px;
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  font-size: var(--text-2xs);
+  line-height: 18px;
+  color: var(--ink-2);
+}
+
+pre {
+  overflow: auto;
+  padding: var(--space-3) var(--space-4);
+  background: var(--ground-sunken);
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+  line-height: 1.55;
+}
+
+hr {
+  border: 0;
+  border-top: var(--hair) solid var(--line);
+  margin: var(--space-5) 0;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--hair) solid var(--line);
+  vertical-align: top;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 10px;
+  background: var(--ground-sunken);
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+:where(input, select, textarea):hover {
+  border-color: var(--ink-3);
+}
+:where(input, select, textarea)::placeholder {
+  color: var(--ink-3);
+}
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+select {
+  appearance: none;
+  padding-right: 30px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%),
+    linear-gradient(135deg, var(--ink-2) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--ink);
+}
+
+label {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+fieldset {
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: var(--space-4);
+  margin: 0;
+}
+legend {
+  padding: 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+details > summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.25px solid currentColor;
+  border-bottom: 1.25px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--dur-short) var(--ease-out);
+  flex: none;
+}
+details[open] > summary::before {
+  rotate: 45deg;
+}
+
+/* ------------------------------------------------- browser surfaces --- */
+
+::selection {
+  background: rgba(233, 196, 106, 0.34);
+}
+
+:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ---------------------------------------------------------- utility --- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.001ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
+}
+
+/* React Flow: theme the vendor stylesheet from our tokens. */
+.react-flow {
+  --xy-background-color: var(--ground-sunken);
+  --xy-background-pattern-color: var(--line-strong);
+  --xy-edge-stroke: var(--line-art);
+  --xy-edge-stroke-selected: var(--focus);
+  --xy-connectionline-stroke: var(--focus);
+  --xy-node-border-radius: var(--radius-sm);
+  --xy-handle-background-color: var(--ink);
+  --xy-handle-border-color: var(--ground);
+  --xy-minimap-background-color: var(--ground-raised);
+  --xy-controls-button-background-color: var(--ground-raised);
+  --xy-controls-button-background-color-hover: var(--ground-hover);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+  --xy-attribution-background-color: transparent;
+  --xy-minimap-mask-background-color: rgba(12, 11, 10, 0.55);
+  --xy-minimap-node-background-color: var(--line-strong);
+  --xy-edge-label-background-color: var(--ground-raised);
+  --xy-edge-label-color: var(--ink-2);
+}
+
+/* Bare buttons get a quiet default; component modules override it (zero specificity). */
+:where(button:not([role="checkbox"]):not([role="tab"])) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+  padding: 0 12px;
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  transition: background-color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out);
+}
+:where(button:not([role="checkbox"]):not([role="tab"])):hover:not(:disabled) {
+  background: var(--ground-hover);
+  border-color: var(--ink-3);
+}
+:where(button):disabled {
+  opacity: 0.45;
+}
+
+/* Dark-first evergreen canvas; the mode selector changes the whole token layer. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --charcoal-950: #111713;
+  --charcoal-900: #18241b;
+  --charcoal-850: #202d24;
+  --charcoal-800: #2b392f;
+  --charcoal-700: #3a493d;
+  --teal: #7fa36d;
+  --rust: #c4775d;
+  --ochre: #d0a84f;
+  --primary-bg: #dce99a;
+  --primary-ink: #18241b;
+  --primary-hover: #e8f1bb;
+  --focus: #e9c46a;
+}
+html[data-theme="dark"] [data-ground="stone"] {
+  --ground: #202d24;
+  --ground-sunken: #111713;
+  --ground-raised: #18241b;
+  --ground-hover: #2b392f;
+  --ink: #edf1e8;
+  --ink-2: #cbd4c8;
+  --ink-3: #a3aea1;
+  --line: rgba(237, 241, 232, 0.14);
+  --line-strong: rgba(237, 241, 232, 0.32);
+  --line-art: rgba(237, 241, 232, 0.62);
+  --ok-text: #a6c894;
+  --failed-text: #e4a087;
+  --scheduled-text: #e3c47a;
+  --primary-bg: #dce99a;
+  --primary-ink: #18241b;
+  --primary-hover: #e8f1bb;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --charcoal-950: #eeece5;
+  --charcoal-900: #f5f3ed;
+  --charcoal-850: #fffefa;
+  --charcoal-800: #e9ece3;
+  --charcoal-700: #d8ddd2;
+  --stone-100: #26332a;
+  --stone-200: #dce99a;
+  --stone-300: #b8c1b3;
+  --stone-500: #728073;
+  --stone-600: #58685b;
+  --ground: #f5f3ed;
+  --ground-sunken: #eeece5;
+  --ground-raised: #fffefa;
+  --ground-hover: #e9ece3;
+  --ink: #26332a;
+  --ink-2: #4f5e52;
+  --ink-3: #68766a;
+  --line: rgba(38, 51, 42, 0.14);
+  --line-strong: rgba(38, 51, 42, 0.32);
+  --line-art: rgba(38, 51, 42, 0.62);
+  --ok-text: #47704a;
+  --failed-text: #9a4d38;
+  --scheduled-text: #806218;
+  --primary-bg: #182b1e;
+  --primary-ink: #edf1e8;
+  --primary-hover: #2b3d31;
+  --focus: #805c1c;
+  --scrim: rgba(12, 20, 14, 0.48);
+}
+html[data-theme="light"] [data-ground="charcoal"] {
+  --ground: #f5f3ed;
+  --ground-sunken: #eeece5;
+  --ground-raised: #fffefa;
+  --ground-hover: #e9ece3;
+  --ink: #26332a;
+  --ink-2: #4f5e52;
+  --ink-3: #68766a;
+  --line: rgba(38, 51, 42, 0.14);
+  --line-strong: rgba(38, 51, 42, 0.32);
+  --line-art: rgba(38, 51, 42, 0.62);
+  --ok-text: #47704a;
+  --failed-text: #9a4d38;
+  --scheduled-text: #806218;
+  --primary-bg: #182b1e;
+  --primary-ink: #edf1e8;
+  --primary-hover: #2b3d31;
+  --focus: #805c1c;
+  color: var(--ink);
+  color-scheme: light;
+}
+html[data-theme="light"] [data-ground="stone"] {
+  --ground: #fffefa;
+  --ground-sunken: #f5f3ed;
+  --ground-raised: #fffefa;
+  --ground-hover: #e9ece3;
+  --ink: #26332a;
+  --ink-2: #4f5e52;
+  --ink-3: #68766a;
+  --line: rgba(38, 51, 42, 0.14);
+  --line-strong: rgba(38, 51, 42, 0.32);
+  --line-art: rgba(38, 51, 42, 0.62);
+  --ok-text: #47704a;
+  --failed-text: #9a4d38;
+  --scheduled-text: #806218;
+  --primary-bg: #182b1e;
+  --primary-ink: #edf1e8;
+  --primary-hover: #2b3d31;
+  --focus: #805c1c;
+  color: var(--ink);
+  color-scheme: light;
 }

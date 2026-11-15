@@ -113,7 +113,11 @@ export interface MessageRead {
   agent_id: string | null;
   role: "system" | "user" | "assistant" | "tool";
   content: string;
-  tool_calls: Array<{ id: string; name: string; arguments: Record<string, unknown> }> | null;
+  tool_calls: Array<{
+    id: string;
+    name: string;
+    arguments: Record<string, unknown>;
+  }> | null;
   tool_call_id: string | null;
   tokens_in: number;
   tokens_out: number;

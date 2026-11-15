@@ -1,0 +1,212 @@
+.workspace {
+  width: min(880px, 100%);
+  margin: 0 auto;
+  padding: 44px var(--gutter) 72px;
+}
+.intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 30px;
+  border-bottom: 1px solid var(--line);
+}
+.kicker,
+.sectionLabel {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.intro h1 {
+  margin-top: 6px;
+  font-size: clamp(32px, 4vw, 46px);
+}
+.lede {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+.actions,
+.focusActions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+}
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.primary {
+  border-color: var(--primary-bg);
+  background: var(--primary-bg);
+  color: var(--primary-ink);
+}
+.primary:hover {
+  background: var(--primary-hover);
+}
+.secondary:hover,
+.focusActions button:hover {
+  background: var(--ground-hover);
+}
+.focus {
+  padding: 34px 0 28px;
+  border-bottom: 1px solid var(--line);
+}
+.focusTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sectionLabel {
+  margin-bottom: 7px;
+}
+.focus h2 {
+  font-size: clamp(23px, 3vw, 32px);
+}
+.runKind {
+  margin-top: 8px;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.request,
+.result,
+.error {
+  max-width: 70ch;
+  margin-top: 22px;
+  padding-left: 14px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.request span,
+.result span,
+.error span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.result {
+  border-color: var(--ok);
+}
+.error {
+  border-color: var(--failed);
+  color: var(--failed-text);
+}
+.liveNote,
+.emptyState {
+  margin-top: 20px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.focusActions {
+  margin-top: 24px;
+}
+.focusActions button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+.focusActions a {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  text-decoration-color: var(--line-strong);
+}
+.queue {
+  border-bottom: 1px solid var(--line);
+}
+.queue summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.queueMeta {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.queueBody {
+  padding-bottom: 8px;
+}
+.queueRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.queueRow:hover {
+  background: var(--ground-raised);
+}
+.queueName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queueName small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+.inspectMark {
+  color: var(--ink-3);
+  text-align: right;
+}
+.firstRun {
+  margin-top: 25px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.firstRun a {
+  color: var(--ink);
+}
+@media (max-width: 640px) {
+  .workspace {
+    padding-top: 28px;
+  }
+  .intro {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .queueRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .inspectMark {
+    display: none;
+  }
+}

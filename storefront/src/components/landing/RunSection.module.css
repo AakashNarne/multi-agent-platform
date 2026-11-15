@@ -1,0 +1,179 @@
+/* Charcoal act: the machine is running and the run tape reads out beside it.
+   Same copy / figure slots as the other chapters, plus a tape slot. */
+
+.section {
+  background: var(--ground);
+  color: var(--ink);
+  border-top: var(--hair) solid var(--line);
+  padding-block: 96px;
+  overflow-x: clip;
+}
+
+.container {
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: 24px;
+  display: grid;
+  gap: 48px;
+}
+
+.index {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-mono);
+  color: var(--ink-3);
+}
+
+.heading {
+  margin-top: 20px;
+  max-width: 9em;
+  font-size: clamp(36px, 4vw, 56px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.body {
+  max-width: 400px;
+  margin-top: 24px;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+
+.figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.machine {
+  --machine-callout-size: 16px;
+  width: 100%;
+}
+
+.tape {
+  min-width: 0;
+  border-top: var(--hair) solid var(--line-strong);
+}
+
+.tapeLabel {
+  padding-block: 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-mono);
+  color: var(--scheduled-text);
+  border-bottom: var(--hair) solid var(--line);
+}
+
+.rows {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 72px 96px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding-block: 10px;
+  border-bottom: var(--hair) solid var(--line);
+  color: var(--ink-2);
+}
+
+.time {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.step {
+  color: var(--ink);
+}
+
+.detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  justify-self: end;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.row[data-state="ok"] .step,
+.row[data-state="ok"] .value {
+  color: var(--ok-text);
+}
+
+@media (min-width: 768px) {
+  .container {
+    padding-inline: 64px;
+  }
+  .figure {
+    min-width: 560px;
+  }
+  .row {
+    grid-template-columns: 88px 112px minmax(0, 1fr) 64px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .machine :global([data-callout]) {
+    display: none;
+  }
+}
+
+/* Side by side: copy and tape share the left column, the machine takes the right 70%. */
+@media (min-width: 1280px) {
+  .container {
+    grid-template-columns: minmax(0, 12fr) minmax(0, 38fr);
+    grid-template-areas:
+      "copy figure"
+      "tape tape";
+    gap: 64px 0;
+    align-items: center;
+  }
+  .copy {
+    grid-area: copy;
+  }
+  .figure {
+    grid-area: figure;
+  }
+  .tape {
+    grid-area: tape;
+    max-width: 880px;
+  }
+}
+
+@media (max-width: 767px) {
+  .section {
+    padding-block: 96px;
+  }
+  .figure {
+    overflow: hidden;
+  }
+  .machine {
+    width: 170%;
+    max-width: none;
+    margin-left: -35%;
+  }
+  .row {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "step value"
+      "time time"
+      "detail detail";
+    padding-block: 12px;
+  }
+  .step {
+    grid-area: step;
+  }
+  .value {
+    grid-area: value;
+  }
+  .time {
+    grid-area: time;
+  }
+  .detail {
+    grid-area: detail;
+  }
+}

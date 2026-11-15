@@ -10,6 +10,7 @@ node_modules/
 
 # Next.js build output
 .next/
+.next-check/
 out/
 build/
 dist/
@@ -35,3 +36,9 @@ next-env.d.ts
 
 # Generated API types (regenerate via `pnpm generate`)
 src/lib/api/generated/schema.ts
+
+# Playwright
+/test-results/
+/playwright-report/
+/.next-check/
+.next-prod/

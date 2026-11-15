@@ -3,12 +3,16 @@
 import * as React from "react";
 
 import { MarkdownContent } from "@/components/agents/markdown-content";
+import { identityColor, monogram } from "@/components/instrument/identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentRead } from "@/lib/api/types";
-import type { NodeFormState } from "@/components/workflows/translate";
+import type { NodeFormState } from "@/lib/workflows/translate";
+
+import { ArrowIcon, TrashIcon } from "./icons";
+import styles from "./side-panel.module.css";
 
 interface NodeInspectorProps {
   nodeId: string;
@@ -28,74 +32,85 @@ export function NodeInspector({
   onDelete,
   output,
 }: NodeInspectorProps): React.ReactElement {
+  const agent = agents.find((a) => a.id === form.agentId);
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Step</h3>
-        <Button variant="ghost" size="sm" onClick={onDelete} className="text-destructive">
-          delete
+    <div className={styles.inspector}>
+      <header className={styles.subject}>
+        <span
+          className={styles.subjectMark}
+          style={{ background: agent ? identityColor(agent.id) : "transparent" }}
+          data-unbound={agent ? undefined : "true"}
+          aria-hidden="true"
+        >
+          {agent ? monogram(agent.name) : "?"}
+        </span>
+        <span className={styles.subjectText}>
+          <span className={styles.subjectName}>{agent?.name ?? "No agent picked"}</span>
+          <span className={styles.subjectMeta}>
+            step {nodeId}
+            {agent ? ` · ${agent.tools.length} ${agent.tools.length === 1 ? "tool" : "tools"}` : ""}
+          </span>
+        </span>
+        <Button variant="ghost" size="sm" className={styles.danger} onClick={onDelete}>
+          <TrashIcon size={13} />
+          Delete step
         </Button>
-      </div>
-      <div className="font-mono text-[10px] text-muted">{nodeId}</div>
+      </header>
 
-      <div className="space-y-1">
-        <Label htmlFor="node-key">Step ID</Label>
-        <Input
-          id="node-key"
-          value={form.nodeKey}
-          onChange={(e) =>
-            onChange({ ...form, nodeKey: sanitiseId(e.target.value) })
-          }
-          maxLength={64}
-        />
-        <div className="text-[10px] text-muted">
-          used by conditions and{" "}
-          <span className="font-mono">scratchpad.&lt;id&gt;</span> templates
-        </div>
-      </div>
-
-      <div className="space-y-1">
+      <div className={styles.field}>
         <Label htmlFor="node-agent">Agent</Label>
         <select
           id="node-agent"
-          className="flex h-9 w-full border border-faint bg-canvas px-3 py-1 text-sm"
           value={form.agentId ?? ""}
           onChange={(e) => onChange({ ...form, agentId: e.target.value || null })}
         >
           <option value="">Pick an agent</option>
           {agents.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.name} ({a.id.slice(0, 8)})
+              {a.name}
             </option>
           ))}
         </select>
-        <div className="text-[10px] text-muted">the agent that runs this step</div>
+        <p className={styles.hint}>The agent that does the work for this step.</p>
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="node-input">Input template</Label>
+      <div className={styles.field}>
+        <Label htmlFor="node-input">What this step is asked</Label>
         <Textarea
           id="node-input"
           rows={4}
-          className="font-mono text-xs"
+          className={styles.code}
           value={form.input}
           onChange={(e) => onChange({ ...form, input: e.target.value })}
           placeholder={"{{ inputs.text }}\nor\nSummarise: {{ scratchpad.fetch }}"}
         />
-        <div className="text-[10px] text-muted leading-snug">
-          Tokens: <span className="font-mono">{"{{ inputs.<key> }}"}</span> /{" "}
-          <span className="font-mono">{"{{ scratchpad.<nodeId> }}"}</span>.
-          Upstream step outputs land in the scratchpad keyed by step id.
-        </div>
+        <p className={styles.hint}>
+          <code>{"{{ inputs.text }}"}</code> is your question. <code>{"{{ scratchpad.<step id> }}"}</code> is an
+          earlier step’s answer.
+        </p>
+      </div>
+
+      <div className={styles.field}>
+        <Label htmlFor="node-key">Step ID</Label>
+        <Input
+          id="node-key"
+          className={styles.code}
+          value={form.nodeKey}
+          onChange={(e) => onChange({ ...form, nodeKey: sanitiseId(e.target.value) })}
+          maxLength={64}
+        />
+        <p className={styles.hint}>
+          A short name other steps use to read this one’s answer, as <code>scratchpad.&lt;id&gt;</code>.
+        </p>
       </div>
 
       {output ? (
-        <div className="space-y-1 border-t border-faint pt-3">
-          <Label>Output from the latest run</Label>
-          <div className="text-sm max-h-64 overflow-y-auto border border-faint bg-canvas rounded-md p-2">
+        <section className={styles.outputBlock}>
+          <h3 className={styles.sectionTitle}>Latest answer</h3>
+          <div className={styles.markdown}>
             <MarkdownContent content={output} />
           </div>
-        </div>
+        </section>
       ) : null}
     </div>
   );
@@ -117,38 +132,36 @@ export function EdgeInspector({
   onDelete,
 }: EdgeInspectorProps): React.ReactElement {
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Edge</h3>
-        <Button variant="ghost" size="sm" onClick={onDelete} className="text-destructive">
-          delete
+    <div className={styles.inspector}>
+      <header className={styles.subject}>
+        <span className={styles.link}>
+          <code>{source}</code>
+          <ArrowIcon />
+          <code>{target}</code>
+        </span>
+        <Button variant="ghost" size="sm" className={styles.danger} onClick={onDelete}>
+          <TrashIcon size={13} />
+          Delete link
         </Button>
-      </div>
-      <div className="font-mono text-[11px] text-muted">
-        {source} → {target}
-      </div>
-      <div className="space-y-1">
-        <Label htmlFor="edge-cond">Only run the next step if… (optional)</Label>
+      </header>
+
+      <div className={styles.field}>
+        <Label htmlFor="edge-cond">Only continue if</Label>
         <Input
           id="edge-cond"
+          className={styles.code}
           value={condition ?? ""}
           onChange={(e) => onChange(e.target.value ? e.target.value : null)}
           placeholder="not_empty:scratchpad.fetch"
-          className="font-mono text-xs"
         />
-        <details className="text-[10px] text-muted leading-snug">
-          <summary className="cursor-pointer hover:text-foreground">
-            condition syntax reference
-          </summary>
-          <div className="mt-1">
-            Empty = always continue. Atomic ops: <span className="font-mono">not_empty</span>,{" "}
-            <span className="font-mono">empty</span>, <span className="font-mono">equals:k:v</span>,{" "}
-            <span className="font-mono">contains:k:s</span>,{" "}
-            <span className="font-mono">gt|gte|lt|lte:k:n</span>,{" "}
-            <span className="font-mono">matches:k:regex</span>. Combinators:{" "}
-            <span className="font-mono">and(...)</span> / <span className="font-mono">or(...)</span> /{" "}
-            <span className="font-mono">not(...)</span>.
-          </div>
+        <p className={styles.hint}>Leave empty to always pass the answer on.</p>
+        <details className={styles.details}>
+          <summary>How to write a condition</summary>
+          <p>
+            Checks: <code>not_empty</code>, <code>empty</code>, <code>equals:k:v</code>, <code>contains:k:s</code>,{" "}
+            <code>gt|gte|lt|lte:k:n</code>, <code>matches:k:regex</code>. Combine them with <code>and(...)</code>,{" "}
+            <code>or(...)</code> and <code>not(...)</code>.
+          </p>
         </details>
       </div>
     </div>

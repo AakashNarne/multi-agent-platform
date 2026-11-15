@@ -187,7 +187,9 @@ interface RunsFilter {
   limit?: number;
 }
 
-export function useRuns(filter: RunsFilter = {}): UseQueryResult<RunRead[], Error> {
+export function useRuns(
+  filter: RunsFilter = {},
+): UseQueryResult<RunRead[], Error> {
   const { type, status, hours = 24, limit = 100 } = filter;
   const since = React.useMemo(
     () => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString(),
@@ -225,7 +227,8 @@ export function useRunCostSummary(
 ): UseQueryResult<RunCostSummary, Error> {
   return useQuery({
     queryKey: ["run-cost", runId],
-    queryFn: () => getJson<RunCostSummary>(`/api/v1/runs/${runId}/cost-summary`),
+    queryFn: () =>
+      getJson<RunCostSummary>(`/api/v1/runs/${runId}/cost-summary`),
     enabled: runId !== null,
   });
 }
@@ -249,7 +252,8 @@ export function useCreateAgent(): UseMutationResult<
 > {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload) => sendJson<AgentRead>("POST", "/api/v1/agents", payload),
+    mutationFn: (payload) =>
+      sendJson<AgentRead>("POST", "/api/v1/agents", payload),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["agents"] });
     },
@@ -261,6 +265,9 @@ export function useDraftAgent(): UseMutationResult<
   Error,
   DraftAgentInput
 > {
+  // Read-only: draft-agent only computes a suggested config and persists
+  // nothing, so there is no cached query to invalidate.
+  // oxlint-disable-next-line react-doctor/query-mutation-missing-invalidation
   return useMutation({
     mutationFn: (body) =>
       sendJson<DraftAgentResult>("POST", "/api/v1/assistant/draft-agent", body),
@@ -275,11 +282,18 @@ export function useAgentTemplates(): UseQueryResult<AgentTemplate[], Error> {
   });
 }
 
-export function useInstallTemplate(): UseMutationResult<AgentRead, Error, string> {
+export function useInstallTemplate(): UseMutationResult<
+  AgentRead,
+  Error,
+  string
+> {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (templateId) =>
-      sendJson<AgentRead>("POST", `/api/v1/agent-templates/${templateId}/install`),
+      sendJson<AgentRead>(
+        "POST",
+        `/api/v1/agent-templates/${templateId}/install`,
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["agents"] });
     },
@@ -291,12 +305,19 @@ export function useTryTemplate(): UseMutationResult<
   Error,
   { id: string; input: string; history?: ChatTurn[] }
 > {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input, history }) =>
       sendJson<AgentRunResult>("POST", `/api/v1/agent-templates/${id}/try`, {
         input,
         history: history ?? [],
       }),
+    // A preview installs nothing, but the run it launches is recorded, so
+    // Activity's run lists and stats are stale from here on.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["run-stats"] });
+    },
   });
 }
 
@@ -343,17 +364,25 @@ export function useDeleteAgentMemory(): UseMutationResult<
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ agentId, memoryId }) =>
-      sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories/${memoryId}`),
+      sendJson<void>(
+        "DELETE",
+        `/api/v1/agents/${agentId}/memories/${memoryId}`,
+      ),
     onSuccess: (_data, { agentId }) => {
       void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
     },
   });
 }
 
-export function useClearAgentMemories(): UseMutationResult<void, Error, string> {
+export function useClearAgentMemories(): UseMutationResult<
+  void,
+  Error,
+  string
+> {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (agentId) => sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories`),
+    mutationFn: (agentId) =>
+      sendJson<void>("DELETE", `/api/v1/agents/${agentId}/memories`),
     onSuccess: (_data, agentId) => {
       void qc.invalidateQueries({ queryKey: ["agent-memories", agentId] });
     },
@@ -361,8 +390,15 @@ export function useClearAgentMemories(): UseMutationResult<void, Error, string> 
 }
 
 export function useCancelRun(): UseMutationResult<void, Error, string> {
+  const qc = useQueryClient();
   return useMutation({
-    mutationFn: (runId) => sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
+    mutationFn: (runId) =>
+      sendJson<void>("POST", `/api/v1/runs/${runId}/cancel`),
+    onSuccess: (_data, runId) => {
+      void qc.invalidateQueries({ queryKey: ["run", runId] });
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["run-stats"] });
+    },
   });
 }
 
@@ -402,11 +438,25 @@ interface UseRunEventStreamResult {
  *
  * Pass runId=null to no-op (useful when the dialog isn't open yet).
  */
-export function useRunEventStream(runId: string | null): UseRunEventStreamResult {
+const TERMINAL_EVENT_TYPES = new Set([
+  "run.completed",
+  "run.failed",
+  "run.cancelled",
+  "run.terminal",
+]);
+const MAX_RECONNECT_ATTEMPTS = 5;
+
+export function useRunEventStream(
+  runId: string | null,
+): UseRunEventStreamResult {
   const [events, setEvents] = React.useState<RunEvent[]>([]);
   const [connected, setConnected] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  // The returned teardown below clears the pending reconnect timer and closes
+  // the live socket (whichever attempt created it); the detector can't see
+  // through the nested connect() closure.
+  // oxlint-disable-next-line react-doctor/effect-needs-cleanup
   React.useEffect(() => {
     if (runId === null) {
       setEvents([]);
@@ -418,28 +468,91 @@ export function useRunEventStream(runId: string | null): UseRunEventStreamResult
     setConnected(false);
     setError(null);
 
-    const url = wsUrl(`/api/v1/runs/${runId}/events`);
-    const ws = new WebSocket(url);
+    let cancelled = false;
+    let sawTerminal = false;
+    let attempts = 0;
+    let socket: WebSocket | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    ws.onopen = () => setConnected(true);
-    ws.onmessage = (e: MessageEvent<string>) => {
+    // Consumers clear their busy/running state only when a terminal event
+    // arrives, so a socket that dies mid-run leaves them stuck forever. Last
+    // resort once retries are spent: ask the REST API what actually happened
+    // and synthesise the terminal event from it.
+    const reconcile = async (): Promise<void> => {
       try {
-        const parsed = JSON.parse(e.data) as RunEvent;
-        setEvents((prev) => [...prev, parsed]);
-        if (parsed.type === "run.completed" || parsed.type === "run.failed") {
-          // Server closes after these; let onclose run too.
+        const run = await getJson<RunRead>(`/api/v1/runs/${runId}`);
+        if (cancelled) return;
+        if (run.status === "pending" || run.status === "running") {
+          setError("lost connection to the run event stream");
+          return;
         }
+        setEvents((prev) => [
+          ...prev,
+          {
+            type: `run.${run.status}`,
+            run_id: runId,
+            payload: { status: run.status, error: run.error },
+          },
+        ]);
       } catch {
-        // Ignore malformed frames.
+        if (!cancelled) setError("lost connection to the run event stream");
       }
     };
-    ws.onerror = () => setError("websocket error");
-    ws.onclose = () => setConnected(false);
+
+    const connect = (): void => {
+      if (cancelled) return;
+      // The server replays a run.snapshot plus the full message history on
+      // every connect, so dropping the log first rebuilds state exactly
+      // rather than double-appending the replay.
+      if (attempts > 0) setEvents([]);
+
+      const ws = new WebSocket(wsUrl(`/api/v1/runs/${runId}/events`));
+      socket = ws;
+
+      ws.onopen = () => {
+        if (cancelled) return;
+        attempts = 0;
+        setConnected(true);
+        setError(null);
+      };
+      ws.onmessage = (e: MessageEvent<string>) => {
+        if (cancelled) return;
+        try {
+          const parsed = JSON.parse(e.data) as RunEvent;
+          if (TERMINAL_EVENT_TYPES.has(parsed.type)) sawTerminal = true;
+          setEvents((prev) => [...prev, parsed]);
+        } catch {
+          // Ignore malformed frames.
+        }
+      };
+      ws.onerror = () => {
+        if (!cancelled) setError("websocket error");
+      };
+      ws.onclose = () => {
+        if (cancelled) return;
+        setConnected(false);
+        // The server closes right after a terminal event — that's a normal end.
+        if (sawTerminal) return;
+        if (attempts >= MAX_RECONNECT_ATTEMPTS) {
+          void reconcile();
+          return;
+        }
+        const delay = Math.min(1000 * 2 ** attempts, 10_000);
+        attempts += 1;
+        retryTimer = setTimeout(connect, delay);
+      };
+    };
+
+    connect();
 
     return () => {
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
-        ws.close();
-      }
+      cancelled = true;
+      if (retryTimer !== null) clearTimeout(retryTimer);
+      retryTimer = null;
+      // close() is a no-op on an already CLOSING/CLOSED socket, so this always
+      // releases the current connection, whichever attempt it belongs to.
+      if (socket !== null) socket.close();
+      socket = null;
     };
   }, [runId]);
 
@@ -503,7 +616,9 @@ export function useRunWorkflow(): UseMutationResult<
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, inputs }) =>
-      sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, { inputs }),
+      sendJson<WorkflowRunResult>("POST", `/api/v1/workflows/${id}/run`, {
+        inputs,
+      }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["runs"] });
     },

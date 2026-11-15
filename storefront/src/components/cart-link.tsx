@@ -2,13 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ShoppingCart } from "lucide-react";
+import { usePathname } from "next/navigation";
 
+import styles from "@/components/nav.module.css";
 import { useCart } from "@/lib/cart";
 
 export function CartLink(): React.ReactElement {
   const [mounted, setMounted] = React.useState(false);
   const count = useCart((s) => s.items.length);
+  const pathname = usePathname();
 
   // The cart is persisted to localStorage — its contents differ between server
   // and client until we hydrate. Render a stable badge ("Cart") on the server
@@ -20,12 +22,12 @@ export function CartLink(): React.ReactElement {
   return (
     <Link
       href="/cart"
-      className="inline-flex items-center gap-2 text-sm text-foreground/70 hover:text-foreground transition-colors"
+      className={styles.link}
+      aria-current={pathname === "/cart" ? "page" : undefined}
     >
-      <ShoppingCart className="size-4" />
-      <span>Cart</span>
+      <span className={styles.label}>Cart</span>
       {mounted && count > 0 ? (
-        <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 bg-accent text-accent-foreground text-[10px] font-mono">
+        <span className={styles.count}>
           {count}
         </span>
       ) : null}

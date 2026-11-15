@@ -1,0 +1,307 @@
+/* The builder: a full-height workbench. Canvas is watched (charcoal), the side
+   panel is authored on (stone). */
+
+.builder {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--topbar-h));
+  min-height: 560px;
+}
+
+/* ---------------------------------------------------------- toolbar --- */
+
+.toolbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border-bottom: var(--hair) solid var(--line-strong);
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 6px;
+  border-right: var(--hair) solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--ink);
+}
+.titles {
+  display: grid;
+  min-width: 0;
+}
+.titles input {
+  min-height: 0;
+  padding: 2px 6px;
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--radius-xs);
+}
+.titles input:hover {
+  border-color: var(--line);
+}
+.titles input:focus {
+  border-color: var(--line-strong);
+  background: var(--ground-sunken);
+}
+.nameInput {
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.descInput {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+.saveState {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.saveMark {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line-strong);
+}
+.saveState[data-state="dirty"] {
+  color: var(--scheduled-text);
+}
+.saveState[data-state="dirty"] .saveMark {
+  border: 1.5px dashed var(--scheduled);
+}
+.saveState[data-state="saved"] {
+  color: var(--ok-text);
+}
+.saveState[data-state="saved"] .saveMark {
+  border-color: var(--ok);
+  background: var(--ok);
+  color: var(--charcoal-950);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.delete {
+  width: 30px;
+  padding: 0;
+  color: var(--ink-3);
+}
+.delete:hover:not(:disabled) {
+  color: var(--failed-text);
+}
+
+.error {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  max-width: none;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--hair) solid color-mix(in srgb, var(--failed) 50%, transparent);
+  background: color-mix(in srgb, var(--failed) 10%, transparent);
+  color: var(--failed-text);
+  font-size: var(--text-sm);
+}
+.errorMark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: var(--failed);
+  transform: rotate(45deg) translateY(-1px);
+}
+
+/* -------------------------------------------------------- workspace --- */
+
+.workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 0;
+}
+.stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-height: 0;
+  min-width: 0;
+}
+.canvas {
+  position: relative;
+  min-height: 0;
+}
+.canvas :global(.react-flow) {
+  --xy-minimap-mask-background-color: rgba(27, 26, 25, 0.55);
+  --xy-minimap-node-background-color: var(--ink-3);
+  --xy-minimap-node-stroke-color: transparent;
+  --xy-edge-stroke-width: 1.2;
+  --xy-edge-label-background-color: var(--ground-sunken);
+  --xy-edge-label-color: var(--ink-2);
+}
+.canvas :global(.react-flow__edge-path) {
+  stroke-width: 1.2;
+}
+.canvas :global(.react-flow__edge.selected .react-flow__edge-path),
+.canvas :global(.react-flow__edge:hover .react-flow__edge-path) {
+  stroke: var(--focus);
+}
+.conditional :global(.react-flow__edge-path) {
+  stroke-dasharray: 5 4;
+}
+.canvas :global(.react-flow__edge-text) {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  fill: var(--ink-2);
+}
+.canvas :global(.react-flow__edge-textbg) {
+  fill: var(--ground-sunken);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+.canvas :global(.react-flow__node) {
+  border-radius: var(--radius-sm);
+}
+.canvas :global(.react-flow__node):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.canvas :global(.react-flow__controls) {
+  box-shadow: none;
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.canvas :global(.react-flow__controls-button) {
+  border-bottom: var(--hair) solid var(--line);
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.canvas :global(.react-flow__controls-button svg) {
+  fill: currentColor;
+}
+.canvas :global(.react-flow__minimap) {
+  border: var(--hair) solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px 12px;
+  background: var(--ground);
+  border: var(--hair) solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------- states --- */
+
+.loadingCanvas {
+  display: grid;
+  place-items: center;
+  background: var(--ground-sunken);
+}
+.loadingText {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+.loadingAside {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+.skeletonTitle {
+  grid-column: 1 / -1;
+  width: 280px;
+  height: 22px;
+  margin: 8px 0;
+}
+.skeletonLine {
+  height: 14px;
+}
+.skeletonShort {
+  height: 14px;
+  width: 60%;
+}
+.failedLoad {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--gutter);
+  color: var(--ink-2);
+}
+.failedTitle {
+  font-size: var(--text-xl);
+  color: var(--ink);
+}
+.failedActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* ------------------------------------------------------- responsive --- */
+
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+@media (max-width: 960px) {
+  .builder {
+    height: auto;
+    min-height: 0;
+  }
+  .toolbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+  }
+  .saveState {
+    grid-column: 1;
+  }
+  .tools {
+    grid-column: 2;
+    justify-content: flex-end;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .canvas {
+    height: 62vh;
+  }
+  .canvas :global(.react-flow__minimap) {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  .back span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .back {
+    padding-right: 8px;
+  }
+  .toolbar {
+    column-gap: var(--space-2);
+  }
+}

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Agent Platform — Operating Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--p1:#e7e4e0;--p2:#dad6d1;--ink:#252423;--ink2:#4c4843;--ink3:#57534d;--hair:rgba(37,36,35,.15);--line:rgba(37,36,35,.68);--och:#c99a3e;--teal:#4f9a8f}
+html,body{width:1440px;height:900px;overflow:hidden;background:var(--ink)}
+body{font-family:Barlow,sans-serif;color:var(--ink);position:relative;-webkit-font-smoothing:antialiased}
+.mono{font-family:"JetBrains Mono",monospace}
+.top{position:absolute;left:18px;right:78px;top:0;height:38px;display:flex;align-items:center;justify-content:space-between;color:var(--p2);font-size:13px}
+.top b{font-family:"Barlow Semi Condensed";font-weight:500;letter-spacing:.01em;font-size:14px}
+.top nav{display:flex;gap:26px;align-items:center}.top a{color:var(--p2);text-decoration:none}.top .dim{color:rgba(218,214,209,.55);font-family:"JetBrains Mono";font-size:11px}
+.spread{position:absolute;left:18px;top:38px;width:1344px;height:844px;display:flex}
+.page{position:relative;width:672px;height:100%;background:var(--p1)}
+.page.r{background:var(--p1);border-left:1px solid rgba(37,36,35,.22)}
+.gut{position:absolute;left:671px;top:0;width:2px;height:100%;background:rgba(37,36,35,.28);z-index:2}
+.run{position:absolute;top:26px;left:56px;right:56px;display:flex;justify-content:space-between;font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink3);padding-bottom:10px;border-bottom:1px solid var(--hair)}
+.run em{font-style:normal;color:var(--och)}
+.folio{position:absolute;bottom:22px;font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink3)}
+.l .folio{left:56px}.r .folio{right:56px}
+h1{position:absolute;left:56px;top:92px;width:560px;font-weight:500;font-size:58px;line-height:1.0;letter-spacing:-.025em}
+.sub{position:absolute;left:56px;top:328px;width:500px;font-size:18px;line-height:1.45;color:var(--ink2)}
+.cta{position:absolute;left:56px;top:426px;display:flex;gap:10px;align-items:center}
+.btn{height:44px;padding:0 20px;display:inline-flex;align-items:center;gap:10px;border-radius:2px;font-size:15px;font-weight:500;text-decoration:none}
+.btn.p{background:var(--ink);color:var(--p1)}.btn.s{border:1px solid var(--line);color:var(--ink)}
+.cta small{font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink3);margin-left:8px}
+.parts{position:absolute;left:56px;right:56px;top:512px;list-style:none;border-top:1px solid var(--ink)}
+.parts li{display:grid;grid-template-columns:44px 128px 1fr;align-items:baseline;height:43px;padding-top:13px;border-bottom:1px solid var(--hair);font-size:14.5px}
+.parts .n{font-family:"JetBrains Mono";font-size:11.5px;color:var(--och);font-weight:500}
+.parts .k{font-weight:500;font-size:16px;letter-spacing:-.01em}.parts .d{color:var(--ink2)}
+.parts-h{position:absolute;left:56px;top:492px;font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink3)}
+svg.fig{position:absolute;left:26px;top:64px;width:620px;height:560px}
+svg text{font-family:"JetBrains Mono";font-size:9.5px;fill:var(--ink3)}
+svg .c text,svg text.c{fill:var(--och);font-size:10px;font-weight:500}
+.spec{position:absolute;right:56px;bottom:58px;width:300px;border-top:1px solid var(--ink);font-size:13px}
+.spec div{display:grid;grid-template-columns:96px 1fr;height:28px;align-items:center;border-bottom:1px solid var(--hair)}
+.spec span{color:var(--ink3)}.spec i{font-style:normal;font-family:"JetBrains Mono";font-size:11.5px;color:var(--ink)}
+.spec-h{position:absolute;right:56px;bottom:178px;width:300px;font-family:"JetBrains Mono";font-size:10.5px;color:var(--ink3)}
+.cap{position:absolute;left:56px;bottom:58px;width:210px;font-size:13px;line-height:1.45;color:var(--ink2)}
+.cap b{display:block;font-family:"JetBrains Mono";font-weight:500;font-size:10.5px;color:var(--ink);margin-bottom:6px}
+.tabs{position:absolute;left:1362px;top:108px;display:flex;flex-direction:column;gap:6px}
+.tabs a{width:74px;height:56px;padding:9px 0 0 10px;background:var(--p2);color:var(--ink2);text-decoration:none;font-size:12.5px;font-weight:500;border-radius:0 2px 2px 0;display:block}
+.tabs a span{display:block;font-family:"JetBrains Mono";font-size:9.5px;color:var(--ink3);font-weight:400;margin-bottom:3px}
+.tabs a.on{background:var(--p1);color:var(--ink);width:78px;margin-left:-4px;padding-left:14px}.tabs a.on span{color:var(--och)}
+</style></head><body>
+<div class="top"><b>Agent Platform</b><nav><span class="dim">v1 · local-first</span><a href="#">Sign in</a></nav></div>
+
+<div class="spread">
+ <section class="page l">
+  <div class="run"><span>Agent Platform — Operating Manual, ed. 1</span><span><em>§1</em> Start here</span></div>
+  <h1>Build a crew of AI agents. Run them on your own computer.</h1>
+  <p class="sub">Give each agent a job and the tools to do it, chain them into workflows, and watch every run. Download once — your data never leaves your machine.</p>
+  <div class="cta"><a class="btn p" href="#">Download free <span class="mono" style="font-size:12px">↓</span></a><a class="btn s" href="#">Read the manual</a><small>Free tier · $— one-time</small></div>
+  <div class="parts-h">Parts list — see fig. 1</div>
+  <ol class="parts">
+   <li><span class="n">01</span><span class="k">Agents</span><span class="d">Give each one a role, goals, instructions, memory and a model.</span></li>
+   <li><span class="n">02</span><span class="k">Tools</span><span class="d">Web fetch and search, Python, SQL, files.</span></li>
+   <li><span class="n">03</span><span class="k">Workflows</span><span class="d">Drag agents onto a canvas and wire one’s output to the next.</span></li>
+   <li><span class="n">04</span><span class="k">Schedules</span><span class="d">Start a workflow on a timetable, or when a webhook fires.</span></li>
+   <li><span class="n">05</span><span class="k">Runs</span><span class="d">Watch every step live, then read back exactly what happened.</span></li>
+   <li><span class="n">06</span><span class="k">Marketplace</span><span class="d">Sell the agents you build. Buy ones other people made.</span></li>
+  </ol>
+  <div class="folio">2</div>
+ </section>
+ <div class="gut"></div>
+ <section class="page r">
+  <div class="run"><span>Fig. 1 — The platform, installed</span><span>not to scale</span></div>
+  <svg class="fig" viewBox="0 0 620 560" fill="none" stroke="rgba(37,36,35,.68)" stroke-width="1">
+   <!-- machine -->
+   <rect x="80" y="70" width="460" height="300" rx="6"/><rect x="94" y="84" width="432" height="272" stroke-opacity=".5"/>
+   <path d="M44 384 L576 384 L556 404 L64 404 Z"/><path d="M80 370 L44 384 M540 370 L576 384" stroke-opacity=".5"/><path d="M270 384 h80" stroke-width="2"/>
+   <text x="310" y="420" text-anchor="middle" stroke="none">YOUR MACHINE · macOS / Windows / Linux</text>
+   <text x="104" y="100" stroke="none" style="font-size:8.5px">CANVAS · workflow “morning-brief”</text>
+   <!-- 04 schedule clock -->
+   <circle cx="140" cy="168" r="22"/><circle cx="140" cy="168" r="18" stroke-width="4" stroke-dasharray="1 8.42" stroke-opacity=".7"/>
+   <path d="M140 168 L140 154 M140 168 L149 172" stroke="#252423" stroke-width="1.4"/><path d="M140 146 A22 22 0 0 1 159 157" stroke="#c99a3e" stroke-width="3"/><circle cx="140" cy="168" r="1.8" fill="#252423" stroke="none"/>
+   <text x="140" y="206" text-anchor="middle" stroke="none">07:00 daily</text>
+   <!-- 03 wires -->
+   <path d="M162 168 H210"/><path d="M262 168 H300 V228 H330"/><path d="M382 228 H420 V168 H448"/><path d="M500 168 H516" stroke-dasharray="2 3"/>
+   <g fill="#e7e4e0"><rect x="206" y="164" width="8" height="8"/><rect x="296" y="164" width="8" height="8"/><rect x="326" y="224" width="8" height="8"/><rect x="416" y="224" width="8" height="8"/><rect x="444" y="164" width="8" height="8"/></g>
+   <!-- 01 agent dials (24h) -->
+   <g id="d1"><circle cx="236" cy="168" r="26"/><circle cx="236" cy="168" r="21" stroke-width="5" stroke-dasharray="1 4.5" stroke-opacity=".75"/><circle cx="236" cy="168" r="13" stroke-opacity=".4"/><path d="M236 168 L250 154" stroke="#252423" stroke-width="1.5"/><circle cx="236" cy="168" r="2" fill="#252423" stroke="none"/></g>
+   <g><circle cx="356" cy="228" r="26"/><circle cx="356" cy="228" r="21" stroke-width="5" stroke-dasharray="1 4.5" stroke-opacity=".75"/><circle cx="356" cy="228" r="13" stroke-opacity=".4"/><path d="M356 228 L346 210" stroke="#252423" stroke-width="1.5"/><circle cx="356" cy="228" r="2" fill="#252423" stroke="none"/></g>
+   <g><circle cx="474" cy="168" r="26"/><circle cx="474" cy="168" r="21" stroke-width="5" stroke-dasharray="1 4.5" stroke-opacity=".75"/><circle cx="474" cy="168" r="13" stroke-opacity=".4"/><path d="M474 168 L494 172" stroke="#252423" stroke-width="1.5"/><circle cx="474" cy="168" r="2" fill="#252423" stroke="none"/><circle cx="496" cy="146" r="3" fill="#4f9a8f" stroke="none"/></g>
+   <g stroke="none"><text x="236" y="210" text-anchor="middle">researcher</text><text x="356" y="270" text-anchor="middle">analyst</text><text x="474" y="210" text-anchor="middle">writer</text></g>
+   <!-- 02 tools -->
+   <path d="M236 194 V230 M150 230 H320" stroke-opacity=".6"/>
+   <g><rect x="132" y="236" width="36" height="16"/><rect x="172" y="236" width="40" height="16"/><rect x="216" y="236" width="24" height="16"/><rect x="244" y="236" width="28" height="16"/><rect x="276" y="236" width="30" height="16"/></g>
+   <g stroke="none" style="font-size:8.5px"><text x="150" y="247" text-anchor="middle">fetch</text><text x="192" y="247" text-anchor="middle">search</text><text x="228" y="247" text-anchor="middle">py</text><text x="258" y="247" text-anchor="middle">sql</text><text x="291" y="247" text-anchor="middle">file</text></g>
+   <!-- memory + model -->
+   <rect x="430" y="248" width="84" height="18" stroke-opacity=".6"/><text x="472" y="260" text-anchor="middle" stroke="none" style="font-size:8.5px">model · ollama</text>
+   <path d="M474 194 V248" stroke-opacity=".6" stroke-dasharray="2 3"/>
+   <!-- 05 run tape -->
+   <rect x="110" y="300" width="400" height="30"/><path d="M110 322 H510" stroke-opacity=".4"/>
+   <path d="M110 300 v6 M130 300 v4 M150 300 v4 M170 300 v4 M190 300 v4 M210 300 v6 M230 300 v4 M250 300 v4 M270 300 v4 M290 300 v4 M310 300 v6 M330 300 v4 M350 300 v4 M370 300 v4 M390 300 v4 M410 300 v6 M430 300 v4 M450 300 v4 M470 300 v4 M490 300 v4 M510 300 v6" stroke-opacity=".6"/>
+   <g stroke="none"><rect x="122" y="324" width="34" height="4" fill="#4f9a8f"/><rect x="198" y="324" width="52" height="4" fill="#4f9a8f"/><rect x="286" y="324" width="40" height="4" fill="#4f9a8f"/><rect x="362" y="324" width="26" height="4" fill="#4f9a8f"/><rect x="452" y="324" width="30" height="4" fill="#c99a3e"/></g>
+   <path d="M410 296 V334" stroke="#252423" stroke-width="1.4"/><path d="M406 292 h8 l-4 5 z" fill="#252423" stroke="none"/>
+   <text x="110" y="346" stroke="none" style="font-size:8.5px">00:00</text><text x="510" y="346" text-anchor="end" stroke="none" style="font-size:8.5px">24:00 · live</text>
+   <!-- 06 marketplace -->
+   <rect x="430" y="452" width="150" height="58"/><path d="M446 468 l14 -6 l14 6 v16 l-14 6 l-14 -6 z M446 468 l14 6 l14 -6 M460 474 v16" stroke-opacity=".8"/>
+   <text x="486" y="476" stroke="none" fill="#252423" style="fill:#252423">marketplace</text><text x="486" y="492" stroke="none" style="font-size:8.5px">buy · sell agents</text>
+   <path d="M505 404 V452" stroke-dasharray="2 3"/>
+   <!-- callouts -->
+   <g stroke-width=".8"><path d="M236 40 V140"/><path d="M40 244 H130"/><path d="M300 40 V164"/><path d="M40 120 L122 154"/><path d="M590 315 H510"/><path d="M390 482 H430"/></g>
+   <g class="c" fill="#e7e4e0" stroke="#c99a3e">
+    <circle cx="236" cy="30" r="11"/><circle cx="300" cy="30" r="11"/><circle cx="30" cy="244" r="11"/><circle cx="30" cy="112" r="11"/><circle cx="598" cy="315" r="11"/><circle cx="378" cy="482" r="11"/>
+    <g stroke="none"><text x="236" y="33.5" text-anchor="middle">01</text><text x="300" y="33.5" text-anchor="middle">03</text><text x="30" y="247.5" text-anchor="middle">02</text><text x="30" y="115.5" text-anchor="middle">04</text><text x="598" y="318.5" text-anchor="middle">05</text><text x="378" y="485.5" text-anchor="middle">06</text></g>
+   </g>
+  </svg>
+  <p class="cap"><b>Fig. 1</b>Three agents wired into one workflow, started by a schedule. Everything inside the outline runs on your computer.</p>
+  <div class="spec-h">Specifications</div>
+  <div class="spec">
+   <div><span>Runs on</span><i>macOS · Windows · Linux</i></div>
+   <div><span>Model</span><i>local by default (Ollama)</i></div>
+   <div><span>Data</span><i>stays on your machine</i></div>
+   <div><span>Price</span><i>free tier · one-time $—</i></div>
+  </div>
+  <div class="folio">3</div>
+ </section>
+</div>
+
+<nav class="tabs"><a class="on" href="#"><span>01</span>Start</a><a href="#"><span>02</span>Build</a><a href="#"><span>03</span>Chain</a><a href="#"><span>04</span>Schedule</a><a href="#"><span>05</span>Sell</a><a href="#"><span>06</span>Price</a></nav>
+</body></html>

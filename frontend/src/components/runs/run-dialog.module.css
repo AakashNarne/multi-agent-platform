@@ -1,0 +1,4 @@
+/* [class] lifts specificity above the shared dialog width without !important. */
+.surface[class] {
+  width: min(820px, calc(100vw - 32px));
+}

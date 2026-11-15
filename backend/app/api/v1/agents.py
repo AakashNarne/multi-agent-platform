@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from fastapi import APIRouter, status
 from sqlalchemy import select
@@ -8,8 +9,10 @@ from sqlalchemy import select
 from app.agents.background import launch_agent_run
 from app.agents.base import AgentSpec
 from app.api.deps import SessionDep
+from app.core.config import settings
 from app.core.errors import AppError
 from app.llm import LLMMessage
+from app.llm.factory import enabled_providers, known_providers
 from app.memory.store import MemoryStore
 from app.models import Agent as AgentModel
 from app.schemas.agent import (
@@ -24,8 +27,62 @@ from app.schemas.agent import (
 router = APIRouter(prefix="/agents", tags=["agents"])
 
 
+def validate_llm_config(cfg: dict[str, Any]) -> None:
+    """Reject an agent's `llm_config` before it reaches the database.
+
+    An empty dict means "use the platform default" and is always allowed. A
+    pinned config must name both a provider and a model, and that provider must
+    be one this install can actually reach — otherwise the mistake only surfaces
+    much later, as a failed run.
+    """
+
+    provider = cfg.get("provider")
+    model = cfg.get("model")
+    if provider is None and model is None:
+        # Nothing pinned. Other keys (temperature, max_tokens) tune the
+        # platform default rather than redirecting the agent, so they need no
+        # provider.
+        return
+    if not isinstance(provider, str) or not provider:
+        raise AppError(
+            code="invalid_llm_config",
+            detail=(
+                f"llm_config pins model '{model}' but is missing a 'provider'. "
+                "Set both, or leave both unset to use the platform default."
+            ),
+            status_code=400,
+        )
+    if not isinstance(model, str) or not model:
+        raise AppError(
+            code="invalid_llm_config",
+            detail=f"llm_config pins provider '{provider}' but is missing a 'model'.",
+            status_code=400,
+        )
+    if provider not in known_providers():
+        raise AppError(
+            code="unknown_provider",
+            detail=(
+                f"unknown provider '{provider}' in llm_config. Known providers: "
+                f"{', '.join(known_providers())}."
+            ),
+            status_code=400,
+        )
+    if provider not in enabled_providers():
+        raise AppError(
+            code="provider_not_enabled",
+            detail=(
+                f"provider '{provider}' is set in llm_config but is not currently "
+                f"reachable/configured. Enabled providers: "
+                f"{', '.join(enabled_providers())}. Leave llm_config empty to use "
+                f"the platform default ('{settings.llm_provider}')."
+            ),
+            status_code=400,
+        )
+
+
 @router.post("", response_model=AgentRead, status_code=status.HTTP_201_CREATED)
 async def create_agent(payload: AgentCreate, session: SessionDep) -> AgentRead:
+    validate_llm_config(payload.llm_config)
     agent = AgentModel(
         name=payload.name,
         role=payload.role,
@@ -78,6 +135,7 @@ async def update_agent(
     if payload.memory_config is not None:
         agent.memory_config = dict(payload.memory_config)
     if payload.llm_config is not None:
+        validate_llm_config(payload.llm_config)
         agent.llm_config = dict(payload.llm_config)
     await session.commit()
     await session.refresh(agent)

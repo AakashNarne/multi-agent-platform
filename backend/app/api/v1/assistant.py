@@ -69,6 +69,17 @@ async def draft_agent(payload: DraftAgentRequest) -> DraftAgentResponse:
     available = {t.name: t.description for t in list_tools()}
     description = payload.description.strip()
 
+    if _is_vague(description):
+        return DraftAgentResponse(
+            source="clarify",
+            needs_clarification=True,
+            notes=(
+                "That's a bit too broad to design an agent from. What should it "
+                "actually do — what does it take as input, and what should it "
+                "produce or act on?"
+            ),
+        )
+
     tools_block = "\n".join(f"- {name}: {desc}" for name, desc in available.items())
     messages = [
         LLMMessage(role="system", content=_SYSTEM_TEMPLATE.format(tools=tools_block)),
@@ -88,6 +99,29 @@ async def draft_agent(payload: DraftAgentRequest) -> DraftAgentResponse:
         return DraftAgentResponse(source="llm", **parsed)
 
     return _fallback_draft(description, available)
+
+
+# Words that carry no task information on their own, so a description made of
+# nothing but these ("build me an AI") describes no agent. Checked alongside
+# _NAME_STOPWORDS below.
+_VAGUE_FILLER = frozenset({
+    "ai", "agent", "bot", "assistant", "llm", "gpt", "model", "app", "tool",
+    "system", "something", "anything", "thing", "things", "stuff", "some",
+    "good", "great", "nice", "cool", "best", "smart", "useful",
+})
+
+
+def _is_vague(description: str) -> bool:
+    """True when the description has too little content to design an agent from.
+
+    Strips filler and generic AI words; what's left has to name at least two
+    real things (an action, a subject, a source, an output) before we commit to
+    a draft rather than asking one clarifying question.
+    """
+
+    words = re.findall(r"[A-Za-z0-9]+", description.lower())
+    content = [w for w in words if w not in _NAME_STOPWORDS and w not in _VAGUE_FILLER]
+    return len(content) < 2
 
 
 def _parse_draft(raw: str, allowed_tools: set[str]) -> dict[str, Any] | None:

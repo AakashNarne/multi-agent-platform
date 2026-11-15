@@ -34,16 +34,18 @@ class Settings(BaseSettings):
     # users.role='admin' check via session.
     admin_emails: str = Field(default="")
 
-    # Database
+    # Database. Defaults are the native localhost services installed by
+    # scripts/bootstrap-local.sh; they used to be Docker Compose service
+    # hostnames, which is why backend/.env needed localhost overrides.
     database_url: str = Field(
-        default="postgresql+asyncpg://platform:platform@postgres:5432/platform"
+        default="postgresql+asyncpg://platform:platform@localhost:5432/platform"
     )
     database_url_sync: str = Field(
-        default="postgresql+psycopg://platform:platform@postgres:5432/platform"
+        default="postgresql+psycopg://platform:platform@localhost:5432/platform"
     )
 
     # Redis
-    redis_url: str = Field(default="redis://redis:6379/0")
+    redis_url: str = Field(default="redis://localhost:6379/0")
 
     # LLM provider selection. `stub` keeps the Phase 3 deterministic echo
     # provider for tests + the dev dashboard demo path. Per-agent llm_config
@@ -55,7 +57,7 @@ class Settings(BaseSettings):
     ] = "stub"
 
     # Ollama (local, free)
-    ollama_host: str = "http://ollama:11434"
+    ollama_host: str = "http://localhost:11434"
     ollama_model: str = "llama3.1:8b"
 
     # OpenRouter (proxy fronts OpenAI / Anthropic / Llama / etc behind one key)

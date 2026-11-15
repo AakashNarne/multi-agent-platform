@@ -42,13 +42,12 @@ export function StripePaymentForm({
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit}>
       <PaymentElement />
       <Button
         type="submit"
         variant="accent"
         size="lg"
-        className="w-full"
         disabled={!stripe || busy}
       >
         {busy ? "Charging…" : "Pay now"}

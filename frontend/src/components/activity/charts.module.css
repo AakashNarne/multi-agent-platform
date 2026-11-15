@@ -1,0 +1,181 @@
+.chart {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  width: 100%;
+}
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+/* scale */
+.axis {
+  stroke: var(--line-art);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.axisFaint {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  fill: none;
+  shape-rendering: crispEdges;
+}
+.ring {
+  stroke: var(--line-art);
+  stroke-width: 1;
+  fill: none;
+}
+.tick,
+.tickMajor,
+.tickMinor {
+  stroke-width: 1;
+}
+.tick {
+  stroke: var(--line-art);
+}
+.tickMajor {
+  stroke: var(--ink);
+  stroke-width: 1.4;
+}
+.tickMinor {
+  stroke: var(--line-strong);
+}
+.tickLabel,
+.dialLabel {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--ink-3);
+  letter-spacing: var(--tracking-mono);
+}
+.dialLabel {
+  font-size: 11px;
+  fill: var(--ink-2);
+}
+
+/* marks */
+.toneInk {
+  stroke: var(--ink);
+  color: var(--ink);
+}
+.toneInk2 {
+  stroke: var(--ink-2);
+  color: var(--ink-2);
+}
+.toneFaint {
+  stroke: var(--line-art);
+  color: var(--line-art);
+}
+.toneFailed {
+  stroke: var(--failed);
+  color: var(--failed);
+}
+.line {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.lineDashed {
+  fill: none;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.dot {
+  fill: var(--ground);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+/* dial */
+.dial {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  overflow: visible;
+}
+.markOk,
+.markOther,
+.markFailed {
+  stroke-width: 6;
+  stroke-linecap: butt;
+}
+.markOk {
+  stroke: var(--ink);
+}
+.markOther {
+  stroke: var(--line-art);
+}
+.markFailed {
+  stroke: var(--failed);
+}
+.hand {
+  stroke: var(--live);
+  stroke-width: 1.5;
+}
+.dialFigure {
+  font-family: var(--font-cond);
+  font-size: 40px;
+  font-weight: 500;
+  fill: var(--ink);
+}
+.dialSub {
+  font-size: 12px;
+  fill: var(--ink-3);
+}
+
+/* legend */
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 44px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.legendLine {
+  stroke-width: 3;
+}
+.legendDashed {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+/* mix */
+.mix {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-7);
+  margin: 0;
+}
+.mix dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+.mix dd {
+  margin: 0;
+  font-family: var(--font-cond);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: 1.1;
+}
+.mix dd span {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}

@@ -4,7 +4,7 @@ import { createOrder, type CreateOrderInput } from "@/lib/api";
 
 /**
  * Browser → Next.js server → FastAPI. Done this way so STOREFRONT_API_URL
- * (which can be an internal Docker hostname in production) never leaks to
+ * (which can point at a loopback-only backend in production) never leaks to
  * the client and we keep a single point to layer in CSRF / rate-limiting
  * later.
  */

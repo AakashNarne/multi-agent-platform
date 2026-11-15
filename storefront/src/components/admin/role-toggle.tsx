@@ -43,7 +43,7 @@ export function RoleToggle({
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div>
       <Button
         size="sm"
         variant="outline"
@@ -52,7 +52,7 @@ export function RoleToggle({
       >
         Make {targetRole}
       </Button>
-      {err && <p className="text-xs text-red-500">{err}</p>}
+      {err && <p>{err}</p>}
     </div>
   );
 }

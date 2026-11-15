@@ -1,0 +1,45 @@
+{
+  "title": "Storefront: pick the page structure",
+  "question": "The look is already set (the app's stone/charcoal instrument world, anime.js motion). This picks how the landing page is built and what the scroll does. Lock one, steer it, or re-roll.",
+  "options": [
+    {
+      "id": "assigned",
+      "kind": "assigned",
+      "label": "The Live Run",
+      "kicker": "THE ROLL",
+      "lineage": "a product demo you can actually drive",
+      "thesis": "The first viewport is an agent doing real work: you pick a task, watch the run stream as an instrument (tool calls, tokens, dial hand), then scroll to build, chain and schedule it yourself.",
+      "palette": ["#252423", "#dad6d1", "#ece8e2", "#4f9a8f", "#c99a3e", "#c4533f"],
+      "materials": ["charcoal ground", "line-drawn dial", "mono run tape", "stone sheets for authoring"],
+      "viewport": "Left: one-line hook + Download free. Right, filling 60% of the screen: a running agent instrument, a 24h dial with its hand sweeping, a streaming run tape below it (http_fetch → summarise → done).",
+      "risk": "If the demo reads as a video, it's just a split hero. It has to feel live and drivable, so the task chips must really change the run.",
+      "html": ".impeccable/mocks/storefront/assigned.html"
+    },
+    {
+      "id": "exploded",
+      "kind": "dealt",
+      "label": "The Exploded Machine",
+      "lineage": "animejs.com's line-art machinery + technical exploded views",
+      "thesis": "One agent drawn as a line-art machine. As you scroll it comes apart into its parts (role, goals, tools, memory, model, schedule), each pinned with mono leader-line callouts, then snaps back together running.",
+      "palette": ["#dad6d1", "#252423", "#45423f", "#4f9a8f", "#c99a3e"],
+      "materials": ["stone ground", "hairline technical drawing", "leader-line callouts", "timeline scrubber HUD"],
+      "viewport": "Huge assembled machine centred on stone, the hook set large across its base, Download free in a HUD bar pinned at the bottom with a scroll scrubber showing 00/06 parts.",
+      "risk": "Closest to the reference site, so it must be drawn far better than a stock exploded view, or it looks borrowed.",
+      "html": ".impeccable/mocks/storefront/exploded.html"
+    },
+    {
+      "id": "manual",
+      "kind": "dealt",
+      "label": "The Field Manual",
+      "lineage": "hardware product manuals and spec sheets (Teenage Engineering, Braun)",
+      "thesis": "The platform sold like a precision instrument: numbered parts diagram, spec table, operating instructions. Every section is a manual page; scroll turns the pages and draws each diagram in.",
+      "palette": ["#e7e4e0", "#252423", "#6f6a64", "#c99a3e", "#4f9a8f"],
+      "materials": ["pale stone pages", "numbered part callouts", "spec tables", "page tabs"],
+      "viewport": "A manual spread: left page the hook, numbered parts list and Download free; right page a big numbered diagram of the platform (agents, workflows, schedules, marketplace) with page tabs on the edge.",
+      "risk": "Can tip into cosplay of a manual. Pages must stay a real website with real nav and readable copy.",
+      "html": ".impeccable/mocks/storefront/manual.html"
+    }
+  ],
+  "reroll": { "registers": ["safer", "bolder"] },
+  "buildPath": { "value": "code", "toggle": false }
+}

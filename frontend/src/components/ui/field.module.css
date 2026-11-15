@@ -1,0 +1,19 @@
+.label {
+  display: inline-block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--ink-2);
+  margin-bottom: 6px;
+}
+.separator {
+  background: var(--line);
+  flex: none;
+}
+.separator[aria-orientation="horizontal"] {
+  height: 1px;
+  width: 100%;
+}
+.separator[aria-orientation="vertical"] {
+  width: 1px;
+  align-self: stretch;
+}

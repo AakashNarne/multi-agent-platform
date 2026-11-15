@@ -1,5 +1,6 @@
 import * as React from "react";
-import { cn } from "@/lib/utils";
+
+import styles from "./label.module.css";
 
 const Label = React.forwardRef<
   HTMLLabelElement,
@@ -7,10 +8,7 @@ const Label = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <label
     ref={ref}
-    className={cn(
-      "text-xs uppercase tracking-wider text-muted leading-none",
-      className,
-    )}
+    className={[styles.label, className].filter(Boolean).join(" ")}
     {...props}
   />
 ));

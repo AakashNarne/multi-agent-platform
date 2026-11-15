@@ -1,0 +1,101 @@
+.body {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.lead {
+  display: grid;
+  grid-template-columns: minmax(280px, 400px) minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: center;
+  padding: var(--space-5) 0 var(--space-6);
+  border-bottom: var(--hair) solid var(--line);
+}
+@media (max-width: 860px) {
+  .lead {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+}
+.dialWrap {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.leadText {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  max-width: 560px;
+}
+.leadText h2 {
+  font-size: var(--text-xl);
+}
+.leadLede {
+  color: var(--ink-2);
+}
+.readouts {
+  display: grid;
+  border-top: var(--hair) solid var(--line);
+  padding-top: var(--space-2);
+}
+
+.numbers {
+  margin-top: var(--space-4);
+  font-size: var(--text-sm);
+}
+.numbers summary {
+  width: fit-content;
+  font-size: var(--text-xs);
+}
+.numbers table {
+  margin-top: var(--space-3);
+  font-size: var(--text-xs);
+}
+.numbers td {
+  font-family: var(--font-mono);
+}
+.numbers tbody th {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+.numbers > div {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.state {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5) 0;
+  color: var(--ink-2);
+}
+.quiet {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  padding: var(--space-4) 0;
+}
+
+.loading {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: center;
+}
+.loadingDial {
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+}
+.loadingLines {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 480px;
+}
+@media (max-width: 860px) {
+  .loading {
+    grid-template-columns: 1fr;
+  }
+}

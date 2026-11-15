@@ -90,3 +90,20 @@ class MemoryRead(BaseModel):
     content: str
     metadata: dict[str, Any]
     created_at: datetime
+
+
+class ProviderOption(BaseModel):
+    provider: str
+    model: str
+
+
+class ToolInfo(BaseModel):
+    name: str
+    description: str
+
+
+class AgentConfigDefaults(BaseModel):
+    provider: str
+    model: str
+    enabled_providers: list[ProviderOption] = Field(default_factory=list)
+    tools: list[ToolInfo] = Field(default_factory=list)

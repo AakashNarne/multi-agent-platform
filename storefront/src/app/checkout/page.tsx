@@ -6,9 +6,12 @@ import { useRouter } from "next/navigation";
 import { Elements } from "@stripe/react-stripe-js";
 
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Section } from "@/components/section";
+import { Section } from "@/components/layout/section";
+
+import { Eyebrow } from "@/components/layout/section-header";
 import { StripePaymentForm } from "@/components/stripe-payment-form";
 import { useCart } from "@/lib/cart";
 import { formatPrice } from "@/lib/api";
@@ -116,11 +119,15 @@ export default function CheckoutPage(): React.ReactElement {
 
   if (mounted && items.length === 0 && intents.length === 0) {
     return (
-      <Section className="pt-20 pb-20">
-        <div className="max-w-md">
-          <h1 className="text-3xl font-bold">Nothing to check out.</h1>
-          <p className="text-sm text-muted mt-3">
-            <Link href="/marketplace" className="underline text-foreground">
+      <Section>
+        <div>
+          <h1>
+            Nothing to check out.
+          </h1>
+          <p>
+            <Link
+              href="/marketplace"
+            >
               Browse the marketplace
             </Link>{" "}
             and add a template first.
@@ -131,43 +138,49 @@ export default function CheckoutPage(): React.ReactElement {
   }
 
   return (
-    <Section className="pt-20 pb-20">
-      <div className="max-w-3xl grid grid-cols-1 md:grid-cols-2 gap-10">
-        <div className="space-y-4">
-          <div className="text-xs font-mono uppercase tracking-wider text-muted">
-            Checkout
-          </div>
-          <h1 className="text-3xl font-bold">Almost there.</h1>
+    <Section>
+      <div>
+        <div>
+          <Eyebrow>Checkout</Eyebrow>
+          <h1>
+            Almost there.
+          </h1>
 
           {intents.length === 0 ? (
-            <form onSubmit={startCheckout} className="space-y-4">
-              <p className="text-sm text-muted leading-relaxed">
+            <form onSubmit={startCheckout}>
+              <p>
                 {stripeConfigured()
                   ? "We'll collect card details next via Stripe Elements."
                   : "Stripe isn't configured in your env yet — orders will be created in 'pending' status, no charge."}
               </p>
-              <div className="space-y-1 pt-4">
-                <Label htmlFor="name">Full name</Label>
-                <Input
-                  id="name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  maxLength={120}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-              </div>
+              
+                <Field id="name" label="Full name">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                      maxLength={120}
+                    />
+                  )}
+                </Field>
+                <Field id="email" label="Email">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                    />
+                  )}
+                </Field>
+              
               {error ? (
-                <div className="text-xs text-destructive border border-destructive/40 bg-destructive/10 p-3">
+                <div
+                  role="alert"
+                >
                   {error}
                 </div>
               ) : null}
@@ -175,7 +188,6 @@ export default function CheckoutPage(): React.ReactElement {
                 type="submit"
                 variant="accent"
                 size="lg"
-                className="w-full mt-2"
                 disabled={submitting}
               >
                 {submitting
@@ -190,38 +202,39 @@ export default function CheckoutPage(): React.ReactElement {
           )}
 
           {error && intents.length > 0 ? (
-            <div className="text-xs text-destructive border border-destructive/40 bg-destructive/10 p-3">
+            <div
+              role="alert"
+            >
               {error}
             </div>
           ) : null}
         </div>
 
-        <aside className="border border-foreground/20 p-6 h-fit">
-          <div className="text-xs font-mono uppercase tracking-wider text-muted">
-            Order summary
-          </div>
-          {mounted ? (
-            <ul className="mt-4 divide-y divide-foreground/10">
-              {items.map((i) => (
-                <li
-                  key={i.listingId}
-                  className="py-3 flex items-baseline justify-between text-sm gap-3"
-                >
-                  <span className="truncate">{i.name}</span>
-                  <span className="font-mono shrink-0">
-                    {formatPrice(i.priceCents, i.currency)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="border-t border-foreground/20 mt-2 pt-4 flex items-baseline justify-between">
-            <span className="text-xs uppercase tracking-wider text-muted">Total</span>
-            <span className="font-mono text-xl font-bold">
-              {mounted ? formatPrice(subtotal) : "…"}
-            </span>
-          </div>
-        </aside>
+        <Card asChild variant="raised" padding="md">
+          <aside>
+            <Eyebrow>Order summary</Eyebrow>
+            {mounted ? (
+              <ul>
+                {items.map((i) => (
+                  <li
+                    key={i.listingId}
+                  >
+                    <span>{i.name}</span>
+                    <span>
+                      {formatPrice(i.priceCents, i.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div>
+              <Eyebrow>Total</Eyebrow>
+              <span>
+                {mounted ? formatPrice(subtotal) : "…"}
+              </span>
+            </div>
+          </aside>
+        </Card>
       </div>
     </Section>
   );
@@ -238,21 +251,33 @@ function PaymentStep({
 }): React.ReactElement {
   const [idx, setIdx] = React.useState(0);
   const stripePromise = React.useMemo(() => getStripe(), []);
+  const done = idx >= intents.length;
 
-  if (idx >= intents.length) {
-    onAllPaid();
-    return <p className="text-sm">Finalising…</p>;
+  // onAllPaid clears the cart store and navigates. Calling it from the render
+  // body updates another component mid-render, and StrictMode's double render
+  // fired both the clear and the navigation twice.
+  const onAllPaidRef = React.useRef(onAllPaid);
+  onAllPaidRef.current = onAllPaid;
+  React.useEffect(() => {
+    if (done) onAllPaidRef.current();
+  }, [done]);
+
+  if (done) {
+    return <p>Finalising…</p>;
   }
 
   const current = intents[idx];
   if (!current) return <p>—</p>;
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted">
+    <div>
+      <p>
         Payment {idx + 1} of {intents.length}.
       </p>
+      {/* No `appearance`: the design reset removed the palette this used to
+          resolve, so Stripe's own default iframe styling applies. */}
       <Elements
+        key={idx}
         stripe={stripePromise}
         options={{ clientSecret: current.client_secret }}
       >

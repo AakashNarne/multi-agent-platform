@@ -1,24 +1,57 @@
 import Link from "next/link";
 
+import styles from "./footer.module.css";
+
+const COLUMNS = [
+  {
+    heading: "Product",
+    links: [
+      { href: "/marketplace", label: "Marketplace" },
+      { href: "/pricing", label: "Pricing" },
+      { href: "/pricing#download", label: "Download" },
+    ],
+  },
+  {
+    heading: "Account",
+    links: [
+      { href: "/sign-in", label: "Sign in" },
+      { href: "/account", label: "Your account" },
+    ],
+  },
+] as const;
+
 export function Footer(): React.ReactElement {
   const year = new Date().getFullYear();
+
   return (
-    <footer className="border-t border-foreground/10 py-12 mt-20">
-      <div className="container max-w-5xl flex flex-col md:flex-row md:items-center md:justify-between gap-6 text-xs text-muted">
-        <div>
-          © {year} Multi-Agent Platform · Self-hostable · Open dependencies.
+    <footer className={styles.footer}>
+      <div className={styles.inner}>
+        <div className={styles.top}>
+          <div>
+            <p className={styles.wordmark}>Agent Platform</p>
+            <p className={styles.tagline}>
+              Runs on your computer. One-time purchase.
+            </p>
+          </div>
+          {COLUMNS.map((column) => (
+            <nav key={column.heading} aria-label={column.heading}>
+              <p className={styles.heading}>{column.heading}</p>
+              <ul className={styles.list}>
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <Link href={link.href} className={styles.link}>
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
-        <nav className="flex items-center gap-6">
-          <Link href="/pricing" className="hover:text-foreground">
-            Pricing
-          </Link>
-          <Link href="/sign-in" className="hover:text-foreground">
-            Sign in
-          </Link>
-          <Link href="/docs" className="hover:text-foreground">
-            Docs
-          </Link>
-        </nav>
+        <div className={styles.bottom}>
+          <span>© {year} Agent Platform</span>
+          <span>macOS · Windows · Linux</span>
+        </div>
       </div>
     </footer>
   );

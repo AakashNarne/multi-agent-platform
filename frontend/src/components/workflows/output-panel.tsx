@@ -1,16 +1,25 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, X } from "lucide-react";
 
 import { MarkdownContent } from "@/components/agents/markdown-content";
-import { describeEvent, eventTypeColor } from "@/components/runs/event-format";
-import { Badge } from "@/components/ui/badge";
+import { StatusChip } from "@/components/instrument/status-chip";
+import { describeEvent } from "@/components/runs/event-format";
+import type { Status } from "@/components/runs/run-status";
+import { Tape, TapeRow } from "@/components/panel/tape";
 import { Button } from "@/components/ui/button";
+import type { WorkflowRunState } from "@/lib/workflows/run-state";
 import { detectProviderError } from "@/components/workflows/provider-error";
-import type { WorkflowRunState } from "@/components/workflows/run-state";
 import type { RunEvent } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import { eventKey } from "@/lib/api/event-key";
+
+import { CheckIcon, ChevronIcon, CloseIcon, CopyIcon } from "./icons";
+import styles from "./output-panel.module.css";
+
+/**
+ * The drawer under the canvas: what the current run produced, and the raw
+ * event stream behind it. Charcoal, because it is watched, not authored.
+ */
 
 interface OutputPanelProps {
   runState: WorkflowRunState;
@@ -27,6 +36,15 @@ interface OutputPanelProps {
 
 type Tab = "result" | "activity";
 
+const RUN_STATUS: Record<WorkflowRunState["runStatus"], Status> = {
+  idle: "queued",
+  pending: "queued",
+  running: "running",
+  completed: "ok",
+  completed_with_errors: "failed",
+  failed: "failed",
+};
+
 export function OutputPanel({
   runState,
   events,
@@ -39,91 +57,73 @@ export function OutputPanel({
   nodeLabels,
 }: OutputPanelProps): React.ReactElement {
   const [tab, setTab] = React.useState<Tab>("result");
-  const activityRef = React.useRef<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    if (tab === "activity" && activityRef.current) {
-      activityRef.current.scrollTop = activityRef.current.scrollHeight;
-    }
-  }, [tab, events.length]);
 
   const running = runState.runStatus === "running" || runState.runStatus === "pending";
 
   return (
-    <div className="border-t border-faint bg-panel">
-      {/* Header */}
-      <div className="flex items-center gap-3 px-6 h-10">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="flex items-center gap-2 text-sm font-medium hover:text-accent transition-colors"
-        >
-          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-          Output
+    <section className={styles.panel} data-expanded={expanded ? "true" : "false"} aria-label="Run output">
+      <header className={styles.bar}>
+        <button type="button" className={styles.toggle} onClick={onToggle} aria-expanded={expanded}>
+          <span className={styles.chevron}>
+            <ChevronIcon />
+          </span>
+          Run output
         </button>
-        <StatusBadge status={runState.runStatus} />
-        <span className="font-mono text-xs text-muted">{activeRunId.slice(0, 8)}</span>
+        <StatusChip status={RUN_STATUS[runState.runStatus]}>
+          {runState.runStatus === "idle" ? "Starting" : undefined}
+        </StatusChip>
+        <span className={styles.id} title={activeRunId}>
+          {activeRunId.slice(0, 8)}
+        </span>
         {running ? (
-          <span className="text-xs text-muted">
-            {connected ? "live" : "connecting…"}
+          <span className={styles.live} data-connected={connected ? "true" : "false"}>
+            {connected ? "Live" : "Connecting…"}
           </span>
         ) : null}
-        {streamError ? (
-          <span className="text-xs text-destructive">{streamError}</span>
+        {streamError !== null ? (
+          <span className={styles.streamError} role="status">
+            Live updates dropped: {streamError}
+          </span>
         ) : null}
-        <div className="flex-1" />
-        <div className="flex items-center gap-1 text-xs">
-          <TabButton active={tab === "result"} onClick={() => setTab("result")}>
+
+        <span className={styles.spacer} />
+
+        <div className={styles.tabs} role="group" aria-label="Output view">
+          <button type="button" onClick={() => setTab("result")} aria-pressed={tab === "result"}>
             Result
-          </TabButton>
-          <TabButton active={tab === "activity"} onClick={() => setTab("activity")}>
-            Activity
-          </TabButton>
+          </button>
+          <button type="button" onClick={() => setTab("activity")} aria-pressed={tab === "activity"}>
+            Activity <span className={styles.count}>{events.length}</span>
+          </button>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
-          onClick={onClose}
-          aria-label="close output panel"
-        >
-          <X className="h-4 w-4" />
+        <Button variant="ghost" size="icon" className={styles.close} onClick={onClose} aria-label="close output panel">
+          <CloseIcon />
         </Button>
-      </div>
+      </header>
 
       {expanded ? (
-        tab === "result" ? (
-          <div className="h-72 overflow-y-auto border-t border-faint px-6 py-4">
+        <div className={styles.body}>
+          {tab === "result" ? (
             <ResultView runState={runState} nodeLabels={nodeLabels} />
-          </div>
-        ) : (
-          <div
-            ref={activityRef}
-            className="h-72 overflow-y-auto border-t border-faint px-6 py-4"
-          >
-            {events.length === 0 ? (
-              <div className="text-xs text-muted">no events yet</div>
-            ) : (
-              <ul className="space-y-1">
-                {events.map((e, i) => (
-                  <li key={i} className="font-mono text-xs flex gap-2">
-                    <span className="text-muted shrink-0">
-                      {e.ts !== undefined
-                        ? new Date(e.ts * 1000).toLocaleTimeString()
-                        : ""}
-                    </span>
-                    <span className={eventTypeColor(e.type)}>{e.type}</span>
-                    <span className="text-muted flex-1 min-w-0 break-words">
-                      {describeEvent(e)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )
+          ) : events.length === 0 ? (
+            <p className={styles.quiet}>No events yet. They stream in here as each step starts and finishes.</p>
+          ) : (
+            <Tape tailKey={events.length}>
+              {events.map((e) => (
+                <TapeRow
+                  key={eventKey(e)}
+                  time={e.ts !== undefined ? new Date(e.ts * 1000).toLocaleTimeString("en-GB") : ""}
+                  phase={family(e.type)}
+                  tone={e.type.includes("failed") ? "danger" : e.type.includes("skipped") ? "muted" : "default"}
+                >
+                  <code className={styles.type}>{e.type}</code> {describeEvent(e)}
+                </TapeRow>
+              ))}
+            </Tape>
+          )}
+        </div>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -134,13 +134,17 @@ function ResultView({
   runState: WorkflowRunState;
   nodeLabels: Record<string, string>;
 }): React.ReactElement {
-  const { runStatus, finalOutputs, nodeOutputs, nodeStatuses, skipReasons, nodeErrors, runError } =
-    runState;
+  const { runStatus, finalOutputs, nodeOutputs, nodeStatuses, skipReasons, nodeErrors, runError } = runState;
 
   if (runStatus === "failed" && runError) {
     return (
-      <div className="text-sm text-destructive bg-destructive/10 border border-destructive/30 p-3 rounded-md">
-        {runError}
+      <div className={styles.failure} role="alert">
+        <span className={styles.diamond} aria-hidden="true" />
+        <div>
+          <p className={styles.failureTitle}>The run stopped before it finished</p>
+          <p className={styles.failureText}>{runError}</p>
+          <p className={styles.quiet}>Check the failing step’s agent and its input, then run again.</p>
+        </div>
       </div>
     );
   }
@@ -150,82 +154,51 @@ function ResultView({
   const skippedEntries = Object.entries(skipReasons);
   const failedEntries = Object.entries(nodeErrors);
 
-  if (
-    outputEntries.length === 0 &&
-    skippedEntries.length === 0 &&
-    failedEntries.length === 0
-  ) {
+  if (outputEntries.length === 0 && skippedEntries.length === 0 && failedEntries.length === 0) {
     return (
-      <div className="text-sm text-muted">
-        {runStatus === "running" || runStatus === "pending"
-          ? "Running… results will appear here as each step finishes."
-          : "No output yet."}
-      </div>
-    );
-  }
-
-  // A single output is the common "just answer my question" case — show it
-  // full-width as the workflow's answer rather than as a labelled card.
-  const soleEntry =
-    outputEntries.length === 1 && skippedEntries.length === 0 && failedEntries.length === 0
-      ? outputEntries[0]
-      : undefined;
-  if (soleEntry !== undefined) {
-    const [nodeId, text] = soleEntry;
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted">
-            {nodeLabels[nodeId] ?? nodeId}
-          </span>
-          <CopyButton text={text} />
-        </div>
-        <div className="text-sm">
-          <MarkdownContent content={text} />
-        </div>
-      </div>
+      <p className={styles.quiet}>
+        {runStatus === "running" || runStatus === "pending" || runStatus === "idle"
+          ? "Working. Each step’s answer appears here the moment it finishes."
+          : "This run finished without producing an answer."}
+      </p>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className={styles.results}>
       {outputEntries.map(([nodeId, text]) => (
-        <div key={nodeId} className="border border-faint rounded-md p-3 bg-canvas">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium">
+        <article key={nodeId} className={styles.result}>
+          <header className={styles.resultHead}>
+            <span className={styles.resultName}>
+              <span className={styles.okMark} aria-hidden="true" />
               {nodeLabels[nodeId] ?? nodeId}
-              {nodeStatuses[nodeId] === "running" ? (
-                <span className="text-muted"> · running…</span>
-              ) : null}
+              {nodeStatuses[nodeId] === "running" ? <span className={styles.quietInline}> · still working</span> : null}
             </span>
             <CopyButton text={text} />
-          </div>
-          <div className="text-sm">
+          </header>
+          <div className={styles.markdown}>
             <MarkdownContent content={text} />
           </div>
-        </div>
+        </article>
       ))}
       {failedEntries.map(([nodeId, err]) => (
         <NodeError key={nodeId} label={nodeLabels[nodeId] ?? nodeId} err={err} />
       ))}
       {skippedEntries.map(([nodeId, reason]) => (
-        <div key={nodeId} className="border border-faint rounded-md p-3 opacity-70">
-          <span className="text-xs font-medium text-muted">
-            {nodeLabels[nodeId] ?? nodeId} skipped
-          </span>
-          <div className="text-xs text-muted mt-1">{reason}</div>
-        </div>
+        <article key={nodeId} className={styles.result} data-tone="skipped">
+          <header className={styles.resultHead}>
+            <span className={styles.resultName}>
+              <span className={styles.skipMark} aria-hidden="true" />
+              {nodeLabels[nodeId] ?? nodeId} was skipped
+            </span>
+          </header>
+          <p className={styles.quiet}>{reason}</p>
+        </article>
       ))}
     </div>
   );
 }
 
-/**
- * Renders a failed node. Common provider/model errors get a friendly title +
- * explanation with the raw text tucked into a collapsible "Technical details"
- * section; anything unrecognized falls back to showing the raw error text so
- * nothing is ever hidden.
- */
 function NodeError({
   label,
   err,
@@ -235,94 +208,39 @@ function NodeError({
 }): React.ReactElement {
   const provider = detectProviderError(err);
 
-  if (!provider) {
-    return (
-      <div className="border border-state-failed/30 bg-state-failed/10 rounded-md p-3">
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-state-failed shrink-0" aria-hidden />
-          <span className="text-xs font-medium text-state-failed">
-            {label} failed
-          </span>
-        </div>
-        <div className="text-xs text-state-failed/90 mt-1 whitespace-pre-wrap break-words">
-          {err}
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="border border-state-failed/30 bg-state-failed/10 rounded-md p-3 space-y-2">
-      <div className="flex items-center gap-2">
-        <AlertTriangle className="h-4 w-4 text-state-failed shrink-0" aria-hidden />
-        <span className="text-sm font-medium text-state-failed">
-          {provider.title}
+    <article className={styles.result} data-tone="failed">
+      <header className={styles.resultHead}>
+        <span className={styles.resultName}>
+          <span className={styles.diamond} aria-hidden="true" />
+          {provider?.title ?? `${label} failed`}
         </span>
-      </div>
-      <p className="text-xs text-muted leading-relaxed">{provider.explanation}</p>
-      <div className="text-[11px] text-muted">Step: {label}</div>
-      <details className="text-xs">
-        <summary className="cursor-pointer text-muted hover:text-foreground">
-          Technical details
-        </summary>
-        <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-faint bg-canvas p-2 font-mono text-[11px] text-muted">
-          {provider.raw}
-        </pre>
-      </details>
-    </div>
-  );
-}
-
-function StatusBadge({
-  status,
-}: {
-  status: WorkflowRunState["runStatus"];
-}): React.ReactElement | null {
-  if (status === "idle") return null;
-  const label = status === "completed_with_errors" ? "completed with errors" : status;
-  return (
-    <Badge
-      variant={
-        status === "completed"
-          ? "accent"
-          : status === "failed" || status === "completed_with_errors"
-            ? "destructive"
-            : "default"
-      }
-    >
-      {status === "running" || status === "pending" ? (
-        <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-          {status}
-        </span>
+      </header>
+      {provider ? (
+        <>
+          <p className={styles.providerExplanation}>{provider.explanation}</p>
+          <p className={styles.providerStep}>Step: {label}</p>
+          <details className={styles.technicalDetails}>
+            <summary>Technical details</summary>
+            <pre className={styles.failureText}>{provider.raw}</pre>
+          </details>
+        </>
       ) : (
-        label
+        <p className={styles.failureText}>{err}</p>
       )}
-    </Badge>
+    </article>
   );
 }
 
-function TabButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "px-2 py-1 rounded transition-colors",
-        active ? "bg-elevated text-foreground" : "text-muted hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
+/**
+ * The tape's phase column is sized for a short label, and a workflow event
+ * type ("workflow.node.completed") is not one. The family goes in the column
+ * so the rows still scan vertically; the full type stays at the head of the
+ * detail, where it has room.
+ */
+function family(type: string): string {
+  const parts = type.replace(/^workflow\./, "").split(".");
+  return parts[0] ?? type;
 }
 
 function CopyButton({ text }: { text: string }): React.ReactElement {
@@ -330,8 +248,7 @@ function CopyButton({ text }: { text: string }): React.ReactElement {
   return (
     <Button
       variant="ghost"
-      size="icon"
-      className="h-6 w-6"
+      size="sm"
       aria-label="copy output"
       onClick={() => {
         void navigator.clipboard.writeText(text).then(() => {
@@ -340,7 +257,8 @@ function CopyButton({ text }: { text: string }): React.ReactElement {
         });
       }}
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? "Copied" : "Copy"}
     </Button>
   );
 }

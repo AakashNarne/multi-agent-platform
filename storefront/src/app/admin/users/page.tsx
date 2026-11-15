@@ -1,5 +1,7 @@
 import { RoleToggle } from "@/components/admin/role-toggle";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
 import { adminFetch, type AdminUser } from "@/lib/admin";
 
 export default async function AdminUsersPage(): Promise<React.ReactElement> {
@@ -12,67 +14,62 @@ export default async function AdminUsersPage(): Promise<React.ReactElement> {
   }
 
   return (
-    <div className="space-y-5">
-      {error && (
-        <div className="rounded border border-red-500/30 bg-red-500/5 p-4 text-sm">
+    <div>
+      {error ? (
+        <div
+          role="alert"
+        >
           Couldn&apos;t load users: {error}
         </div>
-      )}
+      ) : null}
 
-      <div className="rounded-lg border border-foreground/10 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-foreground/5 text-xs uppercase tracking-widest text-foreground/50">
-            <tr>
-              <th className="text-left px-4 py-3">Email</th>
-              <th className="text-left px-4 py-3">Role</th>
-              <th className="text-left px-4 py-3">Stripe Connect</th>
-              <th className="text-left px-4 py-3">Joined</th>
-              <th className="text-right px-4 py-3">Action</th>
-            </tr>
-          </thead>
-          <tbody>
+      <Card padding="none">
+        <Table>
+          <THead>
+            <TR>
+              <TH>Email</TH>
+              <TH>Role</TH>
+              <TH>Stripe Connect</TH>
+              <TH>Joined</TH>
+              <TH numeric>Action</TH>
+            </TR>
+          </THead>
+          <TBody>
             {users.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-foreground/50">
+              <TR>
+                <TD colSpan={5}>
                   No users.
-                </td>
-              </tr>
+                </TD>
+              </TR>
             ) : (
               users.map((u) => (
-                <tr
+                <TR
                   key={u.id}
-                  className="border-t border-foreground/10 hover:bg-foreground/[.02]"
                 >
-                  <td className="px-4 py-3">
+                  <TD>
                     <div>{u.email}</div>
-                    <div className="text-[10px] text-foreground/40 font-mono">
-                      {u.id}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant={u.role === "admin" ? "accent" : "outline"}>
+                    <div>{u.id}</div>
+                  </TD>
+                  <TD>
+                    <Badge>
                       {u.role}
                     </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-xs font-mono text-foreground/60">
+                  </TD>
+                  <TD>
                     {u.stripe_connect_account_id ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-xs text-foreground/60">
+                  </TD>
+                  <TD>
                     {new Date(u.created_at).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <RoleToggle
-                      userId={u.id}
-                      email={u.email}
-                      currentRole={u.role}
-                    />
-                  </td>
-                </tr>
+                  </TD>
+                  <TD numeric>
+                    <RoleToggle userId={u.id} email={u.email} currentRole={u.role} />
+                  </TD>
+                </TR>
               ))
             )}
-          </tbody>
-        </table>
-      </div>
+          </TBody>
+        </Table>
+      </Card>
     </div>
   );
 }

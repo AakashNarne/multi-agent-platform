@@ -44,7 +44,7 @@ export function ConnectOnboardingButton({ email }: Props): React.ReactElement {
         {busy ? "Starting…" : "Start Stripe Connect onboarding"}
       </Button>
       {error ? (
-        <div className="text-xs text-destructive mt-2">{error}</div>
+        <div>{error}</div>
       ) : null}
     </div>
   );

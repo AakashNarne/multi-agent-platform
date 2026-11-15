@@ -42,8 +42,8 @@ export function ListingRowActions({
   const disabled = pending;
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-2">
+    <div>
+      <div>
         <Button
           size="sm"
           variant="outline"
@@ -61,7 +61,7 @@ export function ListingRowActions({
           Reject
         </Button>
       </div>
-      {err && <p className="text-xs text-red-500">{err}</p>}
+      {err && <p>{err}</p>}
     </div>
   );
 }

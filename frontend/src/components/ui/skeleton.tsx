@@ -1,19 +1,10 @@
-import { cn } from "@/lib/utils";
+import { cx } from "@/lib/css";
+import styles from "./skeleton.module.css";
 
-function Skeleton({
+/** Loading placeholder: a faint bar with a slow sweep (stilled under reduced motion). */
+export function Skeleton({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>): React.ReactElement {
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-md bg-hover/60",
-        "after:absolute after:inset-0 after:-translate-x-full after:animate-[shimmer_1.6s_infinite] after:bg-gradient-to-r after:from-transparent after:via-foreground/[0.06] after:to-transparent",
-        className,
-      )}
-      {...props}
-    />
-  );
+  return <div aria-hidden="true" className={cx(styles.skeleton, className)} {...props} />;
 }
-
-export { Skeleton };

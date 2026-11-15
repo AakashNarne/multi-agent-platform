@@ -3,10 +3,11 @@ import { NextResponse } from "next/server";
 import { adminFetch, type AdminUser } from "@/lib/admin";
 
 interface Params {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
 export async function PATCH(req: Request, { params }: Params): Promise<Response> {
+  const { id } = await params;
   let body: { role?: "user" | "admin" };
   try {
     body = (await req.json()) as { role?: "user" | "admin" };
@@ -18,7 +19,7 @@ export async function PATCH(req: Request, { params }: Params): Promise<Response>
   }
   try {
     const data = await adminFetch<AdminUser>(
-      `/api/v1/admin/users/${params.id}/role`,
+      `/api/v1/admin/users/${id}/role`,
       { method: "PATCH", body: JSON.stringify({ role: body.role }) },
     );
     return NextResponse.json(data);

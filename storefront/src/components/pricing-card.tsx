@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Check, Minus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
+import { Eyebrow } from "@/components/layout/section-header";
 
 interface Feature {
   label: string;
@@ -11,7 +11,9 @@ interface Feature {
 
 interface PricingCardProps {
   name: string;
-  price: string;
+  /** The figure alone; the currency and any leading "+" go in `pricePrefix`. */
+  price: number;
+  pricePrefix?: string;
   /** e.g. "one-time" or "additional, one-time" */
   priceSuffix: string;
   tagline: string;
@@ -23,6 +25,7 @@ interface PricingCardProps {
 export function PricingCard({
   name,
   price,
+  pricePrefix = "$",
   priceSuffix,
   tagline,
   features,
@@ -30,47 +33,34 @@ export function PricingCard({
   highlight = false,
 }: PricingCardProps): React.ReactElement {
   return (
-    <div
-      className={cn(
-        "border p-8 flex flex-col",
-        highlight ? "border-foreground" : "border-foreground/20",
-      )}
-    >
-      <div className="text-xs font-mono uppercase tracking-wider text-muted">
-        {name}
+    <Card>
+      <Eyebrow>{name}</Eyebrow>
+      <div>
+        <span>
+          {pricePrefix}
+          {price}
+        </span>{" "}
+        <span>{priceSuffix}</span>
       </div>
-      <div className="mt-4 flex items-baseline gap-2">
-        <span className="text-5xl font-bold font-display">{price}</span>
-        <span className="text-sm text-muted">{priceSuffix}</span>
-      </div>
-      <p className="text-sm text-muted mt-3 leading-relaxed">{tagline}</p>
+      <p>{tagline}</p>
 
-      <ul className="mt-8 space-y-3 flex-1">
+      <ul>
         {features.map((f) => (
-          <li key={f.label} className="flex items-start gap-3 text-sm">
-            {f.included ? (
-              <Check className="size-4 mt-0.5 shrink-0 text-foreground" />
-            ) : (
-              <Minus className="size-4 mt-0.5 shrink-0 text-muted" />
-            )}
-            <span className={f.included ? "" : "text-muted line-through"}>
-              {f.label}
-            </span>
+          <li key={f.label}>
+            {/* The tick / strikethrough that carried this used to be an icon
+                plus a line-through rule. Both were styling, so the state is
+                spelled out instead. */}
+            <span>{f.included ? "included" : "not included"}</span>{" "}
+            <span>{f.label}</span>
           </li>
         ))}
       </ul>
 
-      <div className="mt-8">
-        <Link href={cta.href} className="block">
-          <Button
-            variant={highlight ? "accent" : "outline"}
-            size="lg"
-            className="w-full"
-          >
-            {cta.label}
-          </Button>
-        </Link>
+      <div>
+        <Button variant={highlight ? "accent" : "outline"} size="lg" asChild>
+          <Link href={cta.href}>{cta.label}</Link>
+        </Button>
       </div>
-    </div>
+    </Card>
   );
 }

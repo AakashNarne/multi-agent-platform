@@ -2,152 +2,138 @@
 
 import * as React from "react";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { AlertTriangle } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { identityColor, monogram } from "@/components/instrument/identity";
 
-export type NodeRunStatus =
-  | "idle"
-  | "pending"
-  | "running"
-  | "completed"
-  | "failed"
-  | "skipped";
+import styles from "./agent-node.module.css";
 
-export interface AgentNodeData {
-  /** The node id used in the backend Workflow definition (NOT React Flow's id, though we keep them equal). */
-  nodeKey: string;
-  /** Pretty display name — agent's name. Fallback to "unset" when no agent is bound yet. */
-  agentName: string;
-  /** Snippet of the input template — first 60 chars. */
-  inputPreview: string;
-  /** Driven by the live run event stream. Defaults to "idle" outside a run. */
-  status: NodeRunStatus;
-  /** Short preview of the node's output from the latest run, if any. */
-  outputPreview?: string;
-  /** Whether this node is currently selected in the editor (drives accent ring). */
-  selected?: boolean;
-  /** Whether the agent reference is bound to a real agent. */
-  bound: boolean;
-  /** Allow record-style indexing so React Flow's `Node<TData>` generic accepts us. */
-  [key: string]: unknown;
+/**
+ * A workflow step on the canvas, drawn as a small instrument plate: the
+ * agent's identity monogram inside a status ring, its name, and a mono line
+ * of facts. The ring carries the run: an animated rust arc while the step
+ * works, a closed teal ring when it is done, a rust diamond when it failed,
+ * a dashed ring when it was skipped or is waiting its turn.
+ *
+ * Presentation only — the data shape is what `translate.ts` builds and what
+ * `run-state.ts` drives. The builder adds two display-only keys at render
+ * time, `agentId` and `toolCount`, through the shape's index signature.
+ */
+
+/*
+ * The data shape lives in lib/workflows/node-data.ts — translate.ts and
+ * run-state.ts depend on it and must not depend on a view component. Re-exported
+ * here so existing importers keep working.
+ */
+export type { NodeRunStatus, AgentNodeData } from "@/lib/workflows/node-data";
+import type { NodeRunStatus, AgentNodeData } from "@/lib/workflows/node-data";
+
+const STATUS_WORD: Record<NodeRunStatus, string> = {
+  idle: "",
+  pending: "Waiting",
+  running: "Working",
+  completed: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
+};
+
+const RING_R = 17;
+const RING_C = 2 * Math.PI * RING_R;
+
+function StatusRing({ status }: { status: NodeRunStatus }): React.ReactElement {
+  return (
+    <svg className={styles.ring} viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+      <circle className={styles.ringTrack} cx="20" cy="20" r={RING_R} />
+      {status === "running" ? (
+        <circle
+          className={styles.ringArc}
+          cx="20"
+          cy="20"
+          r={RING_R}
+          strokeDasharray={`${RING_C * 0.28} ${RING_C}`}
+        />
+      ) : null}
+    </svg>
+  );
 }
 
-const STATUS_LABEL: Record<NodeRunStatus, string> = {
-  idle: "",
-  pending: "pending",
-  running: "running",
-  completed: "completed",
-  failed: "failed",
-  skipped: "skipped",
-};
-
-const STATUS_DOT: Record<NodeRunStatus, string> = {
-  idle: "bg-transparent",
-  pending: "bg-muted",
-  running: "bg-accent animate-pulse",
-  completed: "bg-accent",
-  failed: "bg-state-failed",
-  skipped: "bg-muted opacity-50",
-};
-
-const STATUS_PILL: Record<NodeRunStatus, string> = {
-  idle: "",
-  pending: "bg-muted/10 text-muted",
-  running: "bg-accent/10 text-accent",
-  completed: "bg-accent/10 text-accent",
-  failed: "bg-state-failed/10 text-state-failed",
-  skipped: "bg-muted/10 text-muted",
-};
-
-const STATUS_BORDER: Record<NodeRunStatus, string> = {
-  idle: "border-faint",
-  pending: "border-faint",
-  running: "border-accent",
-  completed: "border-accent",
-  failed: "border-state-failed",
-  skipped: "border-faint",
-};
-
-const HANDLE_CLASS =
-  "!h-3.5 !w-3.5 !border-2 !border-faint !bg-muted transition-colors hover:!bg-accent";
-
-export function AgentNode({
-  data,
-}: NodeProps): React.ReactElement {
+export function AgentNode({ data }: NodeProps): React.ReactElement {
   const d = data as unknown as AgentNodeData;
+  const agentId = typeof d.agentId === "string" ? d.agentId : null;
+  const toolCount = typeof d.toolCount === "number" ? d.toolCount : null;
+  const colour = d.bound && agentId !== null ? identityColor(agentId) : "transparent";
+  const word = STATUS_WORD[d.status];
+
   return (
     <div
-      className={cn(
-        "min-w-[200px] max-w-[260px] rounded-lg border bg-elevated px-4 py-3 edge-highlight transition-colors duration-150",
-        STATUS_BORDER[d.status],
-        d.selected ? "ring-2 ring-ring ring-offset-2 ring-offset-canvas" : null,
-      )}
+      className={styles.plate}
+      data-plate=""
+      data-status={d.status}
+      data-selected={d.selected === true ? "true" : undefined}
+      data-bound={d.bound ? "true" : "false"}
     >
       <Handle
         type="target"
         position={Position.Top}
-        className={HANDLE_CLASS}
+        className={styles.handle}
         aria-label="drop a connection here"
       />
 
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-xs text-muted truncate">{d.nodeKey}</span>
-        {d.status !== "idle" ? (
-          <span
-            className={cn(
-              "flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium",
-              STATUS_PILL[d.status],
-            )}
-          >
-            {d.status === "failed" ? (
-              <AlertTriangle className="h-2.5 w-2.5 shrink-0" aria-hidden />
-            ) : (
-              <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT[d.status])} />
-            )}
-            {STATUS_LABEL[d.status]}
+      <div className={styles.head}>
+        <span className={styles.badge}>
+          <StatusRing status={d.status} />
+          <span className={styles.monogram} style={{ background: colour }}>
+            {d.bound ? monogram(d.agentName) : "?"}
           </span>
-        ) : null}
+          {d.status === "failed" ? <span className={styles.diamond} /> : null}
+          {d.status === "completed" ? (
+            <span className={styles.tick}>
+              <svg width="8" height="8" viewBox="0 0 8 8">
+                <path d="M1.3 4.2 3.2 6 6.8 2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              </svg>
+            </span>
+          ) : null}
+        </span>
+
+        <span className={styles.title}>
+          <span className={styles.name} title={d.agentName}>
+            {d.bound ? d.agentName : "No agent picked"}
+          </span>
+          <span className={styles.facts}>
+            <span>{d.nodeKey}</span>
+            {toolCount !== null ? (
+              <span>
+                {toolCount} {toolCount === 1 ? "tool" : "tools"}
+              </span>
+            ) : null}
+          </span>
+        </span>
       </div>
 
-      <div
-        className={cn(
-          "text-[15px] font-semibold leading-snug truncate",
-          d.bound ? "text-foreground" : "text-destructive",
-        )}
-        title={d.agentName}
-      >
-        {d.agentName}
+      <div className={styles.input} title={d.inputPreview}>
+        {d.inputPreview === "" ? <span className={styles.none}>No input yet</span> : d.inputPreview}
       </div>
-      {d.inputPreview ? (
-        <div
-          className="text-xs text-muted mt-1 leading-snug truncate"
-          title={d.inputPreview}
-        >
-          {d.inputPreview}
-        </div>
-      ) : (
-        <div className="text-xs text-muted mt-1 italic">no input template</div>
-      )}
-      {d.outputPreview ? (
-        <div
-          className="text-xs text-accent/80 mt-1 leading-snug truncate border-t border-faint pt-1"
-          title={d.outputPreview}
-        >
-          → {d.outputPreview}
+
+      {d.outputPreview !== undefined || word !== "" ? (
+        <div className={styles.foot}>
+          {word !== "" ? (
+            <span className={styles.word}>
+              {word}
+            </span>
+          ) : null}
+          {d.outputPreview !== undefined ? (
+            <span className={styles.output} title={d.outputPreview}>
+              {d.outputPreview}
+            </span>
+          ) : null}
         </div>
       ) : null}
 
       <Handle
         type="source"
         position={Position.Bottom}
-        className={HANDLE_CLASS}
+        className={styles.handle}
         aria-label="drag to connect to another step"
       />
     </div>
   );
 }
-
-export const nodeTypes = {
-  agentNode: AgentNode,
-} as const;

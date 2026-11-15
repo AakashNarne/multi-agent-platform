@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -13,11 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.base import AgentSpec
 from app.core.logging import get_logger
 from app.llm import LLMMessage, get_provider
-from app.llm.base import LLMProvider, ToolCall
+from app.llm.base import LLMProvider, LLMProviderError, ToolCall
 from app.llm.factory import MAX_TOKENS_CEILING
 from app.memory.store import MemoryStore
 from app.models import Message, Run
-from app.tools import get_tool
+from app.tools import ToolResult, get_tool
 from app.workflows.events import Event, EventPublisher, NullEventPublisher
 
 log = get_logger(__name__)
@@ -52,10 +53,45 @@ def _humanize_llm_error(exc: Exception, provider: str) -> str:
 
     raw = str(exc).strip()
     first_line = raw.splitlines()[0].strip() if raw else ""
-    clean = (first_line or exc.__class__.__name__)[:280]
+    clean = (first_line or exc.__class__.__name__)[:280].rstrip(".")
     return (
         f"The agent's LLM provider ({provider}) returned an error: {clean}. "
         "Try running again, or check the agent's configuration."
+    )
+
+
+def _humanize_provider_message(message: str, provider: str) -> str:
+    """Clean an adapter's in-band error ("[openai error] openai call failed:
+    Connection error.") into the same actionable wording as a raised one."""
+
+    clean = re.sub(r"^\[[a-z]+ error\]\s*", "", message.strip()).splitlines()[0][:280].rstrip(".")
+    return (
+        f"The agent's LLM provider ({provider}) returned an error: {clean}. "
+        "Try running again, or check the agent's configuration."
+    )
+
+
+# Top-level module of every exception class we consider a genuine LLM
+# provider or transport failure. Anything else reaching the run's error
+# handler is our own bug (a tool, the DB, a bad llm_config) and must not be
+# reported to the user as a provider outage.
+_PROVIDER_ERROR_MODULES = frozenset({
+    "anthropic", "google", "groq", "httpcore", "httpx", "ollama", "openai",
+})
+
+
+def _humanize_run_error(exc: Exception, provider: str) -> str:
+    """Message shown for a failed run. Provider/transport failures keep the
+    actionable provider wording; everything else is reported as itself."""
+
+    if type(exc).__module__.split(".", 1)[0] in _PROVIDER_ERROR_MODULES:
+        return _humanize_llm_error(exc, provider)
+    raw = str(exc).strip()
+    first_line = raw.splitlines()[0].strip() if raw else ""
+    clean = (first_line or exc.__class__.__name__)[:280]
+    return (
+        f"The agent run failed: {clean}. "
+        "Check the agent's configuration, then the backend logs."
     )
 
 
@@ -137,7 +173,11 @@ class AgentRuntime:
                 provider=provider_label,
                 error=str(exc),
             )
-            friendly = _humanize_llm_error(exc, provider_label)
+            friendly = (
+                _humanize_provider_message(str(exc), provider_label)
+                if isinstance(exc, LLMProviderError)
+                else _humanize_run_error(exc, provider_label)
+            )
             if manage_run_state:
                 run.status = "failed"
                 run.error = friendly
@@ -252,6 +292,11 @@ class AgentRuntime:
                 latency_ms = response.latency_ms
                 finish_reason = response.finish_reason
 
+            if finish_reason == "error":
+                # In-band provider failure: fail the run instead of saving
+                # the error text as the agent's reply.
+                raise LLMProviderError(content or "the provider returned no detail")
+
             new_msg = LLMMessage(
                 role="assistant",
                 content=content,
@@ -291,14 +336,35 @@ class AgentRuntime:
             )
             if tool is None:
                 return f"tool '{tc.name}' not registered", False, 0
+            resolved = tool
+
+            async def invoke() -> ToolResult:
+                # `tc.arguments` is model-authored, so an unexpected key or a
+                # wrong type raises TypeError here. That is a normal outcome,
+                # not a crash: report it back as a failed ToolResult and let
+                # the model correct itself, rather than killing the whole turn
+                # (and its sibling tool calls) with an exception.
+                try:
+                    return await resolved.call(agent_id=str(spec.id), **tc.arguments)
+                except Exception as exc:
+                    log.warning(
+                        "tool_call_raised",
+                        tool=tc.name,
+                        agent_id=str(spec.id),
+                        error=str(exc),
+                    )
+                    return ToolResult(
+                        ok=False, output="", error=f"{type(exc).__name__}: {exc}"
+                    )
+
             started = time.perf_counter()
-            result = await tool.call(agent_id=str(spec.id), **tc.arguments)
+            result = await invoke()
             if not result.ok:
                 # Transient failures (timeouts, rate limits) are common for
                 # network-backed tools — one immediate retry before giving up
                 # avoids surfacing a flaky failure straight to the model.
                 log.info("tool_call_retry", tool=tc.name, agent_id=str(spec.id))
-                result = await tool.call(agent_id=str(spec.id), **tc.arguments)
+                result = await invoke()
             latency = int((time.perf_counter() - started) * 1000)
             output = result.output if result.ok else (result.error or "tool failed")
             return output, result.ok, latency
@@ -314,9 +380,20 @@ class AgentRuntime:
             # for concurrent use — but that's cheap compared to the tool
             # calls themselves.
             results = await asyncio.gather(
-                *(run_one_tool(tc, run_uuid) for tc in calls)
+                *(run_one_tool(tc, run_uuid) for tc in calls),
+                return_exceptions=True,
             )
-            for tc, (output, ok, latency) in zip(calls, results, strict=True):
+            for tc, outcome in zip(calls, results, strict=True):
+                if isinstance(outcome, BaseException):
+                    log.exception(
+                        "tool_call_failed",
+                        tool=tc.name,
+                        agent_id=str(spec.id),
+                        error=str(outcome),
+                    )
+                    output, ok, latency = f"tool '{tc.name}' failed: {outcome}", False, 0
+                else:
+                    output, ok, latency = outcome
                 await self._persist_message(
                     run_id=run_uuid,
                     agent_id=None if spec.ephemeral else spec.id,

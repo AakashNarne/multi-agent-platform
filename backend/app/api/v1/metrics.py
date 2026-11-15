@@ -12,7 +12,8 @@ router = APIRouter(tags=["metrics"])
 async def get_metrics() -> PlainTextResponse:
     """Prometheus text-format metrics exposition.
 
-    In production this endpoint is blocked by nginx from external access
-    and is only reachable from within the Docker network for scraping.
+    In production this endpoint should be blocked from external access by
+    the reverse proxy and left reachable only to a local scraper — see
+    docs/self-hosting.md.
     """
     return PlainTextResponse(metrics_output(), media_type=CONTENT_TYPE_LATEST)
