@@ -44,9 +44,18 @@ export default function RootLayout({
 }): React.ReactElement {
   return (
     <html
+      data-theme="dark"
+      suppressHydrationWarning
       lang="en"
       className={`${barlow.variable} ${barlowCond.variable} ${jetbrains.variable}`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var m=localStorage.getItem("agent-platform-theme-mode");if(m!=="system"&&m!=="light"&&m!=="dark")m="dark";document.documentElement.dataset.theme=m==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):m;}catch(_){}})();`,
+          }}
+        />
+      </head>
       <body>
         <QueryProvider>
           {/* Desktop-shell splash; renders nothing in a plain browser. */}

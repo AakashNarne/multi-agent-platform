@@ -24,6 +24,29 @@ const DESTINATIONS = [
   { name: /^schedules\b/i, path: "/schedules" },
 ] as const;
 
+test("appearance defaults dark, offers overrides, and follows system when requested", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await visit(page, "/");
+
+  const root = page.locator("html");
+  const appearance = page.getByRole("combobox", { name: /appearance/i });
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(appearance).toHaveValue("dark");
+
+  await appearance.selectOption("light");
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("agent-platform-theme-mode"))).toBe("light");
+
+  await page.reload();
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await appearance.selectOption("system");
+  await expect(root).toHaveAttribute("data-theme", "light");
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("agent-platform-theme-mode"))).toBe("system");
+});
+
 test("every primary destination is reachable from the navigation", async ({
   page,
 }) => {

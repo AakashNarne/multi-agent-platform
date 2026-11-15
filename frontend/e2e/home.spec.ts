@@ -10,6 +10,13 @@ interface Agent {
   name: string;
 }
 
+test("home keeps the main task focused and tucks history into the queue disclosure", async ({ page }) => {
+  await visit(page, "/");
+  await expect(page.getByRole("heading", { level: 1, name: "Your work" })).toBeVisible();
+  await expect(page.getByText(/recent work/i)).toBeVisible();
+  await expect(page.getByRole("link", { name: /new agent/i }).first()).toBeVisible();
+});
+
 test("home reports the install and offers a primary action", async ({
   page,
   api,

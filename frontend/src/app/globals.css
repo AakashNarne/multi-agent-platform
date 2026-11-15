@@ -114,6 +114,15 @@ ol {
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
   --topbar-h: 56px;
+
+  /* The clock ribbon remains a dark instrument surface in either theme. */
+  --hud-ground: #111713;
+  --hud-ink: #dce99a;
+  --hud-line: rgba(237, 241, 232, 0.08);
+  --hud-tick: rgba(237, 241, 232, 0.22);
+  --hud-tick-hour: rgba(237, 241, 232, 0.4);
+  --hud-label: rgba(237, 241, 232, 0.66);
+  --hud-meta: rgba(237, 241, 232, 0.7);
 }
 
 :root,
@@ -456,4 +465,115 @@ details[open] > summary::before {
 }
 :where(button):disabled {
   opacity: 0.45;
+}
+
+/* Dark-first evergreen canvas; the mode selector changes the whole token layer. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --charcoal-950: #111713;
+  --charcoal-900: #18241b;
+  --charcoal-850: #202d24;
+  --charcoal-800: #2b392f;
+  --charcoal-700: #3a493d;
+  --teal: #7fa36d;
+  --rust: #c4775d;
+  --ochre: #d0a84f;
+  --primary-bg: #dce99a;
+  --primary-ink: #18241b;
+  --primary-hover: #e8f1bb;
+  --focus: #e9c46a;
+}
+html[data-theme="dark"] [data-ground="stone"] {
+  --ground: #202d24;
+  --ground-sunken: #111713;
+  --ground-raised: #18241b;
+  --ground-hover: #2b392f;
+  --ink: #edf1e8;
+  --ink-2: #cbd4c8;
+  --ink-3: #a3aea1;
+  --line: rgba(237, 241, 232, 0.14);
+  --line-strong: rgba(237, 241, 232, 0.32);
+  --line-art: rgba(237, 241, 232, 0.62);
+  --ok-text: #a6c894;
+  --failed-text: #e4a087;
+  --scheduled-text: #e3c47a;
+  --primary-bg: #dce99a;
+  --primary-ink: #18241b;
+  --primary-hover: #e8f1bb;
+  color: var(--ink);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --charcoal-950: #eeece5;
+  --charcoal-900: #f5f3ed;
+  --charcoal-850: #fffefa;
+  --charcoal-800: #e9ece3;
+  --charcoal-700: #d8ddd2;
+  --stone-100: #26332a;
+  --stone-200: #dce99a;
+  --stone-300: #b8c1b3;
+  --stone-500: #728073;
+  --stone-600: #58685b;
+  --ground: #f5f3ed;
+  --ground-sunken: #eeece5;
+  --ground-raised: #fffefa;
+  --ground-hover: #e9ece3;
+  --ink: #26332a;
+  --ink-2: #4f5e52;
+  --ink-3: #68766a;
+  --line: rgba(38, 51, 42, 0.14);
+  --line-strong: rgba(38, 51, 42, 0.32);
+  --line-art: rgba(38, 51, 42, 0.62);
+  --ok-text: #47704a;
+  --failed-text: #9a4d38;
+  --scheduled-text: #806218;
+  --primary-bg: #182b1e;
+  --primary-ink: #edf1e8;
+  --primary-hover: #2b3d31;
+  --focus: #805c1c;
+  --scrim: rgba(12, 20, 14, 0.48);
+}
+html[data-theme="light"] [data-ground="charcoal"] {
+  --ground: #f5f3ed;
+  --ground-sunken: #eeece5;
+  --ground-raised: #fffefa;
+  --ground-hover: #e9ece3;
+  --ink: #26332a;
+  --ink-2: #4f5e52;
+  --ink-3: #68766a;
+  --line: rgba(38, 51, 42, 0.14);
+  --line-strong: rgba(38, 51, 42, 0.32);
+  --line-art: rgba(38, 51, 42, 0.62);
+  --ok-text: #47704a;
+  --failed-text: #9a4d38;
+  --scheduled-text: #806218;
+  --primary-bg: #182b1e;
+  --primary-ink: #edf1e8;
+  --primary-hover: #2b3d31;
+  --focus: #805c1c;
+  color: var(--ink);
+  color-scheme: light;
+}
+html[data-theme="light"] [data-ground="stone"] {
+  --ground: #fffefa;
+  --ground-sunken: #f5f3ed;
+  --ground-raised: #fffefa;
+  --ground-hover: #e9ece3;
+  --ink: #26332a;
+  --ink-2: #4f5e52;
+  --ink-3: #68766a;
+  --line: rgba(38, 51, 42, 0.14);
+  --line-strong: rgba(38, 51, 42, 0.32);
+  --line-art: rgba(38, 51, 42, 0.62);
+  --ok-text: #47704a;
+  --failed-text: #9a4d38;
+  --scheduled-text: #806218;
+  --primary-bg: #182b1e;
+  --primary-ink: #edf1e8;
+  --primary-hover: #2b3d31;
+  --focus: #805c1c;
+  color: var(--ink);
+  color-scheme: light;
 }

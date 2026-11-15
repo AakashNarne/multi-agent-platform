@@ -9,6 +9,60 @@ import { useAgents, useHealth, useRuns, useTriggers, useWorkflows } from "@/lib/
 
 import styles from "./shell.module.css";
 
+type AppearanceMode = "system" | "dark" | "light";
+
+function AppearanceControl(): React.ReactElement {
+  const [mode, setMode] = React.useState<AppearanceMode>("dark");
+  const modeRef = React.useRef<AppearanceMode>("dark");
+
+  const apply = React.useCallback((selected: AppearanceMode): void => {
+    const resolved = selected === "system"
+      ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : selected;
+    document.documentElement.dataset.theme = resolved;
+  }, []);
+
+  React.useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem("agent-platform-theme-mode");
+    } catch {
+      // Private browsing may disable local storage; dark remains the default.
+    }
+    const initial: AppearanceMode = saved === "system" || saved === "light" || saved === "dark" ? saved : "dark";
+    modeRef.current = initial;
+    setMode(initial);
+    apply(initial);
+
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSystemChange = (): void => {
+      if (modeRef.current === "system") apply("system");
+    };
+    media.addEventListener("change", onSystemChange);
+    return () => media.removeEventListener("change", onSystemChange);
+  }, [apply]);
+
+  const onChange = (event: React.ChangeEvent<HTMLSelectElement>): void => {
+    const selected = event.currentTarget.value as AppearanceMode;
+    modeRef.current = selected;
+    setMode(selected);
+    try {
+      window.localStorage.setItem("agent-platform-theme-mode", selected);
+    } catch {
+      // The theme still applies for this session when storage is unavailable.
+    }
+    apply(selected);
+  };
+
+  return (
+    <select className={styles.appearance} aria-label="Appearance" value={mode} onChange={onChange}>
+      <option value="system">System</option>
+      <option value="dark">Dark</option>
+      <option value="light">Light</option>
+    </select>
+  );
+}
+
 /**
  * Trig results can differ in the last float digit between Node (SSR) and the
  * browser, which React 19 reports as a hydration attribute mismatch. Three
@@ -98,6 +152,7 @@ export function TopBar({ onOpenFinder }: { onOpenFinder: () => void }): React.Re
           <span className={styles.findLabel}>Find anything</span>
           <kbd>⌘K</kbd>
         </button>
+        <AppearanceControl />
         <span className={styles.vitals} title={up ? "Backend is answering" : "Backend is not answering"}>
           <span className={`${styles.vitalDot} ${up ? "" : styles.vitalDown}`} aria-hidden="true" />
           <span>{health.isPending ? "Connecting" : up ? "Local engine on" : "Engine offline"}</span>
